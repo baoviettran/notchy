@@ -383,6 +383,18 @@ pub fn update_transaction(
     struct Void {}
 
     run_idempotent(conn, op_id, "update_transaction", &(id, &patch), |tx| {
+        update_transaction_in(tx, id, patch.clone())?;
+        Ok(Void {})
+    })
+    .map(|_| ())
+}
+
+/// Shared update primitive: caller owns transaction and idempotency receipt.
+pub(crate) fn update_transaction_in(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+    patch: TransactionPatch,
+) -> DbResult<()> {
     let existing =
         get_transaction(tx, id)?.ok_or_else(|| DbError::new(ErrorCode::InvalidInput))?;
 
@@ -504,7 +516,7 @@ pub fn update_transaction(
 
         // No-op if only `updated_at` changed (mirrors TS behavior).
         if sets.len() == 1 {
-            return Ok(Void {});
+            return Ok(());
         }
 
         values.push(Box::new(id.to_string()));
@@ -512,9 +524,7 @@ pub fn update_transaction(
         tx.execute(&sql, rusqlite::params_from_iter(values.as_slice()))
             .map_err(map_sqlite_error)?;
 
-        Ok(Void {})
-    })
-    .map(|_| ())
+        Ok(())
 }
 
 /// Soft-delete a transaction.

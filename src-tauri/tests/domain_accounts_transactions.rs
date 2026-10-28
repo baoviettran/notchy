@@ -929,3 +929,19 @@ fn the_shared_balance_helper_matches_the_transaction_it_moves() {
     // The point of the move: the old entry point must still agree with it.
     assert_eq!(accounts::get_balance(&conn, &account, &today).unwrap(), moved);
 }
+
+#[test]
+fn ordinary_update_replays_after_original_is_deleted() {
+    let mut conn = fresh_db("update-receipt-after-delete");
+    let account = accounts::create_account(&mut conn, op(), default_account("A")).unwrap();
+    let transaction = transactions::create_transaction(&mut conn, op(), default_expense(&account, 100)).unwrap();
+    let mut patch = no_patch(); patch.amount = Some(200);
+    let operation = op();
+    transactions::update_transaction(&mut conn, operation.clone(), &transaction, patch.clone()).unwrap();
+    transactions::delete_transaction(&mut conn, op(), &transaction).unwrap();
+    // Shared helper extraction keeps the existing caller's outer receipt: a
+    // successful update stays replayable even after the row becomes invisible.
+    transactions::update_transaction(&mut conn, operation, &transaction, patch).unwrap();
+    assert!(transactions::get_transaction(&conn, &transaction).unwrap().is_none());
+    assert_eq!(conn.query_row("SELECT amount FROM transactions WHERE id=?1", [transaction], |r| r.get::<_, i64>(0)).unwrap(), 200);
+}

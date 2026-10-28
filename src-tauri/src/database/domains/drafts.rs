@@ -9,7 +9,9 @@ use crate::database::{DbError, DbResult, ErrorCode, OperationId};
 use crate::database::error::map_sqlite_error;
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
-use crate::database::types::{NewTransaction, Transaction};
+use crate::database::types::{IsoDate, NewTransaction, Patch, Transaction, TransactionKind, TransactionPatch};
+
+mod amount;
 
 // Distinguish an explicit null from a missing contract field at the IPC boundary.
 fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
@@ -265,4 +267,113 @@ pub fn discard_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwn
         tx.execute("UPDATE transaction_drafts SET status='discarded',revision=revision+1,updated_at=?2 WHERE id=?1", params![id,now_iso_utc()]).map_err(map_sqlite_error)?;
         Ok(())
     })
+}
+
+
+/// Commit the ledger effect, terminal draft result, and receipt together.
+/// Replay must be first: reopened/restored profiles have no runtime owner and
+/// accounts/settings may have changed since the successful commit.
+pub fn submit_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwner, input: DraftSubmit) -> DbResult<DraftSubmitResult> {
+    let submit_operation_id = op_id.as_str().to_owned();
+    run_idempotent(conn, op_id, "submit_draft", &input, |tx| {
+        OperationId::parse(&input.id).map_err(DbError::new)?;
+        let record = get_draft(tx, &input.id)?.ok_or_else(|| error(ErrorCode::InvalidInput))?;
+        require_active(&record)?;
+        require_owner(tx, owner, &input.id)?;
+        if record.revision != input.expected_revision || !(1..9_007_199_254_740_991).contains(&record.revision) {
+            return Err(error(ErrorCode::DraftRevisionConflict));
+        }
+        let DraftPayloadEnvelope::Supported { payload, .. } = &record.payload else {
+            return Err(error(ErrorCode::InvalidInput));
+        };
+        if payload.base_transaction != input.base_transaction {
+            return Err(error(ErrorCode::DraftRevisionConflict));
+        }
+        // Baseline belongs to the saved editor input; callers cannot replace it
+        // with a newer snapshot while keeping the proposed changes unchanged.
+        let original = match payload.mode {
+            DraftMode::New => {
+                if payload.transaction_id.is_some() || payload.base_transaction.is_some() {
+                    return Err(error(ErrorCode::InvalidInput));
+                }
+                None
+            }
+            DraftMode::Edit => {
+                let saved = payload.base_transaction.as_ref().ok_or_else(|| error(ErrorCode::InvalidInput))?;
+                if payload.transaction_id.as_deref() != Some(&saved.transaction.id) {
+                    return Err(error(ErrorCode::InvalidInput));
+                }
+                let current = baseline(tx, &saved.transaction.id).map_err(|failure| {
+                    if failure.code == ErrorCode::InvalidInput { error(ErrorCode::DraftRevisionConflict) } else { failure }
+                })?;
+                if current != *saved { return Err(error(ErrorCode::DraftRevisionConflict)); }
+                Some(&saved.transaction)
+            }
+        };
+        validate_submit(tx, payload, &input.transaction)?;
+        let transaction_id = if let Some(original) = original {
+            // Existing edit UI cannot change the source account or refund link.
+            // Converting to transfer already clears a refund link in the helper.
+            if input.transaction.account_id != original.account_id ||
+                (input.transaction.refund_of_id != original.refund_of_id && input.transaction.kind != TransactionKind::Transfer) {
+                return Err(error(ErrorCode::InvalidInput));
+            }
+            let nullable = |value: &Option<String>| match value {
+                Some(value) => Patch::Replace { value: value.clone() },
+                None => Patch::ExplicitNull,
+            };
+            super::transactions::update_transaction_in(tx, &original.id, TransactionPatch {
+                kind: Some(input.transaction.kind.clone()), date: Some(input.transaction.date.clone()),
+                amount: Some(input.transaction.amount), transfer_account_id: input.transaction.transfer_account_id.clone(),
+                tag_id: nullable(&input.transaction.tag_id), payee: nullable(&input.transaction.payee),
+                description: nullable(&input.transaction.description),
+            })?;
+            original.id.clone()
+        } else {
+            super::transactions::insert_transaction(tx, &input.transaction)?
+        };
+        let result = DraftSubmitResult { draft_id: input.id.clone(), transaction_id, revision: record.revision + 1 };
+        let result_json = serde_json::to_string(&result).map_err(|_| error(ErrorCode::DatabaseCorrupt))?;
+        tx.execute("UPDATE transaction_drafts SET status='submitted',revision=?2,updated_at=?3,submitted_transaction_id=?4,submit_operation_id=?5,submit_result=?6 WHERE id=?1",
+            params![input.id,result.revision,now_iso_utc(),result.transaction_id,submit_operation_id,result_json]).map_err(map_sqlite_error)?;
+        tx.execute("DELETE FROM temp.draft_claims WHERE draft_id=?1", [&input.id]).map_err(map_sqlite_error)?;
+        Ok(result)
+    })
+}
+
+fn optional_text(value: &str) -> Option<&str> { if value.is_empty() { None } else { Some(value) } }
+fn validate_submit(conn: &Connection, payload: &DraftPayloadV1, input: &NewTransaction) -> DbResult<()> {
+    if !matches!(payload.parsing_locale.as_str(), "en" | "vi") ||
+        !matches!(payload.currency.as_str(), "VND" | "USD" | "EUR" | "JPY" | "THB") ||
+        payload.currency != super::meta::get_currency(conn)? {
+        return Err(error(ErrorCode::InvalidInput));
+    }
+    IsoDate::parse(&input.date).map_err(DbError::new)?;
+    crate::database::error::validate_money(input.amount).map_err(DbError::new)?;
+    if input.amount <= 0 || input.date != payload.date || input.account_id != payload.account_id ||
+        input.kind.as_str() != payload.kind ||
+        input.transfer_account_id.as_deref() != optional_text(&payload.transfer_account_id) ||
+        input.refund_of_id.as_deref() != optional_text(&payload.refund_of_id) ||
+        input.tag_id.as_deref() != optional_text(&payload.tag_id) ||
+        input.payee.as_deref() != optional_text(&payload.payee) ||
+        input.description.as_deref() != optional_text(&payload.description) ||
+        amount::parse(&payload.amount, &payload.parsing_locale, &payload.currency) != Some(input.amount) {
+        return Err(error(ErrorCode::InvalidInput));
+    }
+    for account_id in std::iter::once(&input.account_id).chain(input.transfer_account_id.iter()) {
+        let currency: Option<String> = conn.query_row("SELECT currency FROM accounts WHERE id=?1 AND deleted_at IS NULL", [account_id], |row| row.get(0)).optional().map_err(map_sqlite_error)?;
+        if currency.as_deref() != Some(&payload.currency) { return Err(error(ErrorCode::InvalidInput)); }
+    }
+    if input.kind == TransactionKind::Transfer {
+        if input.transfer_account_id.as_ref().map_or(true, |dest| *dest == input.account_id) || input.tag_id.is_some() || input.refund_of_id.is_some() {
+            return Err(error(ErrorCode::InvalidInput));
+        }
+    } else if input.transfer_account_id.is_some() || (input.kind != TransactionKind::Refund && input.refund_of_id.is_some()) {
+        return Err(error(ErrorCode::InvalidInput));
+    }
+    if let Some(refund_id) = &input.refund_of_id {
+        let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM transactions WHERE id=?1 AND kind='expense' AND deleted_at IS NULL)", [refund_id], |row| row.get(0)).map_err(map_sqlite_error)?;
+        if !exists { return Err(error(ErrorCode::InvalidInput)); }
+    }
+    Ok(())
 }
