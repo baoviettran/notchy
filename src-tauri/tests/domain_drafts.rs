@@ -546,3 +546,47 @@ fn rejects_edit_source_account_and_refund_link_changes_without_losing_input() {
         assert_eq!(after.payload, DraftPayloadEnvelope::Supported { payload_version: 1, payload: proposed });
     }
 }
+
+fn preserves_rejected_linked_refund_conversion(kind: notchy_lib::database::TransactionKind) {
+    use notchy_lib::database::{TransactionKind, domains::transactions};
+    let mut conn = fixture(); let (mut draft, mut input) = ready(&mut conn);
+    let expense = transactions::create_transaction(&mut conn, OperationId::generate(), input.transaction.clone()).unwrap();
+    let mut refund_input = input.transaction.clone();
+    refund_input.kind = TransactionKind::Refund; refund_input.refund_of_id = Some(expense.clone());
+    let refund = transactions::create_transaction(&mut conn, OperationId::generate(), refund_input).unwrap();
+    let original = baseline(&conn, &refund).unwrap();
+    let original_expense = baseline(&conn, &expense).unwrap();
+    draft.payload.mode = DraftMode::Edit; draft.payload.transaction_id = Some(refund.clone());
+    draft.payload.base_transaction = Some(original.clone()); draft.payload.kind = kind.as_str().into();
+    draft.payload.refund_of_id = expense.clone(); input.base_transaction = Some(original.clone());
+    input.transaction.kind = kind; input.transaction.refund_of_id = Some(expense);
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let before = serde_json::to_value(get_draft(&conn, &input.id).unwrap().unwrap()).unwrap();
+    let raw_before: String = conn.query_row("SELECT payload FROM transaction_drafts WHERE id=?1", [&input.id], |r| r.get(0)).unwrap();
+    let operation = OperationId::generate();
+    // The released schema and ordinary update path reject non-refund rows that
+    // retain this link. Rejection must preserve the proposed editor input too.
+    for _ in 0..2 {
+        let failure = submit_draft(&mut conn, operation.clone(), &owner("main"), input.clone()).unwrap_err();
+        assert_eq!(failure.code, ErrorCode::InvalidInput);
+        let after = get_draft(&conn, &input.id).unwrap().unwrap();
+        assert_eq!(after.status, DraftStatus::Active);
+        assert_eq!(serde_json::to_value(after).unwrap(), before);
+        let raw_after: String = conn.query_row("SELECT payload FROM transaction_drafts WHERE id=?1", [&input.id], |r| r.get(0)).unwrap();
+        assert_eq!(raw_after, raw_before);
+        assert_eq!(baseline(&conn, &refund).unwrap(), original);
+        assert_eq!(baseline(&conn, &original_expense.transaction.id).unwrap(), original_expense);
+        assert_eq!(transaction_count(&conn), 2);
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM operation_receipts WHERE operation_id=?1", [operation.as_str()], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    }
+}
+
+#[test]
+fn preserves_raw_draft_and_ledger_when_linked_refund_to_expense_is_rejected() {
+    preserves_rejected_linked_refund_conversion(notchy_lib::database::TransactionKind::Expense);
+}
+
+#[test]
+fn preserves_raw_draft_and_ledger_when_linked_refund_to_income_is_rejected() {
+    preserves_rejected_linked_refund_conversion(notchy_lib::database::TransactionKind::Income);
+}
