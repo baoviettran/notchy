@@ -18,7 +18,7 @@ use notchy_lib::database::types::{LifecycleState, StartupStage};
 
 mod common;
 use common::{
-    fixtures_dir, manager_for_fixture, manager_fresh, paths_for, wait_until_stage,
+    fixtures_dir, manager_for_fixture, manager_for_newer_schema, manager_fresh, paths_for, wait_until_stage,
     write_as,
 };
 
@@ -215,7 +215,7 @@ async fn fresh_database_initializes_to_ready() {
         })
         .await
         .unwrap();
-    assert_eq!(meta, "8");
+    assert_eq!(meta, notchy_lib::database::LATEST_SCHEMA_VERSION.to_string());
 }
 
 #[tokio::test]
@@ -272,7 +272,7 @@ async fn current_schema_startup_sweeps_orphaned_temp_artifacts() {
 
 #[tokio::test]
 async fn newer_schema_enters_recovery_required() {
-    let manager = manager_for_fixture("v009.sqlite").await;
+    let manager = manager_for_newer_schema().await;
     let mut receiver = manager.subscribe_startup();
     let error = manager.initialize().await.unwrap_err();
     assert_eq!(error.code, ErrorCode::SchemaTooNew);
@@ -305,7 +305,7 @@ async fn too_old_and_invalid_enter_recovery_required() {
 
 #[tokio::test]
 async fn failed_startup_retains_verified_backups() {
-    let manager = manager_for_fixture("v009.sqlite").await;
+    let manager = manager_for_newer_schema().await;
     // Pre-publish a verified recovery point so the recovery screen has a
     // backup to offer even though this startup fails.
     let backup_dir = manager.backup_dir();

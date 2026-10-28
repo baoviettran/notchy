@@ -18,7 +18,7 @@ use crate::database::types::{
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn row_to_transaction(row: &rusqlite::Row<'_>) -> rusqlite::Result<Transaction> {
+pub(crate) fn row_to_transaction(row: &rusqlite::Row<'_>) -> rusqlite::Result<Transaction> {
     let kind_str: String = row.get(1)?;
     let kind = match kind_str.as_str() {
         "expense" => TransactionKind::Expense,

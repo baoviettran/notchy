@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, createTestDbFromPath } from './helpers/test-db';
 import type { DatabaseService } from '$lib/db';
-import { migrations } from '$lib/db/browser/migrations';
+import { LATEST_SCHEMA_VERSION, migrations } from '$lib/db/browser/migrations';
 import { runMigrations } from '$lib/db/browser/migrations/runner';
 import { setMeta, deleteMeta } from '$lib/db/browser/repos/meta';
 import { validateDatabase } from '$lib/backup/validation';
@@ -99,10 +99,10 @@ describe('automatic backup content revisions', () => {
 	});
 	it('requires automatic backup tables for current backups while keeping older backups compatible', async () => {
 		await runMigrations(db, migrations.filter(m => m.version <= 6));
-		expect(await validateDatabase(db, { min: 3, max: 7 })).toEqual({ valid: true, schemaVersion: 6 });
+		expect(await validateDatabase(db, { min: 3, max: LATEST_SCHEMA_VERSION })).toEqual({ valid: true, schemaVersion: 6 });
 		await runMigrations(db, migrations);
 		await db.execute('DROP TABLE automatic_backup_copies');
-		expect(await validateDatabase(db, { min: 3, max: 7 })).toEqual({ valid: false, code: 'missing_table', schemaVersion: 7, table: 'automatic_backup_copies' });
+		expect(await validateDatabase(db, { min: 3, max: LATEST_SCHEMA_VERSION })).toEqual({ valid: false, code: 'missing_table', schemaVersion: LATEST_SCHEMA_VERSION, table: 'automatic_backup_copies' });
 	});
 });
 it('persists clock offsets across reopen and rolls them back without marking content', async () => {

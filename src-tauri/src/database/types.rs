@@ -301,7 +301,7 @@ impl TransactionKind {
 }
 
 /// A persisted transaction row.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Transaction {
     pub id: String,
     pub kind: TransactionKind,

@@ -765,7 +765,7 @@ window.__TAURI_INTERNALS__ = {
 		if (cmd === 'database_initialize' || cmd === 'database_retry' || cmd === 'database_status') {
 			// The mock follows browser schema 7. Native schema 8 additionally
 			// includes operation receipts; preserve this adapter boundary.
-			const LATEST = 7;
+			const LATEST = 8;
 			const BACKUP_DIR = profileRegistry.activeId ? APP_DATA_DIR + '/profiles/' + profileRegistry.activeId + '/backups' : APP_DATA_DIR + '/backups';
 			const UPGRADE_DIR = BACKUP_DIR + '/upgrades';
 			const db = await loadDb(activeDbPath, SQL_JS);
@@ -866,7 +866,7 @@ window.__TAURI_INTERNALS__ = {
 						db.run('CREATE TRIGGER IF NOT EXISTS trg_content_' + table + '_' + operation + ' AFTER ' + operation + ' ON ' + table + when + ' BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END');
 					}
 				}
-				db.run("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('schema_version', '7')");
+				db.run("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('schema_version', '8')");
 			}
 
 

@@ -1,0 +1,225 @@
+use notchy_lib::database::{run_migrations, FailurePoint, LATEST_SCHEMA_VERSION, OperationId, ErrorCode};
+use notchy_lib::database::domains::drafts::*;
+use rusqlite::Connection;
+use serde_json::json;
+
+fn fixture() -> Connection {
+    let mut conn = Connection::open_in_memory().unwrap();
+    run_migrations(&mut conn, LATEST_SCHEMA_VERSION, FailurePoint::None).unwrap();
+    conn
+}
+fn owner(label: &str) -> DraftOwner { DraftOwner { process_id: "process-one".into(), window_label: label.into() } }
+fn payload() -> DraftPayloadV1 {
+    serde_json::from_value(json!({
+        "version": 1, "surface": "quick", "mode": "new", "transactionId": null, "baseTransaction": null,
+        "kind": "expense", "amount": "1..5tr", "date": "", "accountId": "", "transferAccountId": "",
+        "refundOfId": "", "tagId": "", "payee": "", "description": "", "quickText": "  coffee ? 1.. \n",
+        "parsingLocale": "vi", "currency": "VND"
+    })).unwrap()
+}
+fn write(id: &str, revision: i64) -> DraftWrite { DraftWrite { id: id.into(), expected_revision: revision, payload: payload() } }
+fn id() -> String { OperationId::generate().as_str().into() }
+
+#[test]
+fn preserves_invalid_input_after_reopen() {
+    let path = std::env::temp_dir().join(format!("notchy-draft-{}.sqlite", id()));
+    let draft_id = id();
+    let original_payload = DraftPayloadEnvelope::Supported { payload_version: 1, payload: payload() };
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        run_migrations(&mut conn, LATEST_SCHEMA_VERSION, FailurePoint::None).unwrap();
+        upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 0)).unwrap();
+    }
+    let conn = Connection::open(&path).unwrap();
+    let reopened = get_draft(&conn, &draft_id).unwrap().unwrap();
+    assert_eq!(reopened.payload, original_payload);
+    std::fs::remove_file(path).unwrap();
+}
+#[test]
+fn keeps_multiple_ids_and_default_only_changes() {
+    let mut conn = fixture();
+    for currency in ["VND", "USD"] {
+        let mut input = write(&id(), 0);
+        input.payload.currency = currency.into();
+        input.payload.amount.clear(); input.payload.quick_text.clear();
+        upsert_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    }
+    assert_eq!(list_drafts(&conn).unwrap().len(), 2);
+    assert_eq!(conn.query_row("SELECT COUNT(*) FROM transactions", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+}
+#[test]
+fn rejects_stale_revisions_and_never_resurrects_discarded_drafts() {
+    let mut conn = fixture(); let draft_id = id(); let op = OperationId::generate();
+    let first = upsert_draft(&mut conn, op.clone(), &owner("main"), write(&draft_id, 0)).unwrap();
+    assert_eq!(first.revision, 1);
+    assert_eq!(upsert_draft(&mut conn, op, &owner("main"), write(&draft_id, 0)).unwrap().revision, 1);
+    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 0)).unwrap_err().code, ErrorCode::DraftRevisionConflict);
+    discard_draft(&mut conn, OperationId::generate(), &owner("main"), &draft_id, 1).unwrap();
+    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 2)).unwrap_err().code, ErrorCode::DraftTerminal);
+    assert!(list_drafts(&conn).unwrap().is_empty());
+    assert_eq!(get_draft(&conn, &draft_id).unwrap().unwrap().status, DraftStatus::Discarded);
+}
+#[test]
+fn prevents_two_window_writers_and_requires_reclaim_after_release() {
+    let mut conn = fixture(); let draft_id = id();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 0)).unwrap();
+    assert_eq!(claim_draft(&conn, &owner("quick"), &draft_id).unwrap_err().code, ErrorCode::DraftOwnershipConflict);
+    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("quick"), write(&draft_id, 1)).unwrap_err().code, ErrorCode::DraftOwnershipConflict);
+    assert!(release_draft(&conn, &owner("quick"), &draft_id).is_err());
+    release_draft(&conn, &owner("main"), &draft_id).unwrap();
+    assert!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 1)).is_err());
+    claim_draft(&conn, &owner("quick"), &draft_id).unwrap();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("quick"), write(&draft_id, 1)).unwrap();
+}
+#[test]
+fn independently_decodes_unknown_and_invalid_payloads_without_rewriting() {
+    let mut conn = fixture(); let good = id();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&good, 0)).unwrap();
+    for (raw, decoding, version) in [(" { \"version\": 88, \"extra\": true } ", "unsupported", Some(88)), ("{broken", "invalid", None), ("{\"version\":1,\"amount\":3}", "invalid", Some(1))] {
+        let draft_id = id();
+        conn.execute("INSERT INTO transaction_drafts (id,payload,revision,status,created_at,updated_at) VALUES (?1,?2,1,'active','x','x')", [&draft_id, raw]).unwrap();
+        let record = serde_json::to_value(get_draft(&conn, &draft_id).unwrap().unwrap()).unwrap();
+        assert_eq!(record["decoding"], decoding); assert_eq!(record["payloadVersion"], json!(version)); assert_eq!(record["rawPayload"], raw);
+        assert_eq!(conn.query_row("SELECT payload FROM transaction_drafts WHERE id=?1", [&draft_id], |r| r.get::<_, String>(0)).unwrap(), raw);
+        let listed = list_drafts(&conn).unwrap().into_iter().find(|draft| draft.id == draft_id).unwrap();
+        assert_eq!(serde_json::to_value(listed).unwrap(), record);
+        claim_draft(&conn, &owner("main"), &draft_id).unwrap();
+        assert!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 1)).is_err());
+        discard_draft(&mut conn, OperationId::generate(), &owner("main"), &draft_id, 1).unwrap();
+    }
+    assert_eq!(list_drafts(&conn).unwrap().len(), 1);
+}
+#[test]
+fn hashes_target_and_revision_but_not_owner() {
+    let mut conn = fixture(); let a = id(); let b = id(); let op = OperationId::generate();
+    upsert_draft(&mut conn, op.clone(), &owner("main"), write(&a, 0)).unwrap();
+    assert_eq!(upsert_draft(&mut conn, op.clone(), &owner("main"), write(&b, 0)).unwrap_err().code, ErrorCode::OperationIdConflict);
+    assert_eq!(upsert_draft(&mut conn, op.clone(), &owner("main"), write(&a, 1)).unwrap_err().code, ErrorCode::OperationIdConflict);
+    release_draft(&conn, &owner("main"), &a).unwrap(); claim_draft(&conn, &owner("quick"), &a).unwrap();
+    assert_eq!(upsert_draft(&mut conn, op, &owner("quick"), write(&a, 0)).unwrap().revision, 1);
+}
+#[test]
+fn tracks_draft_content_but_not_claims_or_noop_payload_updates() {
+    let mut conn = fixture(); let draft_id = id();
+    let revision = |c: &Connection| c.query_row("SELECT content_revision FROM automatic_backup_state", [], |r| r.get::<_, i64>(0)).unwrap();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 0)).unwrap();
+    assert_eq!(revision(&conn), 1);
+    release_draft(&conn, &owner("main"), &draft_id).unwrap(); claim_draft(&conn, &owner("quick"), &draft_id).unwrap();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("quick"), write(&draft_id, 1)).unwrap();
+    assert_eq!(revision(&conn), 1);
+    discard_draft(&mut conn, OperationId::generate(), &owner("quick"), &draft_id, 2).unwrap();
+    assert_eq!(revision(&conn), 2);
+}
+#[test]
+fn captures_transaction_versions_even_when_timestamps_match_and_after_delete() {
+    let conn = fixture();
+    conn.execute_batch("INSERT INTO accounts (id,name,type,created_at,updated_at) VALUES ('a','A','cash','x','x'); INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('t','expense','2026-10-28',1,'a','x','x');").unwrap();
+    assert_eq!(baseline(&conn, "t").unwrap().revision, 1);
+    conn.execute("UPDATE transactions SET amount=2 WHERE id='t'", []).unwrap();
+    let snapshot = baseline(&conn, "t").unwrap(); assert_eq!(snapshot.revision, 2); assert_eq!(snapshot.transaction.amount, 2);
+    conn.execute("DELETE FROM transactions WHERE id='t'", []).unwrap();
+    assert!(baseline(&conn, "t").is_err());
+    assert_eq!(conn.query_row("SELECT revision FROM transaction_edit_versions WHERE transaction_id='t'", [], |r| r.get::<_, i64>(0)).unwrap(), 3);
+    conn.execute("INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('t','expense','2026-10-28',3,'a','x','x')", []).unwrap();
+    assert_eq!(baseline(&conn, "t").unwrap().revision, 4);
+}
+
+#[tokio::test]
+async fn shares_claims_between_profile_window_jobs_and_releases_them_on_reopen() {
+    use notchy_lib::profiles::{coordinator::ProfileCoordinator, paths::ProfilePaths, types::OperationContext};
+    let root = std::env::temp_dir().join(format!("draft-profile-{}", id()));
+    let coordinator = ProfileCoordinator::open(ProfilePaths::new(root.join("config"), root.join("data"))).unwrap();
+    let profile = coordinator.create("Drafts", &OperationContext { operation_id: id(), transition_token: None }).await.unwrap();
+    let session = coordinator.activate(&profile.id).await.unwrap();
+    let draft_id = id(); let input = write(&draft_id, 0);
+    coordinator.with_session(&session, move |state| upsert_draft(state.connection_mut()?, OperationId::generate(), &owner("main"), input)).await.unwrap();
+    let target = draft_id.clone();
+    let conflict = coordinator.with_session(&session, move |state| claim_draft(state.connection()?, &owner("quick"), &target)).await.unwrap_err();
+    assert_eq!(conflict.code, ErrorCode::DraftOwnershipConflict);
+    let next = coordinator.activate(&profile.id).await.unwrap();
+    let target = draft_id.clone();
+    assert_eq!(coordinator.with_session(&session, move |state| claim_draft(state.connection()?, &owner("main"), &target)).await.unwrap_err().code, ErrorCode::ProfileSessionExpired);
+    let record = coordinator.with_session(&next, move |state| claim_draft(state.connection()?, &DraftOwner { process_id: "restarted-process".into(), window_label: "quick".into() }, &draft_id)).await.unwrap();
+    assert_eq!(record.revision, 1);
+}
+
+#[tokio::test]
+async fn restore_into_new_profile_preserves_payload_without_inheriting_live_claims() {
+    use notchy_lib::profiles::{coordinator::ProfileCoordinator, paths::ProfilePaths, types::OperationContext};
+    let root = std::env::temp_dir().join(format!("draft-restore-{}", id()));
+    let coordinator = ProfileCoordinator::open(ProfilePaths::new(root.join("config"), root.join("data"))).unwrap();
+    let context = || OperationContext { operation_id: id(), transition_token: None };
+    let source = coordinator.create("Source", &context()).await.unwrap();
+    let session = coordinator.activate(&source.id).await.unwrap();
+    let draft_id = id(); let input = write(&draft_id, 0);
+    coordinator.with_session(&session, move |state| upsert_draft(state.connection_mut()?, OperationId::generate(), &owner("main"), input)).await.unwrap();
+    let export = root.join("drafts.sqlite"); coordinator.export_backup(&source.id, &export).await.unwrap();
+    let preview = coordinator.inspect_restore(&export).await.unwrap();
+    let restored = coordinator.restore(&preview.token, "Restored", &context()).await.unwrap();
+    assert_ne!(source.id, restored.id);
+    let next = coordinator.activate(&restored.id).await.unwrap();
+    let record = coordinator.with_session(&next, move |state| claim_draft(state.connection()?, &owner("quick"), &draft_id)).await.unwrap();
+    assert_eq!(record.payload, DraftPayloadEnvelope::Supported { payload_version: 1, payload: payload() });
+}
+
+#[test]
+fn migration_nine_seeds_existing_versions_and_rolls_back_each_statement() {
+    let before = fixture();
+    // Use an actual v8 source and an existing transaction, preserving old manifests.
+    let source = std::env::temp_dir().join(format!("draft-v8-{}.sqlite", id()));
+    let mut old = Connection::open(&source).unwrap();
+    run_migrations(&mut old, 8, FailurePoint::None).unwrap();
+    old.execute_batch("INSERT INTO accounts (id,name,type,created_at,updated_at) VALUES ('a','A','cash','x','x'); INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('t','expense','2026-10-28',1,'a','x','x');").unwrap();
+    notchy_lib::database::validate_manifest(&old, 8).unwrap(); drop(old);
+    let mut failures = 0;
+    for index in 1..=32 {
+        let copy = source.with_extension(format!("{index}.sqlite")); std::fs::copy(&source, &copy).unwrap();
+        let mut conn = Connection::open(&copy).unwrap();
+        match run_migrations(&mut conn, 9, FailurePoint::AfterStatement { version: 9, index }) {
+            Ok(()) => {
+                notchy_lib::database::validate_manifest(&conn, 9).unwrap();
+                assert_eq!(baseline(&conn, "t").unwrap().revision, 1);
+                break;
+            }
+            Err(_) => {
+                failures += 1;
+                notchy_lib::database::validate_manifest(&conn, 8).unwrap();
+                assert_eq!(conn.query_row("SELECT value FROM app_meta WHERE key='schema_version'", [], |r| r.get::<_, String>(0)).unwrap(), "8");
+            }
+        }
+    }
+    assert_eq!(failures, 10);
+    // A fresh manifest also validates independently of any payload's decodability.
+    notchy_lib::database::validate_manifest(&before, 9).unwrap();
+    before.execute("INSERT INTO transaction_drafts (id,payload,revision,status,created_at,updated_at) VALUES ('future','raw-invalid',1,'active','x','x')", []).unwrap();
+    notchy_lib::database::validate_manifest(&before, 9).unwrap();
+}
+
+#[test]
+fn includes_original_edit_snapshot_in_receipt_hash_and_blocks_terminal_replay() {
+    let mut conn = fixture();
+    conn.execute_batch("INSERT INTO accounts (id,name,type,created_at,updated_at) VALUES ('a','A','cash','x','x'); INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('t','expense','2026-10-28',1,'a','x','x');").unwrap();
+    let draft_id = id(); let mut input = write(&draft_id, 0);
+    input.payload.mode = DraftMode::Edit; input.payload.transaction_id = Some("t".into());
+    input.payload.base_transaction = Some(baseline(&conn, "t").unwrap());
+    let op = OperationId::generate();
+    upsert_draft(&mut conn, op.clone(), &owner("main"), input.clone()).unwrap();
+    let mut changed = input.clone(); changed.payload.base_transaction.as_mut().unwrap().revision += 1;
+    assert_eq!(upsert_draft(&mut conn, op.clone(), &owner("main"), changed).unwrap_err().code, ErrorCode::OperationIdConflict);
+    release_draft(&conn, &owner("main"), &draft_id).unwrap();
+    claim_draft(&conn, &owner("quick"), &draft_id).unwrap();
+    assert_eq!(upsert_draft(&mut conn, op.clone(), &owner("main"), input.clone()).unwrap_err().code, ErrorCode::DraftOwnershipConflict);
+    // Task 2 owns the financial submit; its durable terminal state already
+    // prevents even a previously successful save receipt from reopening it.
+    conn.execute("UPDATE transaction_drafts SET status='submitted',submitted_transaction_id='posted',revision=2 WHERE id=?1", [&draft_id]).unwrap();
+    assert_eq!(upsert_draft(&mut conn, op, &owner("quick"), input).unwrap_err().code, ErrorCode::DraftTerminal);
+    assert!(list_drafts(&conn).unwrap().is_empty());
+    assert_eq!(get_draft(&conn, &draft_id).unwrap().unwrap().submitted_transaction_id.as_deref(), Some("posted"));
+}
+
+#[test]
+fn rejects_missing_nullable_fields_in_new_payload_contracts() {
+    let mut value = serde_json::to_value(payload()).unwrap();
+    value.as_object_mut().unwrap().remove("transactionId");
+    assert!(serde_json::from_value::<DraftPayloadV1>(value).is_err());
+}

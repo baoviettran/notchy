@@ -47,6 +47,14 @@ fn copy_fixture(name: &str) -> PathBuf {
     dest
 }
 
+/// Create a future-version sentinel without rewriting any released fixture.
+fn newer_fixture() -> PathBuf {
+    let path = copy_fixture("v009.sqlite");
+    let conn = Connection::open(&path).unwrap();
+    conn.execute("UPDATE app_meta SET value=?1 WHERE key='schema_version'", [(LATEST_SCHEMA_VERSION + 1).to_string()]).unwrap();
+    path
+}
+
 /// Open a true read-only connection at an arbitrary path.
 fn open_ro(path: &Path) -> Connection {
     Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()
@@ -218,11 +226,11 @@ fn fresh_current_db_with_account() -> (Connection, String) {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn supported_v4_migrates_to_v8_atomically() {
+fn supported_v4_migrates_to_latest_atomically() {
     let path = copy_fixture("v004.sqlite");
     migrate_supported(&path, 4, FailurePoint::None).unwrap();
     let db = open_ro(&path);
-    assert_eq!(schema_version(&db), 8);
+    assert_eq!(schema_version(&db), LATEST_SCHEMA_VERSION);
     assert!(table_exists(&db, "categorize_rules"));
     assert!(table_exists(&db, "operation_receipts"));
     assert!(table_exists(&db, "schedules"));
@@ -231,8 +239,7 @@ fn supported_v4_migrates_to_v8_atomically() {
 
 #[test]
 fn newer_too_old_and_invalid_are_byte_for_byte_unchanged() {
-    for fixture in ["v002.sqlite", "v009.sqlite", "invalid-zero-byte.sqlite"] {
-        let path = copy_fixture(fixture);
+    for path in [copy_fixture("v002.sqlite"), newer_fixture(), copy_fixture("invalid-zero-byte.sqlite")] {
         let before = snapshot_file_and_sidecars(&path);
         assert!(inspect_schema(&path).is_rejected());
         assert_eq!(snapshot_file_and_sidecars(&path), before);
@@ -251,7 +258,7 @@ fn fresh_bootstrap_creates_current_schema() {
 
     assert!(path.exists());
     let db = open_ro(&path);
-    assert_eq!(schema_version(&db), 8);
+    assert_eq!(schema_version(&db), LATEST_SCHEMA_VERSION);
     assert!(table_exists(&db, "categorize_rules"));
     assert!(table_exists(&db, "operation_receipts"));
     assert!(table_exists(&db, "schedules"));
@@ -261,7 +268,7 @@ fn fresh_bootstrap_creates_current_schema() {
 
 #[test]
 fn fresh_bootstrap_rolls_back_atomically_on_any_statement_failure() {
-    for version in 1..=8 {
+    for version in 1..=LATEST_SCHEMA_VERSION {
         for index in 1..=64 {
             let path = fresh_path("boot-fail");
             match bootstrap_current(&path, FailurePoint::AfterStatement { version, index }) {
@@ -269,7 +276,7 @@ fn fresh_bootstrap_rolls_back_atomically_on_any_statement_failure() {
                     // Past the last statement of this migration: the whole
                     // bootstrap completed, so the published DB is schema 8.
                     let db = open_ro(&path);
-                    assert_eq!(schema_version(&db), 8);
+                    assert_eq!(schema_version(&db), LATEST_SCHEMA_VERSION);
                     break;
                 }
                 Err(_) => {
@@ -295,7 +302,7 @@ fn fresh_bootstrap_rolls_back_atomically_on_any_statement_failure() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn supported_v3_migrates_to_v8() {
+fn supported_v3_migrates_to_latest() {
     let path = fresh_path("v3");
     build_schema3(&path);
     assert!(matches!(
@@ -306,7 +313,7 @@ fn supported_v3_migrates_to_v8() {
     migrate_supported(&path, 3, FailurePoint::None).unwrap();
 
     let db = open_ro(&path);
-    assert_eq!(schema_version(&db), 8);
+    assert_eq!(schema_version(&db), LATEST_SCHEMA_VERSION);
     assert!(table_exists(&db, "categorize_rules"));
     assert!(table_exists(&db, "operation_receipts"));
     assert!(table_exists(&db, "schedules"));
@@ -322,7 +329,7 @@ fn migrated_current_schema_is_accepted_and_validates() {
 
     let inspection = inspect_schema(&path);
     assert!(!inspection.is_rejected());
-    assert_eq!(inspection.version(), Some(8));
+    assert_eq!(inspection.version(), Some(LATEST_SCHEMA_VERSION));
 
     let db = open_ro(&path);
     validate_manifest(&db, LATEST_SCHEMA_VERSION).unwrap();
@@ -374,10 +381,10 @@ fn inspect_schema_classifies_every_state() {
         SchemaInspection::Older { version: 4 }
     ));
 
-    let newer = copy_fixture("v009.sqlite");
+    let newer = newer_fixture();
     assert!(matches!(
         inspect_schema(&newer),
-        SchemaInspection::Newer { version: 9 }
+        SchemaInspection::Newer { version } if version == LATEST_SCHEMA_VERSION + 1
     ));
 
     let invalid = copy_fixture("invalid-zero-byte.sqlite");
@@ -398,7 +405,7 @@ fn migrate_supported_rejects_unsupported_inputs() {
         notchy_lib::database::ErrorCode::DatabaseInvalid
     );
     assert_eq!(
-        migrate_supported(&copy_fixture("v009.sqlite"), 9, FailurePoint::None).unwrap_err().code,
+        migrate_supported(&newer_fixture(), LATEST_SCHEMA_VERSION + 1, FailurePoint::None).unwrap_err().code,
         notchy_lib::database::ErrorCode::DatabaseInvalid
     );
     assert_eq!(
@@ -541,7 +548,7 @@ fn every_migration_statement_rolls_back_atomically_for_v3() {
 // ---------------------------------------------------------------------------
 
 // The `LATEST_SCHEMA_VERSION` / `MIN_SUPPORTED_SCHEMA_VERSION` assertions live
-// in `the_v8_manifest_is_the_latest_one` below, next to the manifest they
+// in `the_v9_manifest_is_the_latest_one` below, next to the manifest they
 // describe — one test per constant, not two restating the same pair.
 
 #[test]
@@ -587,8 +594,8 @@ fn migration_seven_creates_the_schedules_table() {
 }
 
 #[test]
-fn the_v8_manifest_is_the_latest_one() {
-    assert_eq!(LATEST_SCHEMA_VERSION, 8);
+fn the_v9_manifest_is_the_latest_one() {
+    assert_eq!(LATEST_SCHEMA_VERSION, 9);
     assert_eq!(MIN_SUPPORTED_SCHEMA_VERSION, 3);
     // A database at 8 validates against the manifest for 8 — the startup gate.
     let db = fresh_current_db();
@@ -752,7 +759,7 @@ fn migration_eight_rolls_back_every_statement_and_preserves_verified_pre_upgrade
         std::fs::copy(&source, &path).unwrap();
         match migrate_supported(&path, 7, FailurePoint::AfterStatement { version: 8, index }) {
             Ok(()) => {
-                validate_manifest(&open_ro(&path), 8).unwrap();
+                validate_manifest(&open_ro(&path), LATEST_SCHEMA_VERSION).unwrap();
                 break;
             }
             Err(_) => {

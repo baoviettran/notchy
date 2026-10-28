@@ -5,6 +5,7 @@ use std::sync::Arc;
 use tauri::State;
 
 use crate::database::domains;
+use crate::database::domains::drafts::*;
 use crate::database::automatic_backup::AutomaticBackupStatus;
 use crate::database::error::{DbError, ErrorCode, MetaKey};
 use crate::profiles::coordinator::ProfileCoordinator;
@@ -1228,6 +1229,17 @@ pub fn generate_bindings() -> String {
     push_decl(&mut out, NewTransaction::decl(&cfg));
     push_decl(&mut out, TransactionFilter::decl(&cfg));
     push_decl(&mut out, TransactionPatch::decl(&cfg));
+    push_decl(&mut out, DraftBaseline::decl(&cfg));
+    push_decl(&mut out, DraftSurface::decl(&cfg));
+    push_decl(&mut out, DraftMode::decl(&cfg));
+    push_decl(&mut out, DraftPayloadV1::decl(&cfg));
+    push_decl(&mut out, DraftPayloadEnvelope::decl(&cfg));
+    push_decl(&mut out, DraftStatus::decl(&cfg));
+    push_decl(&mut out, DraftRecord::decl(&cfg));
+    push_decl(&mut out, DraftWrite::decl(&cfg));
+    push_decl(&mut out, DraftSubmit::decl(&cfg));
+    push_decl(&mut out, DraftSubmitResult::decl(&cfg));
+
 
     push_decl(&mut out, Bucket::decl(&cfg));
     push_decl(&mut out, Tag::decl(&cfg));

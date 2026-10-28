@@ -96,6 +96,9 @@ async fn newer_backup_is_rejected_without_changing_registry() {
     fs::create_dir_all(&paths.data_dir).unwrap();
     let source = paths.data_dir.join("newer.sqlite");
     fs::copy(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/v009.sqlite"), &source).unwrap();
+    let conn = rusqlite::Connection::open(&source).unwrap();
+    conn.execute("UPDATE app_meta SET value=?1 WHERE key='schema_version'", [(notchy_lib::database::LATEST_SCHEMA_VERSION + 1).to_string()]).unwrap();
+    drop(conn);
     assert!(coordinator.inspect_restore(&source).await.is_err());
     assert!(coordinator.load().profiles.is_empty());
 }

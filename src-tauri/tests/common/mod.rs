@@ -48,6 +48,16 @@ pub async fn manager_for_fixture(fixture: &str) -> Arc<DatabaseManager> {
     DatabaseManager::spawn(paths, 16).unwrap()
 }
 
+/// A future-version sentinel independent of the current release number.
+pub async fn manager_for_newer_schema() -> Arc<DatabaseManager> {
+    let paths = paths_for("future-schema");
+    std::fs::copy(fixtures_dir().join("v009.sqlite"), &paths.db_path).unwrap();
+    let conn = rusqlite::Connection::open(&paths.db_path).unwrap();
+    conn.execute("UPDATE app_meta SET value=?1 WHERE key='schema_version'", [(notchy_lib::database::LATEST_SCHEMA_VERSION + 1).to_string()]).unwrap();
+    drop(conn);
+    DatabaseManager::spawn(paths, 16).unwrap()
+}
+
 /// Spawn a manager whose database path is absent (a fresh bootstrap).
 pub async fn manager_fresh() -> Arc<DatabaseManager> {
     DatabaseManager::spawn(paths_for("fresh"), 16).unwrap()

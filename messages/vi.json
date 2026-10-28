@@ -734,5 +734,8 @@
   "settings_backup_auto_browser": "Chỉ là bản xem trước trên trình duyệt: mô phỏng sao lưu trong bộ nhớ. Không lưu tệp sao lưu vào ổ đĩa.",
   "backup_automatic_failed": "Chưa thể hoàn tất sao lưu tự động. Bản sao thành công gần nhất vẫn được giữ nguyên. Hãy thử kiểm tra lại.",
   "backup_automatic_clock_warning": "Đồng hồ thiết bị đã thay đổi hoặc lùi lại. Kiểm tra ngày giờ rồi thử lại.",
-  "backup_automatic_prune_failed": "Đã lưu bản sao nhưng chưa thể dọn các bản cũ. Hãy thử kiểm tra lại."
+  "backup_automatic_prune_failed": "Đã lưu bản sao nhưng chưa thể dọn các bản cũ. Hãy thử kiểm tra lại.",
+  "errors_draft_revision_conflict": "Bản nháp đã thay đổi ở nơi khác. Hãy mở lại trước khi lưu",
+  "errors_draft_ownership_conflict": "Bản nháp này đang được mở trong cửa sổ khác",
+  "errors_draft_terminal": "Bản nháp này đã được ghi nhận hoặc hủy"
 }

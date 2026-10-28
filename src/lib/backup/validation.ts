@@ -59,9 +59,9 @@ export async function validateDatabase(
 		(await db.query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'"))
 			.map((row) => row.name)
 	);
-	const requiredTables: readonly string[] = schemaVersion >= 7
-		? [...REQUIRED_TABLES, 'automatic_backup_state', 'automatic_backup_copies']
-		: REQUIRED_TABLES;
+	const requiredTables: string[] = [...REQUIRED_TABLES];
+	if (schemaVersion >= 7) requiredTables.push('automatic_backup_state', 'automatic_backup_copies');
+	if (schemaVersion >= 8) requiredTables.push('transaction_drafts', 'transaction_edit_versions');
 	for (const table of requiredTables) {
 		if (!tables.has(table)) {
 			return { valid: false, code: 'missing_table', schemaVersion, table };
