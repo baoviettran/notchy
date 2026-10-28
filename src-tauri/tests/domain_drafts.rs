@@ -223,3 +223,40 @@ fn rejects_missing_nullable_fields_in_new_payload_contracts() {
     value.as_object_mut().unwrap().remove("transactionId");
     assert!(serde_json::from_value::<DraftPayloadV1>(value).is_err());
 }
+
+fn assert_nested_snapshot_is_opaque(mutate: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>)) {
+    let mut conn = fixture();
+    conn.execute_batch("INSERT INTO accounts (id,name,type,created_at,updated_at) VALUES ('a','A','cash','x','x'); INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('t','expense','2026-10-28',1,'a','x','x');").unwrap();
+    let mut input = payload();
+    input.mode = DraftMode::Edit;
+    input.transaction_id = Some("t".into());
+    input.base_transaction = Some(baseline(&conn, "t").unwrap());
+    let mut value = serde_json::to_value(&input).unwrap();
+    mutate(value["baseTransaction"]["transaction"].as_object_mut().unwrap());
+    let raw = format!("  {} \n", serde_json::to_string(&value).unwrap());
+    let draft_id = id();
+    conn.execute("INSERT INTO transaction_drafts (id,payload,revision,status,created_at,updated_at) VALUES (?1,?2,1,'active','x','x')", [&draft_id, &raw]).unwrap();
+    let expected = DraftPayloadEnvelope::Invalid { payload_version: Some(1), raw_payload: raw.clone() };
+    assert_eq!(get_draft(&conn, &draft_id).unwrap().unwrap().payload, expected);
+    assert_eq!(list_drafts(&conn).unwrap()[0].payload, expected);
+    assert_eq!(conn.query_row("SELECT payload FROM transaction_drafts WHERE id=?1", [&draft_id], |row| row.get::<_, String>(0)).unwrap(), raw);
+    claim_draft(&conn, &owner("main"), &draft_id).unwrap();
+    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), DraftWrite { id: draft_id, expected_revision: 1, payload: input }).unwrap_err().code, ErrorCode::InvalidInput);
+    // The draft-only boundary must not change the shared Transaction contract.
+    assert!(serde_json::from_value::<notchy_lib::database::Transaction>(value["baseTransaction"]["transaction"].clone()).is_ok());
+    assert!(serde_json::from_value::<DraftPayloadV1>(value).is_err());
+}
+
+#[test]
+fn preserves_nested_snapshot_extra_fields_as_exact_opaque_payloads() {
+    assert_nested_snapshot_is_opaque(|transaction| {
+        transaction.insert("futureSnapshotField".into(), json!({ "text": "do not lose me" }));
+    });
+}
+
+#[test]
+fn preserves_nested_snapshot_missing_nullable_fields_as_exact_opaque_payloads() {
+    for field in ["transfer_account_id", "transfer_pair_id", "refund_of_id", "tag_id", "payee", "description"] {
+        assert_nested_snapshot_is_opaque(|transaction| { transaction.remove(field); });
+    }
+}

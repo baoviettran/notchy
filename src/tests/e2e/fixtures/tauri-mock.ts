@@ -93,6 +93,7 @@ export async function injectTauriMock(page: Page, opts: TauriMockOptions = {}): 
 	await page.addInitScript(`
 const opts = window.__NOTCHY_TAURI_MOCK_OPTIONS__ || {};
 const APP_DATA_DIR = '/notchy/appdata';
+const LATEST = 8;
 const LIVE_PATH = 'sqlite:notchy.db';
 const LIVE_DB_PATH = '/notchy/appdata/notchy.db';
 let activeDbPath = LIVE_DB_PATH;
@@ -539,7 +540,7 @@ window.__TAURI_INTERNALS__ = {
 		if (cmd === 'profile_discover_backups') {
 			const root = APP_DATA_DIR + '/profiles/' + args.id + '/backups/';
 			return [...fs.keys()].filter((p) => p.startsWith(root)).map((path) => ({
-				id: path, path, schema_version: 7, source_app_version: '0.2.1',
+				id: path, path, schema_version: LATEST, source_app_version: '0.2.1',
 				created_at: new Date().toISOString(), verified: true
 			}));
 		}
@@ -551,7 +552,7 @@ window.__TAURI_INTERNALS__ = {
 				candidate = new SQL_JS.Database(bytes);
 				const rows = select(candidate, "SELECT value FROM app_meta WHERE key = 'schema_version'", []);
 				const version = Number(rows[0]?.value);
-				if (!Number.isInteger(version) || version < 4 || version > 7) throw new Error('incompatible backup');
+				if (!Number.isInteger(version) || version < 4 || version > LATEST) throw new Error('incompatible backup');
 				const token = crypto.randomUUID();
 				const name = args.sourcePath.split('/').pop().replace(/\\.sqlite$/, '') || 'Recovered profile';
 				fs.set('preview:' + token, bytes);
@@ -763,9 +764,8 @@ window.__TAURI_INTERNALS__ = {
 		// After the cutover, the app uses NativeDatabaseClient which calls
 		// domain commands instead of plugin:sql|*. Translate them to SQL queries.
 		if (cmd === 'database_initialize' || cmd === 'database_retry' || cmd === 'database_status') {
-			// The mock follows browser schema 7. Native schema 8 additionally
+			// The mock follows browser schema 8. Native schema 9 additionally
 			// includes operation receipts; preserve this adapter boundary.
-			const LATEST = 8;
 			const BACKUP_DIR = profileRegistry.activeId ? APP_DATA_DIR + '/profiles/' + profileRegistry.activeId + '/backups' : APP_DATA_DIR + '/backups';
 			const UPGRADE_DIR = BACKUP_DIR + '/upgrades';
 			const db = await loadDb(activeDbPath, SQL_JS);
@@ -866,6 +866,17 @@ window.__TAURI_INTERNALS__ = {
 						db.run('CREATE TRIGGER IF NOT EXISTS trg_content_' + table + '_' + operation + ' AFTER ' + operation + ' ON ' + table + when + ' BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END');
 					}
 				}
+				// Browser migration 008: publish the version only after its tables,
+				// seed revisions, and content/edit-version triggers are installed.
+				db.run("CREATE TABLE IF NOT EXISTS transaction_drafts ( id TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991), status TEXT NOT NULL CHECK (status IN ('active', 'submitted', 'discarded')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, submitted_transaction_id TEXT, submit_operation_id TEXT, submit_result TEXT, base_transaction TEXT )");
+				db.run("CREATE TABLE IF NOT EXISTS transaction_edit_versions ( transaction_id TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991) )");
+				db.run("INSERT OR IGNORE INTO transaction_edit_versions (transaction_id,revision) SELECT id,1 FROM transactions");
+				db.run("CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_insert AFTER insert ON transactions BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (NEW.id,1) ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END");
+				db.run("CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_update AFTER update ON transactions BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (NEW.id,1) ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END");
+				db.run("CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_delete AFTER delete ON transactions BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (OLD.id,1) ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END");
+				db.run("CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_insert AFTER insert ON transaction_drafts BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END");
+				db.run("CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_update AFTER update ON transaction_drafts WHEN OLD.payload IS NOT NEW.payload OR OLD.status IS NOT NEW.status OR OLD.submitted_transaction_id IS NOT NEW.submitted_transaction_id OR OLD.submit_operation_id IS NOT NEW.submit_operation_id OR OLD.submit_result IS NOT NEW.submit_result OR OLD.base_transaction IS NOT NEW.base_transaction BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END");
+				db.run("CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_delete AFTER delete ON transaction_drafts BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END");
 				db.run("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('schema_version', '8')");
 			}
 
@@ -892,7 +903,7 @@ window.__TAURI_INTERNALS__ = {
 				const filename = 'memory-automatic-' + id + '.sqlite';
 				const root = APP_DATA_DIR + '/profiles/' + activeSession.profileId + '/backups/';
 				fs.set(root + filename, db.export());
-				db.run('INSERT INTO automatic_backup_copies (id,relative_filename,schema_version,captured_revision,local_date,local_week,created_at,publication_job_id,offset_minutes) VALUES (?,?,7,?,?,?, ?,?,?)', [id,filename,state.content_revision,localDate,'model-week',now.toISOString(),id,-now.getTimezoneOffset()]);
+				db.run('INSERT INTO automatic_backup_copies (id,relative_filename,schema_version,captured_revision,local_date,local_week,created_at,publication_job_id,offset_minutes) VALUES (?,?,?,?,?,?, ?,?,?)', [id,filename,LATEST,state.content_revision,localDate,'model-week',now.toISOString(),id,-now.getTimezoneOffset()]);
 				db.run('UPDATE automatic_backup_state SET backed_up_revision=content_revision,last_success_at=?,last_success_date=?,warning=NULL WHERE id=1', [now.toISOString(),localDate]);
 				await flushLiveDb();
 				state = select(db, 'SELECT * FROM automatic_backup_state WHERE id=1', [])[0];

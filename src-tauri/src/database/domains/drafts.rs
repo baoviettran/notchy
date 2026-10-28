@@ -20,9 +20,32 @@ where
     Option::<T>::deserialize(deserializer)
 }
 
+// Draft snapshots are versioned input. The shared Transaction DTO deliberately
+// accepts older callers, so enforce the complete v1 shape only at this boundary.
+fn draft_transaction<'de, D>(deserializer: D) -> Result<Transaction, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    const FIELDS: &[&str] = &[
+        "id", "kind", "date", "amount", "account_id", "transfer_account_id",
+        "transfer_pair_id", "refund_of_id", "tag_id", "payee", "description",
+        "created_at", "updated_at",
+    ];
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let complete = value.as_object().is_some_and(|object| {
+        object.len() == FIELDS.len() && FIELDS.iter().all(|field| object.contains_key(*field))
+    });
+    if !complete {
+        return Err(serde::de::Error::custom("invalid draft transaction snapshot shape"));
+    }
+    serde_json::from_value(value)
+        .map_err(|_| serde::de::Error::custom("invalid draft transaction snapshot"))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DraftBaseline {
+    #[serde(deserialize_with = "draft_transaction")]
     pub transaction: Transaction,
     pub revision: i64,
 }
