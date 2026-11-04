@@ -737,5 +737,6 @@
   "backup_automatic_prune_failed": "Đã lưu bản sao nhưng chưa thể dọn các bản cũ. Hãy thử kiểm tra lại.",
   "errors_draft_revision_conflict": "Bản nháp đã thay đổi ở nơi khác. Hãy mở lại trước khi lưu",
   "errors_draft_ownership_conflict": "Bản nháp này đang được mở trong cửa sổ khác",
-  "errors_draft_terminal": "Bản nháp này đã được ghi nhận hoặc hủy"
+  "errors_draft_terminal": "Bản nháp này đã được ghi nhận hoặc hủy",
+  "errors_draft_unsupported": "Bản nháp có định dạng không hợp lệ hoặc chưa được hỗ trợ. Hãy xuất hoặc bỏ bản nháp"
 }

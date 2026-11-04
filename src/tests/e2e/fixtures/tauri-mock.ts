@@ -869,6 +869,7 @@ window.__TAURI_INTERNALS__ = {
 				// Browser migration 008: publish the version only after its tables,
 				// seed revisions, and content/edit-version triggers are installed.
 				db.run("CREATE TABLE IF NOT EXISTS transaction_drafts ( id TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991), status TEXT NOT NULL CHECK (status IN ('active', 'submitted', 'discarded')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, submitted_transaction_id TEXT, submit_operation_id TEXT, submit_result TEXT, base_transaction TEXT )");
+				db.run("CREATE TABLE IF NOT EXISTS draft_mutation_receipts ( operation_id TEXT PRIMARY KEY, command TEXT NOT NULL CHECK (command IN ('upsert', 'discard', 'submit')), request_hash TEXT NOT NULL, result TEXT NOT NULL )");
 				db.run("CREATE TABLE IF NOT EXISTS transaction_edit_versions ( transaction_id TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991) )");
 				db.run("INSERT OR IGNORE INTO transaction_edit_versions (transaction_id,revision) SELECT id,1 FROM transactions");
 				db.run("CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_insert AFTER insert ON transactions BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (NEW.id,1) ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END");

@@ -241,7 +241,7 @@ fn assert_nested_snapshot_is_opaque(mutate: impl FnOnce(&mut serde_json::Map<Str
     assert_eq!(list_drafts(&conn).unwrap()[0].payload, expected);
     assert_eq!(conn.query_row("SELECT payload FROM transaction_drafts WHERE id=?1", [&draft_id], |row| row.get::<_, String>(0)).unwrap(), raw);
     claim_draft(&conn, &owner("main"), &draft_id).unwrap();
-    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), DraftWrite { id: draft_id, expected_revision: 1, payload: input }).unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), DraftWrite { id: draft_id, expected_revision: 1, payload: input }).unwrap_err().code, ErrorCode::DraftUnsupported);
     // The draft-only boundary must not change the shared Transaction contract.
     assert!(serde_json::from_value::<notchy_lib::database::Transaction>(value["baseTransaction"]["transaction"].clone()).is_ok());
     assert!(serde_json::from_value::<DraftPayloadV1>(value).is_err());
@@ -378,7 +378,7 @@ fn rejects_unowned_stale_and_opaque_submit_without_ledger_effects() {
     assert_eq!(submit_draft(&mut conn, OperationId::generate(), &owner("main"), input.clone()).unwrap_err().code, ErrorCode::DraftRevisionConflict);
     input.expected_revision = 1;
     conn.execute("UPDATE transaction_drafts SET payload='{\"version\":99}' WHERE id=?1", [&input.id]).unwrap();
-    assert_eq!(submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap_err().code, ErrorCode::DraftUnsupported);
     assert_eq!(transaction_count(&conn), 0);
 }
 

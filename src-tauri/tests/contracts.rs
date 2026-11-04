@@ -319,3 +319,19 @@ fn native_backup_health_contracts_are_not_declared_without_a_command() {
         "a backup-health contract with no constructing command is drift"
     );
 }
+
+#[test]
+fn draft_commands_are_registered_with_bound_session_and_trusted_owner() {
+    let commands = include_str!("../src/database/commands.rs");
+    let registration = include_str!("../src/lib.rs");
+    for name in ["draft_list", "draft_get", "draft_baseline", "draft_claim", "draft_release", "draft_upsert", "draft_discard", "draft_submit"] {
+        assert!(registration.contains(&format!("            {name},")), "missing registration {name}");
+        let body = commands.split(&format!("pub async fn {name}(" )).nth(1).expect("missing draft command").split("#[tauri::command]").next().unwrap();
+        assert!(body.contains("session: ProfileSession"));
+        assert!(body.contains("coordinator.with_session(&session"));
+        if !["draft_list", "draft_get", "draft_baseline"].contains(&name) {
+            assert!(body.contains("DraftOwner::from_webview(&window)"));
+            assert!(!body.contains("owner: DraftOwner"));
+        }
+    }
+}

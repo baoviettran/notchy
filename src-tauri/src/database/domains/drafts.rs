@@ -241,7 +241,7 @@ pub fn upsert_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwne
         let existing = get_draft(tx, &input.id)?;
         if let Some(record) = &existing {
             require_active(record)?; require_owner(tx, owner, &input.id)?;
-            if !matches!(record.payload, DraftPayloadEnvelope::Supported { .. }) { return Err(error(ErrorCode::InvalidInput)); }
+            if !matches!(record.payload, DraftPayloadEnvelope::Supported { .. }) { return Err(error(ErrorCode::DraftUnsupported)); }
         }
         if existing.as_ref().map_or(0, |r| r.revision) != input.expected_revision { return Err(error(ErrorCode::DraftRevisionConflict)); }
         let raw = serde_json::to_string(&input.payload).map_err(|_| error(ErrorCode::InvalidInput))?;
@@ -284,7 +284,7 @@ pub fn submit_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwne
             return Err(error(ErrorCode::DraftRevisionConflict));
         }
         let DraftPayloadEnvelope::Supported { payload, .. } = &record.payload else {
-            return Err(error(ErrorCode::InvalidInput));
+            return Err(error(ErrorCode::DraftUnsupported));
         };
         if payload.base_transaction != input.base_transaction {
             return Err(error(ErrorCode::DraftRevisionConflict));

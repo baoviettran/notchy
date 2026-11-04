@@ -17,6 +17,13 @@ export const migration008: Migration = {
     submit_result TEXT,
     base_transaction TEXT
 )`);
+		// Browser-only retry journal; native uses its shared operation_receipts.
+		await db.execute(`CREATE TABLE IF NOT EXISTS draft_mutation_receipts (
+    operation_id TEXT PRIMARY KEY,
+    command TEXT NOT NULL CHECK (command IN ('upsert', 'discard', 'submit')),
+    request_hash TEXT NOT NULL,
+    result TEXT NOT NULL
+)`);
 		await db.execute(`CREATE TABLE IF NOT EXISTS transaction_edit_versions (
     transaction_id TEXT PRIMARY KEY,
     revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991)

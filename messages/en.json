@@ -737,5 +737,6 @@
   "backup_automatic_prune_failed": "Your backup was saved, but older copies could not be cleaned up. Retry the check.",
   "errors_draft_revision_conflict": "This draft changed elsewhere. Reopen it before saving",
   "errors_draft_ownership_conflict": "This draft is open in another window",
-  "errors_draft_terminal": "This draft has already been submitted or discarded"
+  "errors_draft_terminal": "This draft has already been submitted or discarded",
+  "errors_draft_unsupported": "This draft uses an unsupported or invalid format. Export it or discard it"
 }

@@ -1311,3 +1311,78 @@ fn push_error_code_values(out: &mut String) {
 pub async fn schedule_post_due(coordinator: State<'_, Arc<ProfileCoordinator>>, session: ProfileSession, id: String, today: IsoDate, operation_id: OperationId) -> Result<SchedulePostResult, DbError> {
  coordinator.with_session(&session, move |state| domains::schedules::post_due_schedule(state.connection_mut()?,operation_id,&id,today)).await
 }
+
+// Durable transaction drafts: session authorization and runtime-derived owner.
+#[tauri::command]
+pub async fn draft_list(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+) -> Result<Vec<DraftRecord>, DbError> {
+    coordinator.with_session(&session, move |state| domains::drafts::list_drafts(state.connection()?)).await
+}
+#[tauri::command]
+pub async fn draft_get(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    id: String,
+) -> Result<Option<DraftRecord>, DbError> {
+    coordinator.with_session(&session, move |state| domains::drafts::get_draft(state.connection()?, &id)).await
+}
+#[tauri::command]
+pub async fn draft_baseline(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    transaction_id: String,
+) -> Result<DraftBaseline, DbError> {
+    coordinator.with_session(&session, move |state| domains::drafts::baseline(state.connection()?, &transaction_id)).await
+}
+#[tauri::command]
+pub async fn draft_claim(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    window: tauri::WebviewWindow,
+    id: String,
+) -> Result<DraftRecord, DbError> {
+    let owner = DraftOwner::from_webview(&window);
+    coordinator.with_session(&session, move |state| domains::drafts::claim_draft(state.connection()?, &owner, &id)).await
+}
+#[tauri::command]
+pub async fn draft_release(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    window: tauri::WebviewWindow,
+    id: String,
+) -> Result<(), DbError> {
+    let owner = DraftOwner::from_webview(&window);
+    coordinator.with_session(&session, move |state| domains::drafts::release_draft(state.connection()?, &owner, &id)).await
+}
+#[tauri::command]
+pub async fn draft_upsert(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    window: tauri::WebviewWindow,
+    input: DraftWrite, operation_id: OperationId,
+) -> Result<DraftRecord, DbError> {
+    let owner = DraftOwner::from_webview(&window);
+    coordinator.with_session(&session, move |state| domains::drafts::upsert_draft(state.connection_mut()?, operation_id, &owner, input)).await
+}
+#[tauri::command]
+pub async fn draft_discard(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    window: tauri::WebviewWindow,
+    id: String, expected_revision: i64, operation_id: OperationId,
+) -> Result<(), DbError> {
+    let owner = DraftOwner::from_webview(&window);
+    coordinator.with_session(&session, move |state| domains::drafts::discard_draft(state.connection_mut()?, operation_id, &owner, &id, expected_revision)).await
+}
+#[tauri::command]
+pub async fn draft_submit(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    window: tauri::WebviewWindow,
+    input: DraftSubmit, operation_id: OperationId,
+) -> Result<DraftSubmitResult, DbError> {
+    let owner = DraftOwner::from_webview(&window);
+    coordinator.with_session(&session, move |state| domains::drafts::submit_draft(state.connection_mut()?, operation_id, &owner, input)).await
+}

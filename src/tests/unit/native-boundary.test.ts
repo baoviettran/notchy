@@ -18,6 +18,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { NewAccount, NewTransaction, NewGoal, NewCategorizeRule, ScheduleUpdate } from '$lib/db/client';
+import type { DraftSubmit, DraftWrite } from '$lib/drafts/types';
 
 // Hoisted so the module mock can reference it before `@tauri-apps/api/core`
 // is imported by client.ts.
@@ -151,6 +152,16 @@ const { invokeMock, calls } = vi.hoisted(() => {
 		backup_create: '/data/backups/notchy-backup-v6-0.2.1-01M3CGSB1ASS5VDMKWMHXE4HVJ.sqlite',
 		backup_export_sqlite: null,
 		backup_export_csv: ['/data/export/accounts.csv'],
+
+		// Drafts
+		draft_list: [],
+		draft_get: null,
+		draft_baseline: null,
+		draft_claim: null,
+		draft_release: null,
+		draft_upsert: null,
+		draft_discard: null,
+		draft_submit: null,
 
 		// Schedules
 		schedule_list: [{ id: 'sch1', name: 'Rent', kind: 'expense', amount: 5000000,
@@ -517,6 +528,16 @@ describe('NativeDatabaseClient: full surface sweep (command name + camelCase arg
 			run: () => client.backup.exportCsv('/tmp/export'),
 			command: 'backup_export_csv'
 		},
+
+		// Drafts
+		{ label: 'drafts.list', run: () => client.drafts.list(), command: 'draft_list' },
+		{ label: 'drafts.get', run: () => client.drafts.get('draft1'), command: 'draft_get' },
+		{ label: 'drafts.baseline', run: () => client.drafts.baseline('tx1'), command: 'draft_baseline' },
+		{ label: 'drafts.claim', run: () => client.drafts.claim('draft1'), command: 'draft_claim' },
+		{ label: 'drafts.release', run: () => client.drafts.release('draft1'), command: 'draft_release' },
+		{ label: 'drafts.upsert', run: () => client.drafts.upsert({ id: 'draft1', expectedRevision: 0, payload: {} } as DraftWrite), command: 'draft_upsert' },
+		{ label: 'drafts.discard', run: () => client.drafts.discard('draft1', 1), command: 'draft_discard' },
+		{ label: 'drafts.submit', run: () => client.drafts.submit({ id: 'draft1', expectedRevision: 1, baseTransaction: null, transaction: {} as DraftSubmit['transaction'] }), command: 'draft_submit' },
 
 		// Schedules
 		{label:'schedules.postDue',run:()=>client.schedules.postDue('sch1','2026-01-01'),command:'schedule_post_due'},

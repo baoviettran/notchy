@@ -45,11 +45,12 @@ pub enum ErrorCode {
     DraftRevisionConflict,
     DraftOwnershipConflict,
     DraftTerminal,
+    DraftUnsupported,
 }
 
 impl ErrorCode {
     /// Every variant, for parity tests that must read the union at runtime.
-    pub const ALL: [ErrorCode; 28] = [
+    pub const ALL: [ErrorCode; 29] = [
         ErrorCode::DatabaseBusy,
         ErrorCode::DatabaseLocked,
         ErrorCode::DatabaseNotReady,
@@ -78,6 +79,7 @@ impl ErrorCode {
         ErrorCode::DraftRevisionConflict,
         ErrorCode::DraftOwnershipConflict,
         ErrorCode::DraftTerminal,
+        ErrorCode::DraftUnsupported,
     ];
 }
 
@@ -113,6 +115,7 @@ impl ErrorCode {
             ErrorCode::DraftRevisionConflict => "draft_revision_conflict",
             ErrorCode::DraftOwnershipConflict => "draft_ownership_conflict",
             ErrorCode::DraftTerminal => "draft_terminal",
+            ErrorCode::DraftUnsupported => "draft_unsupported",
 
         }
     }

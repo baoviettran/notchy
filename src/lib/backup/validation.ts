@@ -61,7 +61,7 @@ export async function validateDatabase(
 	);
 	const requiredTables: string[] = [...REQUIRED_TABLES];
 	if (schemaVersion >= 7) requiredTables.push('automatic_backup_state', 'automatic_backup_copies');
-	if (schemaVersion >= 8) requiredTables.push('transaction_drafts', 'transaction_edit_versions');
+	if (schemaVersion >= 8) requiredTables.push('transaction_drafts', 'transaction_edit_versions', 'draft_mutation_receipts');
 	for (const table of requiredTables) {
 		if (!tables.has(table)) {
 			return { valid: false, code: 'missing_table', schemaVersion, table };

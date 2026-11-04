@@ -1,4 +1,5 @@
 import type { MutationOptions } from '$lib/native/mutation-intent';
+import type { DraftBaseline, DraftRecord, DraftSubmit, DraftSubmitResult, DraftWrite } from '$lib/drafts/types';
 /**
  * AppDatabase — domain port interface.
  *
@@ -272,7 +273,19 @@ export interface ScheduleOps {
 // Domain port
 // ---------------------------------------------------------------------------
 
+export interface DraftOps {
+	list(): Promise<DraftRecord[]>;
+	get(id: string): Promise<DraftRecord | null>;
+	baseline(transactionId: string): Promise<DraftBaseline>;
+	claim(id: string): Promise<DraftRecord>;
+	release(id: string): Promise<void>;
+	upsert(input: DraftWrite, options?: MutationOptions): Promise<DraftRecord>;
+	discard(id: string, expectedRevision: number, options?: MutationOptions): Promise<void>;
+	submit(input: DraftSubmit, options?: MutationOptions): Promise<DraftSubmitResult>;
+}
+
 export interface AppDatabase {
+	readonly drafts: DraftOps;
 	readonly accounts: AccountOps;
 	readonly transactions: TransactionOps;
 	readonly categories: CategoryOps;
