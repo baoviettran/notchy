@@ -129,6 +129,39 @@ describe('TransactionForm', () => {
 		expect(screen.getByText('Adjustment')).toBeInTheDocument();
 	});
 
+	it('selects an advanced kind after expanding', async () => {
+		render(TransactionForm, { mode: 'full' });
+		await fireEvent.click(screen.getByText('More'));
+		await fireEvent.click(screen.getByText('Transfer'));
+		// Transfer is selected, so the Transfer kind button should show pressed state
+		const transferButton = screen.getByText('Transfer');
+		expect(transferButton).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.getByText('Expense')).toHaveAttribute('aria-pressed', 'false');
+	});
+
+	it('attaches the invalid-amount error to the amount field, not the form header', async () => {
+		const { container } = render(TransactionForm, { mode: 'full' });
+		const amountInput = screen.getByLabelText('Amount');
+		await fireEvent.input(amountInput, { target: { value: 'not a number' } });
+		await fireEvent.submit(container.querySelector('form')!);
+
+		expect(screen.getByText('Invalid amount')).toBeInTheDocument();
+		const alert = screen.getByRole('alert');
+		// The alert lives inside the same wrapper as the Amount input
+		expect(alert.closest('div')!.contains(amountInput)).toBe(true);
+	});
+
+	it('attaches the missing-account error to the account select', async () => {
+		const { container } = render(TransactionForm, { mode: 'full' });
+		await fireEvent.input(screen.getByLabelText('Amount'), { target: { value: '100' } });
+		await fireEvent.submit(container.querySelector('form')!);
+
+		expect(screen.getByText('Select an account')).toBeInTheDocument();
+		const alert = screen.getByRole('alert');
+		const accountSelect = screen.getByLabelText('Account');
+		expect(alert.closest('div')!.contains(accountSelect)).toBe(true);
+	});
+
 	it('submits from a real form so Enter saves', () => {
 		const { container } = render(TransactionForm, { mode: 'full' });
 		// The wrapper must be a <form> with a submit button — the n-shortcut
@@ -260,4 +293,88 @@ describe('durable drafts on the capture form', () => {
 		const ledger: number = await draftTableCount(dbState.db);
 		expect(ledger).toBe(1); // the copy is a draft, never an implicit insert
 	});
+
+	it('does keep an existing refund link when an edit touches another field', async () => {
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		const originalId = await client().transactions.create({ kind: 'expense', date: '2026-10-26', amount: 20000, account_id: accountId });
+		const refundId = await client().transactions.create({ kind: 'refund', date: '2026-10-27', amount: 5000, account_id: accountId, refund_of_id: originalId });
+		const base = await client().drafts.baseline(refundId);
+		const id = ulid();
+		await client().drafts.upsert({
+			id, expectedRevision: 0,
+			payload: payloadFixture({ mode: 'edit', transactionId: refundId, baseTransaction: base, kind: 'refund', amount: '60k', date: '2026-10-27', accountId, refundOfId: originalId })
+		});
+		render(TransactionForm, { draftId: id });
+		await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('60k'));
+		await fireEvent.input(screen.getByLabelText('Payee'), { target: { value: 'Store' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		// The async submit must land: wait on the ledger row itself, not the
+		// count (both transactions already exist regardless of the edit).
+		await waitFor(async () => {
+			const rows = await (dbState.db as { query: (sql: string, params?: unknown[]) => Promise<{ id: string; refund_of_id: string | null; payee: string | null }[]> })
+				.query('SELECT id, refund_of_id, payee FROM transactions WHERE id=?', [refundId]);
+			expect(rows[0]).toEqual({ id: refundId, refund_of_id: originalId, payee: 'Store' });
+		});
+		// The stored structured fields stay authoritative: the link is not the edit's casualty.
+		const rows = await (dbState.db as { query: (sql: string, params?: unknown[]) => Promise<{ id: string; refund_of_id: string | null; payee: string | null }[]> })
+			.query('SELECT id, refund_of_id, payee FROM transactions WHERE id=?', [refundId]);
+		expect(rows[0]).toEqual({ id: refundId, refund_of_id: originalId, payee: 'Store' });
+	});
+
+	it('does submit the copy-to-new resolution without raising the conflict again', async () => {
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		const txId = await client().transactions.create({ kind: 'expense', date: '2026-10-26', amount: 20000, account_id: accountId });
+		const base = await client().drafts.baseline(txId);
+		const id = ulid();
+		await client().drafts.upsert({
+			id, expectedRevision: 0,
+			payload: payloadFixture({ mode: 'edit', transactionId: txId, baseTransaction: base, accountId, amount: '30k', payee: 'Store' })
+		});
+		await client().transactions.update(txId, { amount: 21000 });
+		render(TransactionForm, { draftId: id });
+		await waitFor(() => expect(screen.getByText(/changed in another window/)).toBeInTheDocument());
+		await fireEvent.click(screen.getByRole('button', { name: 'Copy to a new draft' }));
+		// The carry binds a new draft; its baseline must stay the fresh one the resolution chose.
+		await waitFor(async () => expect(await client().drafts.list()).toHaveLength(2));
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		// First submit lands: the ledger is updated, no second conflict banner appears.
+		await waitFor(async () => {
+			const rows = await (dbState.db as { query: (sql: string, params?: unknown[]) => Promise<{ amount: number; payee: string | null }[]> })
+				.query('SELECT amount, payee FROM transactions WHERE id=?', [txId]);
+			expect(rows[0]).toEqual({ amount: 30000, payee: 'Store' });
+		});
+		expect(screen.queryByText(/changed in another window/)).not.toBeInTheDocument();
+	});
+
+	it('does keep the typed capture locale when another field changes afterwards', async () => {
+		render(TransactionForm, { mode: 'full' });
+		await waitFor(() => expect(screen.getByLabelText('Amount')).toBeInTheDocument());
+		// The mount is async: only after the editor is constructed do we switch,
+		// so the capture-under-A ordering is deterministic.
+		await screen.findByText('Draft saved.');
+		settingsState.locale = 'vi';
+		settingsState.currency = 'VND';
+		// The amount text is captured under the CURRENT settings.
+		await fireEvent.input(screen.getByLabelText('Amount'), { target: { value: '25k' } });
+		await waitFor(async () => {
+			const drafts = await client().drafts.list();
+			const [active] = drafts.filter(d => d.decoding === 'supported');
+			expect(active.payload).toMatchObject({ amount: '25k', parsingLocale: 'vi', currency: 'VND' });
+		});
+		// Editing an unrelated field must not rebind the amount's captured format.
+		await fireEvent.input(screen.getByLabelText('Payee'), { target: { value: 'Cafe' } });
+		// Tie the capture assertion to the persisted edit so a later revert is
+		// observed, not skipped past by the first passing poll.
+		await waitFor(async () => {
+			const drafts = await client().drafts.list();
+			const [active] = drafts.filter(d => d.decoding === 'supported');
+			expect(active.payload).toMatchObject({ amount: '25k', payee: 'Cafe', parsingLocale: 'vi', currency: 'VND' });
+		});
+		// A silent revert can still land after the edit settles; keep observing.
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		const drafts = await client().drafts.list();
+		const [active] = drafts.filter(d => d.decoding === 'supported');
+		expect(active.payload).toMatchObject({ amount: '25k', payee: 'Cafe', parsingLocale: 'vi', currency: 'VND' });
+	});
 });
+

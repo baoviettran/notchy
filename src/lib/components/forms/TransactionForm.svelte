@@ -102,6 +102,7 @@
 	let date = $state(existing?.date ?? new Date().toISOString().split('T')[0]);
 	let description = $state(existing?.description ?? '');
 	let transferAccountId = $state(existing?.transfer_account_id ?? '');
+	let refundOfId = $state(existing?.refund_of_id ?? '');
 	let saving = $state(false);
 	let error = $state('');
 	let amountError = $state('');
@@ -170,7 +171,7 @@
 		const cap = lastCapturedAmount === null || amount !== lastCapturedAmount ? { parsingLocale: settings.locale, currency: settings.currency } : draftCaptured;
 		return {
 			version: 1, surface: 'full', mode: baseContext.mode, transactionId: baseContext.transactionId, baseTransaction: baseContext.baseTransaction,
-			kind, amount, date, accountId, transferAccountId, refundOfId: '', tagId, payee, description, quickText: '',
+			kind, amount, date, accountId, transferAccountId, refundOfId, tagId, payee, description, quickText: '',
 			parsingLocale: cap.parsingLocale, currency: cap.currency
 		};
 	}
@@ -185,6 +186,11 @@
 		if (!current) return;
 		const payload = buildPayload();
 		if (canonicalPayload(payload) !== canonicalPayload(current.payload)) current.update(payload);
+		if (payload.amount !== lastCapturedAmount) {
+			// New amount text re-captures the interpretation; an edit of any other
+			// field must keep the previously captured one (draftCaptured above).
+			draftCaptured = { parsingLocale: payload.parsingLocale, currency: payload.currency };
+		}
 		lastCapturedAmount = payload.amount;
 	});
 
@@ -247,8 +253,12 @@
 			baseContext = { mode: 'new', transactionId: null, baseTransaction: null };
 			lastCapturedAmount = copy.amount;
 		}
+		if (choice === 'copy-new') baseContext = { ...baseContext, baseTransaction: freshBaseline };
 		draftCaptured = { parsingLocale: copy.parsingLocale, currency: copy.currency };
 		editor = next;
+		// A carried copy is real content: the new editor materializes its row
+		// on this flush (nothing user-typed will trigger a save).
+		await next.flush().catch(() => {});
 		editConflict = null;
 		await refreshDraftCount();
 	}
@@ -341,6 +351,7 @@
 		payee = payload.payee;
 		description = payload.description;
 		transferAccountId = payload.transferAccountId;
+		refundOfId = payload.refundOfId;
 		date = payload.date || session.lastEnteredDate || new Date().toISOString().split('T')[0];
 		accountId = payload.accountId || (session.lastUsedAccountId ?? accounts.items[0]?.id ?? '');
 		baseContext = { mode: payload.mode, transactionId: payload.transactionId, baseTransaction: payload.baseTransaction };
@@ -392,7 +403,7 @@
 				date,
 				amount: parsedAmount,
 				account_id: accountId,
-				refund_of_id: null,
+				refund_of_id: kind === 'transfer' ? null : (current.payload.refundOfId || null),
 				transfer_account_id: kind === 'transfer' ? transferAccountId : null,
 				tag_id: kind !== 'transfer' ? (tagId || null) : null,
 				payee: payee || null,

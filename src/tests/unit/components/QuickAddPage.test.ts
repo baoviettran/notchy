@@ -229,6 +229,24 @@ describe('quick add durable drafts', () => {
 		expect(drafts[0].payload).toMatchObject({ quickText: 'unfinished ??' });
 	});
 
+	it('does clear a wiped tape so its stale amount can never submit', async () => {
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled());
+		await fireEvent.input(screen.getByRole('textbox'), { target: { value: '50k lunch' } });
+		await waitFor(async () => expect(await client().drafts.list()).toHaveLength(1));
+		// Backspacing to an empty tape is a parse failure: stale structured fields
+		// (amount/kind/payee) must clear with the text.
+		await fireEvent.input(screen.getByRole('textbox'), { target: { value: '' } });
+		await waitFor(async () => {
+			const drafts = await client().drafts.list();
+			expect(drafts).toHaveLength(1);
+			expect(drafts[0].payload).toMatchObject({ amount: '', payee: '', kind: 'expense', quickText: '' });
+		});
+		// Enter on the empty tape posts nothing.
+		await fireEvent.keyDown(window, { key: 'Enter' });
+		await waitFor(async () => expect(await rows()).toEqual([{ n: 0 }]));
+	});
+
 	it('does restore an unfinished quick entry when the window reloads', async () => {
 		const view = render(QuickAddPage);
 		await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled());

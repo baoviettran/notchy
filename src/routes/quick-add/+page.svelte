@@ -75,20 +75,18 @@
 		const cap = carried
 			? { parsingLocale: prev.parsingLocale, currency: prev.currency }
 			: { parsingLocale: settings.locale, currency: settings.currency };
-		let kind = prev?.kind ?? 'expense';
-		let amount = prev?.amount ?? '';
-		let payee = prev?.payee ?? '';
-		if (text !== '') {
-			try {
-				const parsed = parseQuickInput(text, cap.parsingLocale as Locale, cap.currency);
-				kind = parsed.kind;
-				amount = parsed.rawAmount;
-				payee = parsed.payee ?? '';
-			} catch {
-				kind = 'expense';
-				amount = '';
-				payee = '';
-			}
+		// Stale parsed fields only survive an ACKNOWLEDGED parse of current text;
+		// an empty tape or a parse failure clears them.
+		let kind = 'expense';
+		let amount = '';
+		let payee = '';
+		try {
+			const parsed = parseQuickInput(text, cap.parsingLocale as Locale, cap.currency);
+			kind = parsed.kind;
+			amount = parsed.rawAmount;
+			payee = parsed.payee ?? '';
+		} catch {
+			// Keep the cleared defaults: the exact raw text stays in quickText.
 		}
 		return {
 			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
