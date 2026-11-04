@@ -10,6 +10,7 @@
 	import { profiles } from '$lib/stores/profiles.svelte';
 	import { registerDraft, markDraftChanged, isDraftsFrozen } from '$lib/profiles/drafts.svelte';
 	import { installProfileWindowListeners, type DraftChoice } from '$lib/profiles/windows';
+	import { installCloseHandshake, runHandoffFlush, type HandoffDecision } from '$lib/lifecycle/draft-handoff';
 	import { startAutomaticBackupChecks } from '$lib/backup/automatic';
 	import type { ProfileSession } from '$lib/profiles/types';
 	import { parseQuickInput } from '$lib/utils/quick_parse';
@@ -28,10 +29,12 @@
 	let justSaved = $state(false);
 	let unlistenFocus: (() => void) | undefined;
 	let unlistenProfiles: (() => void) | undefined;
+	let unlistenCloseHandshake: (() => void) | undefined;
 	let unregisterDraft: (() => void) | undefined;
 	let loadedSession = $state<ProfileSession | null>(null);
 	let noProfile = $state(false);
 	let pendingChoice = $state<((choice: DraftChoice) => void) | null>(null);
+	let pendingHandoff = $state<((decision: HandoffDecision) => void) | null>(null);
 
 	const accountName = $derived(activeAccount?.name ?? '');
 	const accountBalance = $derived(activeAccount?.balance ?? 0);
@@ -131,6 +134,12 @@
 				onSessionChanged: () => { value = ''; activeAccount = null; ready = false; markDraftChanged('quick-add'); void loadQuickState(); },
 				onTransitionCanceled: () => answerChoice('cancel')
 			});
+			// Native titlebar close for Quick Add: flush first, then hide via ack.
+			unlistenCloseHandshake = await installCloseHandshake({
+				session: () => profiles.snapshot?.active ?? null,
+				run: runHandoffFlush,
+				prompt: handoffPrompt
+			});
 		}
 	});
 
@@ -139,10 +148,18 @@
 		return startAutomaticBackupChecks(getDb(), () => profiles.snapshot?.active ?? null);
 	});
 
-	onDestroy(() => { unlistenFocus?.(); unlistenProfiles?.(); unregisterDraft?.(); });
+	onDestroy(() => { unlistenFocus?.(); unlistenProfiles?.(); unregisterDraft?.(); unlistenCloseHandshake?.(); });
 
 	function answerChoice(choice: DraftChoice): void {
 		const resolve = pendingChoice; pendingChoice = null; resolve?.(choice);
+	}
+
+	function handoffPrompt(): Promise<HandoffDecision> {
+		return new Promise((resolve) => { pendingHandoff = resolve; });
+	}
+
+	function answerHandoff(decision: HandoffDecision): void {
+		const resolve = pendingHandoff; pendingHandoff = null; resolve?.(decision);
 	}
 
 	async function openMain(): Promise<void> {
@@ -152,13 +169,17 @@
 
 
 	async function hideWindow(): Promise<void> {
-		if (isTauri()) await getCurrentWindow().hide();
+		if (!isTauri()) return;
+		// Awaited handoff: the window stays on screen with the input intact
+		// until every draft settles — never hide on a failed flush.
+		const ok = await runHandoffFlush(profiles.snapshot?.active ?? null, handoffPrompt);
+		if (ok) await getCurrentWindow().hide();
 	}
 
 	async function submit(): Promise<void> {
 		// Guard against rapid Enter re-entering submit and re-parsing an
 		// already-cleared value.
-		if (submitting || !ready || isDraftsFrozen() || pendingChoice) return;
+		if (submitting || !ready || isDraftsFrozen() || pendingChoice || pendingHandoff) return;
 		submitting = true;
 		try {
 			error = null;
@@ -224,7 +245,9 @@
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
 			e.preventDefault();
-			if (pendingChoice) answerChoice('stay'); else hideWindow();
+			if (pendingHandoff) answerHandoff('stay');
+			else if (pendingChoice) answerChoice('stay');
+			else hideWindow();
 		}
 		if (e.key === 'Enter') {
 			e.preventDefault();
@@ -254,11 +277,19 @@
 		aria-label={m.quick_add_placeholder()}
 		bind:value
 		oninput={() => markDraftChanged('quick-add')}
-		disabled={!ready || !activeAccount || isDraftsFrozen() || !!pendingChoice}
+		disabled={!ready || !activeAccount || isDraftsFrozen() || !!pendingChoice || !!pendingHandoff}
 	/>
 
 	{#if noProfile}
 		<div class="hint" aria-live="polite">{m.quick_add_open_main_hint()} <button type="button" onclick={openMain}>{m.quick_add_open_main()}</button></div>
+	{/if}
+	{#if pendingHandoff}
+		<div class="hint" role="alertdialog" aria-label={m.drafts_handoff_title()}>
+			<span>{m.drafts_handoff_desc()}</span>
+			<button type="button" onclick={() => answerHandoff('retry')}>{m.drafts_handoff_retry()}</button>
+			<button type="button" onclick={() => answerHandoff('discard')}>{m.drafts_handoff_discard()}</button>
+			<button type="button" onclick={() => answerHandoff('stay')}>{m.drafts_handoff_stay()}</button>
+		</div>
 	{/if}
 	{#if pendingChoice}
 		<div class="hint" role="alertdialog" aria-label={m.quick_add_unsaved_draft()}>
@@ -289,7 +320,7 @@
 		<button
 			type="button"
 			onclick={cycleAccount}
-			disabled={allAccounts.length < 2 || isDraftsFrozen() || !!pendingChoice}
+			disabled={allAccounts.length < 2 || isDraftsFrozen() || !!pendingChoice || !!pendingHandoff}
 			class="account-switch"
 			aria-label={m.quick_add_switch_account()}
 		>{accountName}{#if activeAccount} · {formatCurrencyCompact(accountBalance, settings.currency, settings.locale)}{/if}{#if allAccounts.length > 1} ▾{/if}</button>

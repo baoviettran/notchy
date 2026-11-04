@@ -16,10 +16,13 @@ import { tour } from '$lib/stores/tour.svelte';
 import { session as uiSession } from '$lib/stores/session.svelte';
 import { settings } from '$lib/stores/settings.svelte';
 import { toast } from '$lib/stores/toast.svelte';
+import { detachDurableEditors } from '$lib/drafts/editor.svelte';
 import { monthKey } from '$lib/logic/budget-calc';
 import { dbStore } from '$lib/stores/db.svelte';
 
 export function resetProfileState(_session: ProfileSession | null): void {
+	// Editors of the previous session must not save into storage after the swap.
+	detachDurableEditors();
 	advanceDataEpoch();
 	automaticBackupState.reset(_session);
 	for (const store of [accounts, transactions, categories, budgets, goals, debts, schedules, rules, reportsStore]) {

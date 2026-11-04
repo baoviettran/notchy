@@ -3,7 +3,11 @@
 #![allow(clippy::should_implement_trait)]
 
 pub mod database;
+pub mod lifecycle;
 pub mod profiles;
+
+use std::sync::Mutex;
+use lifecycle::{app_close_ack, app_close_cancel};
 
 use tauri::{
     Manager,
@@ -35,6 +39,25 @@ fn show_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.set_focus();
+    }
+}
+
+/// Ask a window's webview to flush durable drafts before its close completes.
+/// Without a live handshake the window hides immediately (sudden-death path).
+fn begin_close_handshake(app: &tauri::AppHandle, label: &str) {
+    let request_id = ulid::Ulid::generate().to_string();
+    let guard = app
+        .try_state::<Arc<std::sync::Mutex<lifecycle::CloseHandshake>>>()
+        .is_some_and(|handshake| {
+            handshake
+                .lock()
+                .expect("close handshake mutex")
+                .begin(&request_id, label, std::time::Instant::now())
+        });
+    if guard {
+        let _ = app.emit_to(label, "app:close-requested", lifecycle::CloseRequestedEvent { request_id });
+    } else if let Some(w) = app.get_webview_window(label) {
+        let _ = w.hide();
     }
 }
 
@@ -72,6 +95,8 @@ pub fn run() {
             profile_delete,
             app_preferences_set,
             // Lifecycle commands
+            app_close_ack,
+            app_close_cancel,
             // Account commands
             account_list,
             account_get,
@@ -203,6 +228,11 @@ pub fn run() {
                 .expect("failed to open profile registry");
             app.manage(coordinator);
 
+            // Awaited close handshake: the webview flushes durable drafts first.
+            let close_handshake = Arc::new(Mutex::new(lifecycle::CloseHandshake::default()));
+            app.manage(close_handshake.clone());
+            lifecycle::spawn_close_handshake_sweeper(close_handshake);
+
             // A hidden webview remains a participant; only actual destruction releases it.
             for window in app.webview_windows().into_values() {
                 let app_handle = app.handle().clone();
@@ -236,9 +266,22 @@ pub fn run() {
                 main.on_window_event(move |event| {
                     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
-                        if let Some(w) = app_handle.get_webview_window("main") {
-                            let _ = w.hide();
-                        }
+                        // Awaited handshake: the window stays open until the
+                        // webview flushes its drafts and acks (or the
+                        // sweeper's bound expires with it still open).
+                        begin_close_handshake(&app_handle, "main");
+                    }
+                });
+            }
+
+            // Quick Add closes go through the same awaited handshake instead
+            // of destroying the window with a pending draft in flight.
+            if let Some(quick_add) = app.get_webview_window("quick-add") {
+                let app_handle = app.handle().clone();
+                quick_add.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        begin_close_handshake(&app_handle, "quick-add");
                     }
                 });
             }

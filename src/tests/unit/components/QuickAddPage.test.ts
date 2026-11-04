@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
 	checkBackup: vi.fn(),
 	profileLoad: vi.fn(),
 	showMain: vi.fn(),
+	hide: vi.fn(),
 	focus: null as null | ((event: { payload: boolean }) => void),
 	list: vi.fn(),
 	init: vi.fn(),
@@ -43,8 +44,14 @@ vi.mock('$lib/stores/settings.svelte', () => ({
 vi.mock('@tauri-apps/api/event', () => ({ emit: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({
 	onFocusChanged: async (callback: typeof state.focus) => { state.focus = callback; return () => {}; },
-	show: vi.fn(), setFocus: vi.fn(), hide: vi.fn()
+	show: vi.fn(), setFocus: vi.fn(), hide: state.hide
 }) }));
+
+const handoff = vi.hoisted(() => ({ flush: vi.fn() }));
+vi.mock('$lib/lifecycle/draft-handoff', () => ({
+	runHandoffFlush: () => handoff.flush(),
+	installCloseHandshake: async () => () => {}
+}));
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -144,4 +151,41 @@ it('does check automatic backups after its profile binds and cleans up on unmoun
 	window.dispatchEvent(new Event('focus'));
 	await Promise.resolve();
 	expect(state.checkBackup).toHaveBeenCalledTimes(1);
+});
+
+
+describe('quick add hide handoff', () => {
+	beforeEach(() => { handoff.flush.mockReset(); });
+
+	it('does not hide the window while the awaited handoff flush is pending', async () => {
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled());
+		await fireEvent.input(screen.getByRole('textbox'), { target: { value: '50k lunch' } });
+		let release: ((ok: boolean) => void) | undefined;
+		handoff.flush.mockImplementation(() => new Promise<boolean>((resolve) => { release = resolve; }));
+		await fireEvent.keyDown(window, { key: 'Escape' });
+		console.log('DBG after-escape', performance.now());
+		await waitFor(() => expect(handoff.flush).toHaveBeenCalled());
+		console.log('DBG flush-called', performance.now(), 'hideCalls', state.hide.mock.calls.length);
+		// An awaited handshake: the window stays visible with the input intact.
+		expect(state.hide).not.toHaveBeenCalled();
+		expect(screen.getByRole('textbox')).toHaveValue('50k lunch');
+		release?.(true);
+		console.log('DBG released', performance.now());
+		await waitFor(() => expect(state.hide).toHaveBeenCalled());
+		console.log('DBG body-end', performance.now());
+	});
+
+	it('never hides or clears the input when the handoff keeps the window open', async () => {
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled());
+		await fireEvent.input(screen.getByRole('textbox'), { target: { value: '50k lunch' } });
+		handoff.flush.mockResolvedValue(false); // the user kept the window open
+		await fireEvent.keyDown(window, { key: 'Escape' });
+		console.log('DBG after-escape', performance.now());
+		await waitFor(() => expect(handoff.flush).toHaveBeenCalled());
+		console.log('DBG flush-called', performance.now(), 'hideCalls', state.hide.mock.calls.length);
+		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('50k lunch'));
+		expect(state.hide).not.toHaveBeenCalled();
+	});
 });

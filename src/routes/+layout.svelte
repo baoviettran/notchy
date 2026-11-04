@@ -16,6 +16,7 @@
 	import { dbStore } from '$lib/stores/db.svelte';
 	import { profiles, setProfileDraftChoice } from '$lib/stores/profiles.svelte';
 	import { installProfileWindowListeners, installAppPreferencesListener, type DraftChoice } from '$lib/profiles/windows';
+	import { installCloseHandshake, runHandoffFlush, type HandoffDecision } from '$lib/lifecycle/draft-handoff';
 	import { getDb, isTauri } from '$lib/db';
 	import { startAutomaticBackupChecks } from '$lib/backup/automatic';
 	import ProfileManager from '$lib/components/profiles/ProfileManager.svelte';
@@ -48,9 +49,11 @@
 	let bootingProfiles = $state(true);
 	let profileBootError = $state<string | null>(null);
 	let pendingDraftChoice = $state<((choice: DraftChoice) => void) | null>(null);
+	let pendingHandoffChoice = $state<((decision: HandoffDecision) => void) | null>(null);
 	let unlistenProfileWindow: (() => void) | undefined;
 	let unlistenPreferences: (() => void) | undefined;
 	let unlistenCanceled: (() => void) | undefined;
+	let unlistenCloseHandshake: (() => void) | undefined;
 	let tourInitialized = false;
 
 	function chooseDraft(): Promise<DraftChoice> {
@@ -58,6 +61,12 @@
 	}
 	function answerDraft(choice: DraftChoice): void {
 		const resolve = pendingDraftChoice; pendingDraftChoice = null; resolve?.(choice);
+	}
+	function handoffPrompt(): Promise<HandoffDecision> {
+		return new Promise((resolve) => { pendingHandoffChoice = resolve; });
+	}
+	function answerHandoff(decision: HandoffDecision): void {
+		const resolve = pendingHandoffChoice; pendingHandoffChoice = null; resolve?.(decision);
 	}
 	setProfileDraftChoice(async () => chooseDraft());
 
@@ -83,6 +92,12 @@
 				});
 				unlistenPreferences = await installAppPreferencesListener((preferences) => settings.loadAppPreferences(preferences));
 				unlistenCanceled = await listen('profile:transition-canceled', () => answerDraft('cancel'));
+				// Awaited native close handshake for the main window.
+				unlistenCloseHandshake = await installCloseHandshake({
+					session: () => profiles.snapshot?.active ?? null,
+					run: runHandoffFlush,
+					prompt: handoffPrompt
+				});
 			}
 			if (!snapshot.active && $page.url.pathname !== '/profiles') await goto('/profiles');
 			else if (snapshot.active && !settings.firstRunComplete && !['/onboarding', '/profiles', '/settings/profiles'].includes($page.url.pathname)) await goto('/onboarding');
@@ -133,7 +148,7 @@
 	const isQuickAdd = $derived($page.url.pathname.startsWith('/quick-add'));
 
 	onDestroy(() => {
-		unlisten?.(); unlistenProfileWindow?.(); unlistenPreferences?.(); unlistenCanceled?.();
+		unlisten?.(); unlistenProfileWindow?.(); unlistenPreferences?.(); unlistenCanceled?.(); unlistenCloseHandshake?.();
 	});
 </script>
 
@@ -208,6 +223,18 @@
 
 {#if !isQuickAdd}
 	<ProfileDialogs />
+	{#if pendingHandoffChoice}
+		<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-label={label(() => m.drafts_handoff_title())}>
+			<div class="surface max-w-md rounded-lg border border-line p-5 space-y-4">
+				<p class="text-ledger">{label(() => m.drafts_handoff_desc())}</p>
+				<div class="flex justify-end gap-3">
+					<button type="button" class="px-3 py-2 text-dim" onclick={() => answerHandoff('retry')}>{label(() => m.drafts_handoff_retry())}</button>
+					<button type="button" class="px-3 py-2 text-dim" onclick={() => answerHandoff('stay')}>{label(() => m.drafts_handoff_stay())}</button>
+					<button type="button" class="px-3 py-2 rounded bg-debit text-white" onclick={() => answerHandoff('discard')}>{label(() => m.drafts_handoff_discard())}</button>
+				</div>
+			</div>
+		</div>
+	{/if}
 	{#if pendingDraftChoice}
 		<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-label={label(() => m.profiles_unsaved_drafts())}>
 			<div class="surface max-w-md rounded-lg border border-line p-5 space-y-4">

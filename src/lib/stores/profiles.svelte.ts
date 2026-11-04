@@ -7,6 +7,7 @@ import { runMigrations } from '$lib/db/browser/migrations/runner';
 import { BrowserProfilePort } from '$lib/profiles/browser';
 import { NativeProfilePort } from '$lib/profiles/native';
 import { hasDirtyDrafts, prepareDraftAck, commitDraftTransition, cancelDraftTransition } from '$lib/profiles/drafts.svelte';
+import { flushDurableDrafts } from '$lib/drafts/editor.svelte';
 import { requestProfileTransition, type DraftChoice } from '$lib/profiles/windows';
 import type { ProfilePort } from '$lib/profiles/port';
 import type { BackupSummary, DeleteResult, ProfileRecord, ProfileSession, ProfileSnapshot, ProfileStoragePaths, RestorePreview } from '$lib/profiles/types';
@@ -182,6 +183,8 @@ let draftChoice: (dirty: boolean) => Promise<DraftChoice> = async () => 'stay';
 export function setProfileDraftChoice(handler: (dirty: boolean) => Promise<DraftChoice>): void { draftChoice = handler; }
 
 async function defaultBarrier(expected: ProfileSession | null, onPending?: OnPending): Promise<ProfileBarrier> {
+	// Both barrier paths flush durable drafts first; a failure throws and the transition never starts.
+	await flushDurableDrafts(expected);
 	if (isTauri()) {
 		const transition = await requestProfileTransition(expected);
 		onPending?.({ requestId: transition.request.requestId, requiredLabels: transition.request.requiredLabels }, transition.cancel);
