@@ -38,6 +38,7 @@
 	import StartupProgress from '$lib/components/system/StartupProgress.svelte';
 	import Button from '$lib/components/primitives/Button.svelte';
 	import { profileDialog } from '$lib/components/profiles/controller.svelte';
+	import { draftResume } from '$lib/stores/draft-resume.svelte';
 	import { mapError } from '$lib/utils/errors';
 	import * as m from '$lib/paraglide/messages';
 	import { label } from '$lib/utils/i18n.svelte';
@@ -216,6 +217,13 @@
 	<Modal bind:open={showTxModal} title={label(() => m.layout_add_transaction())}>
 		<TransactionForm onclose={() => showTxModal = false} />
 	</Modal>
+	<!-- Resumed drafts also live outside the locale key: closing on a language
+	     switch would destroy exactly the capture it was opened to keep. -->
+	{#if draftResume.record}
+		<Modal bind:open={draftResume.open} title={label(() => m.drafts_resume())}>
+			<TransactionForm draftId={draftResume.record.id} onclose={() => draftResume.close()} />
+		</Modal>
+	{/if}
 	<GlobalToast />
 	<RuleDialogs />
 	<ShortcutRef bind:open={showShortcuts} />

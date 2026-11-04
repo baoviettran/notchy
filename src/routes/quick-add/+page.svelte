@@ -14,10 +14,15 @@
 	import { startAutomaticBackupChecks } from '$lib/backup/automatic';
 	import type { ProfileSession } from '$lib/profiles/types';
 	import { parseQuickInput } from '$lib/utils/quick_parse';
+	import type { Locale } from '$lib/utils/number_parse';
 	import { formatCurrency, formatCurrencyCompact } from '$lib/utils/currency';
 	import { AppError } from '$lib/errors';
 	import { mapError } from '$lib/utils/errors';
 	import { savePauseMs } from '$lib/utils/motion';
+	import { createDraftEditor, type DraftEditor } from '$lib/drafts/editor.svelte';
+	import { parseDraftAmount } from '$lib/drafts/amount';
+	import type { DraftPayloadV1, DraftRecord } from '$lib/drafts/types';
+	import type { TransactionKind } from '$lib/db/repos/transactions';
 
 	let value = $state('');
 	let error = $state<string | null>(null);
@@ -38,6 +43,90 @@
 
 	const accountName = $derived(activeAccount?.name ?? '');
 	const accountBalance = $derived(activeAccount?.balance ?? 0);
+
+	// The durable editor behind the tape. Typed text is authoritative: every
+	// input rebuilds the structured payload from the CURRENT text, so valid →
+	// invalid edits never leave stale parsed fields to be submitted.
+	let editor = $state<DraftEditor | null>(null);
+	let quickSession = $state<ProfileSession | null>(null);
+	let lastQuickText: string | null = null;
+
+	function today(): string {
+		return new Date().toISOString().slice(0, 10);
+	}
+
+	function blankPayload(): DraftPayloadV1 {
+		return {
+			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
+			kind: 'expense', amount: '', date: today(), accountId: activeAccount?.id ?? '',
+			transferAccountId: '', refundOfId: '', tagId: '', payee: '', description: '',
+			quickText: '', parsingLocale: settings.locale, currency: settings.currency
+		};
+	}
+
+	/**
+	 * The payload for the current text. The captured interpretation (locale /
+	 * currency) sticks to the amount text: a mid-edit locale switch never moves
+	 * it silently. A parse failure clears the previously parsed fields — the
+	 * exact raw text stays in quickText.
+	 */
+	function payloadFromQuickText(text: string, prev: DraftPayloadV1 | null): DraftPayloadV1 {
+		const carried = prev && lastQuickText !== null && text === lastQuickText;
+		const cap = carried
+			? { parsingLocale: prev.parsingLocale, currency: prev.currency }
+			: { parsingLocale: settings.locale, currency: settings.currency };
+		let kind = prev?.kind ?? 'expense';
+		let amount = prev?.amount ?? '';
+		let payee = prev?.payee ?? '';
+		if (text !== '') {
+			try {
+				const parsed = parseQuickInput(text, cap.parsingLocale as Locale, cap.currency);
+				kind = parsed.kind;
+				amount = parsed.rawAmount;
+				payee = parsed.payee ?? '';
+			} catch {
+				kind = 'expense';
+				amount = '';
+				payee = '';
+			}
+		}
+		return {
+			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
+			kind, amount, date: prev?.date ?? today(), accountId: activeAccount?.id ?? prev?.accountId ?? '',
+			transferAccountId: '', refundOfId: '', tagId: '', payee, description: '',
+			quickText: text, parsingLocale: cap.parsingLocale, currency: cap.currency
+		};
+	}
+
+	function syncDraft(): void {
+		const current = editor;
+		if (!current || !quickSession) return;
+		const text = value.trim() ? value : '';
+		const payload = payloadFromQuickText(text, current.payload);
+		current.update(payload);
+		lastQuickText = text;
+	}
+
+	/** Fresh surface after a successful save: the terminal record is never reused. */
+	function replaceWithFreshEditor(): void {
+		const db = getDb();
+		editor = null;
+		value = '';
+		lastQuickText = '';
+		editor = createDraftEditor(db, quickSession ?? profiles.snapshot?.active ?? { profileId: 'unbound', generation: '' }, blankPayload());
+	}
+
+	function discardQuickDraft(): void {
+		const current = editor;
+		value = '';
+		lastQuickText = null;
+		markDraftChanged('quick-add');
+		if (!current || !quickSession) return;
+		editor = null;
+		void current.discard().catch(() => {}).finally(() => {
+			if (quickSession && !editor) editor = createDraftEditor(getDb(), quickSession, blankPayload());
+		});
+	}
 
 	function updateRequiredError(e: unknown): string | null {
 		return e instanceof AppError && e.code === 'database_update_required'
@@ -81,6 +170,40 @@
 		const idx = allAccounts.findIndex((a) => a.id === activeAccount?.id);
 		const next = allAccounts[(idx + 1) % allAccounts.length];
 		activeAccount = next;
+		syncDraft();
+	}
+
+	/** Restore the newest parked quick capture, or start a blank editor. */
+	async function resumeOrCreateEditor(): Promise<void> {
+		const session = quickSession;
+		if (!session) return;
+		if (editor && value !== '') { syncDraft(); return; }
+		try {
+			const db = getDb();
+			if (editor) return;
+			if (value === '') {
+				const drafts = await db.drafts.list();
+				// Only supported envelopes carry a payload the editor can bind.
+				const quick = drafts
+					.filter((d): d is Extract<DraftRecord, { decoding: 'supported' }> =>
+						d.decoding === 'supported' && d.payload.surface === 'quick' && d.status === 'active')
+					.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+				if (quick) {
+					editor = createDraftEditor(db, session, quick.payload, quick.id, { initialContent: true });
+					lastQuickText = quick.payload.quickText;
+					value = quick.payload.quickText;
+					return;
+				}
+			}
+			editor = createDraftEditor(db, session, blankPayload());
+			lastQuickText = value.trim() ? value : '';
+			// Typing may have raced the draft-list lookup above; the editor must
+			// still pick up everything already in the input.
+			if (value.trim()) syncDraft();
+		} catch (e) {
+			// Editing without editor just means no autosave; surface the error like any other.
+			error = updateRequiredError(e) ?? mapError(e);
+		}
 	}
 
 	async function loadQuickState(): Promise<void> {
@@ -97,13 +220,26 @@
 				loadedSession = active; error = null; return;
 			}
 			noProfile = false;
-			if (loadedSession && (loadedSession.profileId !== active.profileId || loadedSession.generation !== active.generation)) {
-				value = ''; markDraftChanged('quick-add');
+			let sessionChanged = loadedSession !== null
+				&& (loadedSession.profileId !== active.profileId || loadedSession.generation !== active.generation);
+			if (!sessionChanged && quickSession && (quickSession.profileId !== active.profileId || quickSession.generation !== active.generation)) {
+				sessionChanged = true;
+			}
+			if (sessionChanged) {
+				// A new profile/generation owns the tape: the old session's editor
+				// keeps its row and this window starts blank.
+				const stale = editor;
+				editor = null; lastQuickText = null;
+				value = '';
+				if (stale) void stale.dispose().catch(() => {});
+				markDraftChanged('quick-add');
 			}
 			loadedSession = active;
+			quickSession = active;
 			await loadDefaultAccount();
 			error = null;
 			ready = true;
+			await resumeOrCreateEditor();
 			await tick();
 			document.getElementById('qa-input')?.focus();
 		} catch (e) {
@@ -113,7 +249,7 @@
 	}
 
 	onMount(async () => {
-		unregisterDraft = registerDraft('quick-add', () => !!value.trim(), () => { value = ''; });
+		unregisterDraft = registerDraft('quick-add', () => !!value.trim(), discardQuickDraft);
 		// Register before loading: the hidden window can mount while Rust is
 		// still starting. A later focus must retry even if the first load failed.
 		if (isTauri()) {
@@ -148,7 +284,12 @@
 		return startAutomaticBackupChecks(getDb(), () => profiles.snapshot?.active ?? null);
 	});
 
-	onDestroy(() => { unlistenFocus?.(); unlistenProfiles?.(); unregisterDraft?.(); unlistenCloseHandshake?.(); });
+	onDestroy(() => {
+		unlistenFocus?.(); unlistenProfiles?.(); unregisterDraft?.(); unlistenCloseHandshake?.();
+		// Normal close preserves the draft: dispose only flushes the exact input.
+		const current = editor;
+		if (current) void current.dispose().catch(() => {});
+	});
 
 	function answerChoice(choice: DraftChoice): void {
 		const resolve = pendingChoice; pendingChoice = null; resolve?.(choice);
@@ -180,42 +321,40 @@
 		// Guard against rapid Enter re-entering submit and re-parsing an
 		// already-cleared value.
 		if (submitting || !ready || isDraftsFrozen() || pendingChoice || pendingHandoff) return;
+		const current = editor;
+		if (!current) return;
 		submitting = true;
 		try {
 			error = null;
+			syncDraft();
+			const payload = current.payload;
 			if (!activeAccount) {
 				error = m.quick_add_no_account();
 				return;
 			}
 			const saveSession = profiles.snapshot?.active ?? null;
 			if (!saveSession || !settings.firstRunComplete) { noProfile = true; ready = false; return; }
-			if (!loadedSession || loadedSession.profileId !== saveSession.profileId || loadedSession.generation !== saveSession.generation) {
+			if (!loadedSession || !quickSession || loadedSession.profileId !== saveSession.profileId || loadedSession.generation !== saveSession.generation) {
 				ready = false;
 				await loadQuickState();
 				return;
 			}
-			let db;
-			try {
-				db = await getDb();
-			} catch (e) {
-				error = updateRequiredError(e) ?? mapError(e);
-				return;
-			}
-			let parsed;
-			try {
-				parsed = parseQuickInput(value, settings.locale, settings.currency);
-			} catch (e) {
-				// A parse failure must say what's wrong, not echo the placeholder.
-				error = e instanceof AppError ? m.validation_invalid_amount() : mapError(e);
+			// The amount is parsed under the interpretation captured with the text;
+			// a parse failure says what's wrong and never submits stale fields.
+			const parsed = parseDraftAmount(payload.amount, payload.parsingLocale, payload.currency);
+			if (parsed === null) {
+				error = m.validation_invalid_amount();
 				return;
 			}
 
-			await db.transactions.create({
-				kind: parsed.kind,
-				date: new Date().toISOString().slice(0, 10),
-				amount: parsed.amount,
+			await current.submit({
+				kind: payload.kind as TransactionKind,
+				date: payload.date,
+				amount: parsed,
 				account_id: activeAccount.id,
-				payee: parsed.payee,
+				transfer_account_id: null,
+				refund_of_id: null,
+				payee: payload.payee,
 				description: null,
 				tag_id: null
 			});
@@ -227,7 +366,10 @@
 				await emit('transaction:saved', { accountId: activeAccount.id, session: saveSession });
 			}
 
-			value = ''; markDraftChanged('quick-add');
+			// Only the ledger write retires the draft: the terminal record stays,
+			// the tape starts a completely fresh editor.
+			replaceWithFreshEditor();
+			markDraftChanged('quick-add');
 			// The machine registers the keypress: one phosphor flicker before the
 			// window hides, so a save never vanishes unacknowledged.
 			justSaved = true;
@@ -276,7 +418,7 @@
 		placeholder={m.quick_add_placeholder()}
 		aria-label={m.quick_add_placeholder()}
 		bind:value
-		oninput={() => markDraftChanged('quick-add')}
+		oninput={(e) => { value = (e.currentTarget as HTMLInputElement).value; markDraftChanged('quick-add'); syncDraft(); }}
 		disabled={!ready || !activeAccount || isDraftsFrozen() || !!pendingChoice || !!pendingHandoff}
 	/>
 

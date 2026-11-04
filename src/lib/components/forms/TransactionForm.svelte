@@ -11,19 +11,24 @@
 	import { session } from '$lib/stores/session.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { rules } from '$lib/stores/rules.svelte';
-	import { parseAmount } from '$lib/utils/number_parse';
 	import { formatCurrency } from '$lib/utils/currency';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import type { Transaction, TransactionKind } from '$lib/db/repos/transactions';
 	import * as m from '$lib/paraglide/messages';
 	import { mapError } from '$lib/utils/errors';
 	import { profileDraft, isDraftsFrozen, type createEditorDraft } from '$lib/profiles/drafts.svelte';
 	import { ulid } from '$lib/utils/id';
 	import { getBoundProfileSession } from '$lib/profiles/current';
+	import { getDb } from '$lib/db';
+	import { createDraftEditor, canonicalPayload, type DraftEditor } from '$lib/drafts/editor.svelte';
+	import { parseDraftAmount } from '$lib/drafts/amount';
+	import { importLegacyDraft } from '$lib/drafts/legacy';
+	import type { DraftBaseline, DraftPayloadV1 } from '$lib/drafts/types';
 
-	let { mode = 'full', existing = null, onclose = () => {}, onsave = () => {} }: {
+	let { mode = 'full', existing = null, draftId = undefined, onclose = () => {}, onsave = () => {} }: {
 		mode?: 'full' | 'quick';
 		existing?: Transaction | null;
+		draftId?: string | null;
 		onclose?: () => void;
 		onsave?: () => void;
 	} = $props();
@@ -56,7 +61,25 @@
 			cancel: m.common_cancel(),
 			saving: m.forms_saving(),
 			saveChanges: m.forms_save_changes(),
-			save: m.common_save()
+			save: m.common_save(),
+			draftSaving: m.forms_draft_saving(),
+			draftSaved: m.forms_draft_saved(),
+			draftError: m.forms_draft_error(),
+			discardDraft: m.drafts_handoff_discard(),
+			reinterpretTitle: m.drafts_reinterpret_title(),
+			reinterpretDesc: m.drafts_reinterpret_desc({
+				captured: `${draftCaptured.parsingLocale.toUpperCase()} · ${draftCaptured.currency.toUpperCase()}`,
+				current: `${settings.locale.toUpperCase()} · ${settings.currency.toUpperCase()}`
+			}),
+			keepOriginal: m.drafts_keep_original(),
+			reinterpretNow: m.drafts_reinterpret_now(),
+			originalChanged: m.drafts_original_changed(),
+			originalDeleted: m.drafts_original_deleted(),
+			rebase: m.drafts_rebase(),
+			copyNew: m.drafts_copy_new(),
+			copyAsNew: m.drafts_copy_as_new(),
+			invalidAmount: m.validation_invalid_amount(),
+			draftsView: m.forms_drafts_view()
 		};
 	});
 
@@ -86,6 +109,21 @@
 	let transferError = $state('');
 	let showAdvancedKinds = $state(existing ? !['expense', 'income'].includes(existing.kind) : false);
 
+	// The durable editor behind this capture surface. Plain-object reads below
+	// (editor.state, editor.payload) track the editor's internal $state fields,
+	// so state chips and conflict checks stay live without re-mounting.
+	let editor = $state<DraftEditor | null>(null);
+	// The edit context travels with the payload: a resumed edit draft keeps
+	// its stored baseline, a fresh capture starts new.
+	let baseContext = $state<{ mode: 'new' | 'edit'; transactionId: string | null; baseTransaction: DraftBaseline | null }>({ mode: 'new', transactionId: null, baseTransaction: null });
+	// Locale/currency captured with the amount text; a mid-edit switch never
+	// moves this silently.
+	let draftCaptured = $state<{ parsingLocale: string; currency: string }>({ parsingLocale: settings.locale, currency: settings.currency });
+	let reinterpret = $state(false);
+	let editConflict = $state<'changed' | 'deleted' | null>(null);
+	let freshBaseline = $state<DraftBaseline | null>(null);
+	let draftCount = $state<number | null>(null);
+
 	// Field-level validation errors clear themselves once the offending field
 	// changes from the value that failed. Snapshots record what each field
 	// held when the error was raised; `error` above stays reserved for
@@ -114,44 +152,214 @@
 		}
 	});
 
-	const DRAFT_KEY = `notchy_tx_draft:${getBoundProfileSession()?.profileId ?? 'unbound'}`;
+	const registrationId = ulid();
+	let editorDraft: ReturnType<typeof createEditorDraft> | null = null;
+	const draftSnapshot = () => JSON.stringify({ kind, amount, tagId, accountId: amount || payee || description || isEdit ? accountId : '', payee, description, transferAccountId, date });
 	function discardDraft() {
-		if (!isEdit) sessionStorage.removeItem(DRAFT_KEY);
+		void editor?.discard();
 		onclose();
 	}
-	const draftId = ulid();
-	let editorDraft: ReturnType<typeof createEditorDraft> | null = null;
-	const draftSnapshot = () => JSON.stringify({ kind, amount, tagId, accountId: amount || payee || description || isEdit ? accountId : '', payee, date, description, transferAccountId });
+
+	const today = new Date().toISOString().split('T')[0];
+
+	/** Current form fields as a durable draft payload; the amount stays raw text. */
+	function buildPayload(): DraftPayloadV1 {
+		const prev = editor?.payload ?? null;
+		// The interpretation is captured whenever new amount text is typed; an
+		// unchanged amount keeps its original capture forever.
+		const cap = lastCapturedAmount === null || amount !== lastCapturedAmount ? { parsingLocale: settings.locale, currency: settings.currency } : draftCaptured;
+		return {
+			version: 1, surface: 'full', mode: baseContext.mode, transactionId: baseContext.transactionId, baseTransaction: baseContext.baseTransaction,
+			kind, amount, date, accountId, transferAccountId, refundOfId: '', tagId, payee, description, quickText: '',
+			parsingLocale: cap.parsingLocale, currency: cap.currency
+		};
+	}
+	let lastCapturedAmount: string | null = null;
+
+	// Fields are the single editing truth: every change rebuilds the payload
+	// for the editor (autosave never normalizes input). The shape compare is
+	// required because update() rewrites the editor's $state current payload:
+	// writing on every rerun would feed an infinite reactive loop.
+	$effect(() => {
+		const current = editor;
+		if (!current) return;
+		const payload = buildPayload();
+		if (canonicalPayload(payload) !== canonicalPayload(current.payload)) current.update(payload);
+		lastCapturedAmount = payload.amount;
+	});
+
+	/** The stored interpretation the amount was captured under. */
+	function capturedFormat(): { parsingLocale: string; currency: string } {
+		const payload = editor?.payload;
+		return { parsingLocale: payload?.parsingLocale ?? draftCaptured.parsingLocale, currency: payload?.currency ?? draftCaptured.currency };
+	}
+
+	const capturedAmountInvalid = $derived.by(() => {
+		const payload = editor?.payload;
+		if (!payload || payload.amount === '') return false;
+		return parseDraftAmount(payload.amount, payload.parsingLocale, payload.currency) === null;
+	});
+
+	async function refreshDraftCount(): Promise<void> {
+		try {
+			draftCount = (await getDb().drafts.list()).length;
+		} catch {
+			draftCount = null;
+		}
+	}
+
+	/** Divergence between the stored edit baseline and the live transaction. */
+	async function checkEditConflict(current: DraftEditor): Promise<void> {
+		if (current !== editor || baseContext.mode !== 'edit') return;
+		const transactionId = baseContext.transactionId ?? current.payload.transactionId;
+		if (!transactionId) return;
+		try {
+			const live = await getDb().drafts.baseline(transactionId);
+			if (current !== editor) return;
+			freshBaseline = live;
+			const stored = baseContext.baseTransaction ?? current.payload.baseTransaction;
+			editConflict = stored && live.revision !== stored.revision ? 'changed' : null;
+		} catch {
+			if (current !== editor) return;
+			freshBaseline = null;
+			editConflict = 'deleted';
+		}
+	}
+
+	async function resolveConflict(choice: 'rebase' | 'copy-new' | 'copy-as-new'): Promise<void> {
+		const current = editor;
+		if (!current) return;
+		const carry = current.payload;
+		if (choice === 'rebase' && freshBaseline) {
+			const rebased = { ...carry, baseTransaction: freshBaseline };
+			baseContext = { ...baseContext, baseTransaction: freshBaseline };
+			current.update(rebased);
+			editConflict = null;
+			return;
+		}
+		const copy: DraftPayloadV1 | null = choice === 'copy-as-new'
+			? { ...carry, mode: 'new', transactionId: null, baseTransaction: null }
+			: freshBaseline ? { ...carry, baseTransaction: freshBaseline } : null;
+		if (!copy) return;
+		await current.dispose(); // preserves the conflicted draft row; the copy binds a new editor
+		const next = createDraftEditor(getDb(), getBoundProfileSession() ?? { profileId: 'unbound', generation: '' }, copy, undefined, { initialContent: true });
+		if (choice === 'copy-as-new') {
+			baseContext = { mode: 'new', transactionId: null, baseTransaction: null };
+			lastCapturedAmount = copy.amount;
+		}
+		draftCaptured = { parsingLocale: copy.parsingLocale, currency: copy.currency };
+		editor = next;
+		editConflict = null;
+		await refreshDraftCount();
+	}
+
+	async function discardDraftExplicit(): Promise<void> {
+		const current = editor;
+		if (current) await current.discard();
+		editConflict = null;
+		onclose();
+	}
 
 	onMount(async () => {
 		await accounts.load();
 		await categories.load();
 
-		// Only restore draft if not editing
-		if (!isEdit) {
-			// Never replace input typed while the account/category lists were loading.
-			const editedDuringLoad = !!(amount || payee || description);
-			const draft = editedDuringLoad ? null : sessionStorage.getItem(DRAFT_KEY);
-			if (draft) {
-				try {
-					const d = JSON.parse(draft);
-					kind = d.kind ?? kind; amount = d.amount ?? ''; tagId = d.tagId ?? '';
-					payee = d.payee ?? ''; description = d.description ?? '';
-					// The date is part of the draft: resuming a capture the next
-					// morning must not silently file yesterday's entry under
-					// today's date.
-					date = d.date ?? session.lastEnteredDate ?? new Date().toISOString().split('T')[0];
-				} catch {}
+		let db;
+		try {
+			db = getDb();
+		} catch (e) {
+			error = mapError(e);
+			return;
+		}
+		const draftSession = getBoundProfileSession() ?? { profileId: 'unbound', generation: '' };
+
+		let resumed: { id?: string; payload: DraftPayloadV1 } | null = null;
+		if (!existing && !draftId) {
+			// One-time migration of the profile-bound sessionStorage draft.
+			try {
+				const imported = await importLegacyDraft(db, draftSession.profileId, sessionStorage, { parsingLocale: settings.locale, currency: settings.currency });
+				if (imported) resumed = imported;
+			} catch {
+				// Keep a fresh surface; the legacy key stays recoverable.
 			}
-			accountId = session.lastUsedAccountId ?? accounts.items[0]?.id ?? '';
+		} else if (draftId) {
+			try {
+				const record = await db.drafts.get(draftId);
+				if (record && record.decoding === 'supported') resumed = { id: record.id, payload: record.payload };
+				else error = mapError(new Error('unsupported draft'));
+			} catch (e) {
+				error = mapError(e);
+			}
+		}
+
+		if (existing) {
+			try {
+				baseContext = { mode: 'edit', transactionId: existing.id, baseTransaction: await db.drafts.baseline(existing.id) };
+			} catch (e) {
+				error = mapError(e);
+			}
+		}
+
+		if (resumed) {
+			const payload = resumed.payload;
+			applyDraftPayload(payload);
+		} else if (!existing) {
+			// Field defaults for a fresh capture; a blank surface never persists.
+			accountId = accountId || (session.lastUsedAccountId ?? accounts.items[0]?.id ?? '');
 			date = date || session.lastEnteredDate || new Date().toISOString().split('T')[0];
 		}
+
+		if (resumed) {
+			const payload = resumed.payload;
+			draftCaptured = { parsingLocale: payload.parsingLocale, currency: payload.currency };
+			editor = createDraftEditor(db, draftSession, payload, resumed.id, { initialContent: true });
+			lastCapturedAmount = payload.amount;
+		} else if (existing) {
+			const initial: DraftPayloadV1 = buildEditPayload(existing, baseContext.baseTransaction);
+			editor = createDraftEditor(db, draftSession, initial, undefined, { initialContent: false });
+			draftCaptured = { parsingLocale: initial.parsingLocale, currency: initial.currency };
+			lastCapturedAmount = initial.amount;
+		} else {
+			const initial = buildPayload();
+			// Typing can race this editor's construction (the user starts before
+			// the async mount settles); content present now must still persist.
+			const bootContent = initial.amount !== '' || initial.quickText !== '';
+			editor = createDraftEditor(db, draftSession, initial, undefined, bootContent ? { initialContent: true } : undefined);
+			draftCaptured = { parsingLocale: initial.parsingLocale, currency: initial.currency };
+			lastCapturedAmount = initial.amount;
+			if (bootContent) void editor.flush().catch(() => {});
+		}
+
+		if (baseContext.mode === 'edit' || (resumed?.payload.mode === 'edit')) void checkEditConflict(editor!);
+		await refreshDraftCount();
 	});
 
-	$effect(() => {
-		if (!isEdit) {
-			sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ kind, amount, tagId, payee, description, date }));
-		}
+	function applyDraftPayload(payload: DraftPayloadV1): void {
+		kind = payload.kind as TransactionKind;
+		amount = payload.amount;
+		tagId = payload.tagId;
+		payee = payload.payee;
+		description = payload.description;
+		transferAccountId = payload.transferAccountId;
+		date = payload.date || session.lastEnteredDate || new Date().toISOString().split('T')[0];
+		accountId = payload.accountId || (session.lastUsedAccountId ?? accounts.items[0]?.id ?? '');
+		baseContext = { mode: payload.mode, transactionId: payload.transactionId, baseTransaction: payload.baseTransaction };
+		showAdvancedKinds = !['expense', 'income'].includes(payload.kind);
+	}
+
+	function buildEditPayload(tx: Transaction, baseline: DraftBaseline | null): DraftPayloadV1 {
+		return {
+			version: 1, surface: 'full', mode: 'edit', transactionId: tx.id, baseTransaction: baseline,
+			kind: tx.kind, amount: String(tx.amount), date: tx.date, accountId: tx.account_id,
+			transferAccountId: tx.transfer_account_id ?? '', refundOfId: tx.refund_of_id ?? '',
+			tagId: tx.tag_id ?? '', payee: tx.payee ?? '', description: tx.description ?? '',
+			quickText: '', parsingLocale: settings.locale, currency: settings.currency
+		};
+	}
+
+	onDestroy(() => {
+		const current = editor;
+		if (current) void current.dispose(); // flushes the exact input; the draft row survives
 	});
 
 	const primaryKinds = $derived(kinds.filter((k) => k.value === 'expense' || k.value === 'income'));
@@ -165,87 +373,173 @@
 			.map((p) => ({ value: p, label: p }))
 	);
 
-	async function save() {
-		if (saving || isDraftsFrozen()) return;
-		error = '';
-		amountError = '';
-		accountError = '';
-		transferError = '';
-		let parsedAmount: number;
-		try {
-			parsedAmount = parseAmount(amount, settings.locale, settings.currency);
-		} catch {
-			flagField('amount', m.validation_invalid_amount());
-			return;
-		}
-		if (!accountId) { flagField('account', m.forms_select_account()); return; }
-		if (kind === 'transfer' && !transferAccountId) { flagField('transfer', m.forms_select_destination()); return; }
-		if (kind === 'transfer' && transferAccountId === accountId) { flagField('transfer', m.validation_source_dest_differ()); return; }
+	const editDraft = $derived(baseContext.mode === 'edit');
 
+	async function performSubmit(interpretation: { parsingLocale: string; currency: string }): Promise<void> {
+		const current = editor;
+		if (!current || saving) return;
 		saving = true;
 		try {
+			const parsedAmount = parseDraftAmount(amount, interpretation.parsingLocale, interpretation.currency);
+			if (parsedAmount === null) { flagField('amount', L.invalidAmount); return; }
+			if (!accountId) { flagField('account', m.forms_select_account()); return; }
+			if (kind === 'transfer' && !transferAccountId) { flagField('transfer', m.forms_select_destination()); return; }
+			if (kind === 'transfer' && transferAccountId === accountId) { flagField('transfer', m.validation_source_dest_differ()); return; }
+
+			// The structured fields are authoritative; the raw text stays untouched.
+			await current.submit({
+				kind,
+				date,
+				amount: parsedAmount,
+				account_id: accountId,
+				refund_of_id: null,
+				transfer_account_id: kind === 'transfer' ? transferAccountId : null,
+				tag_id: kind !== 'transfer' ? (tagId || null) : null,
+				payee: payee || null,
+				description: description || null
+			});
+			reinterpret = false;
 			if (isEdit) {
-				// existing is guaranteed non-null when isEdit is true (isEdit = existing !== null).
-				// Kind travels with the patch: the repair path lets a misfiled
-				// expense become an income, refund, or transfer in place.
-				await transactions.update(existing!.id, {
-					kind,
-					date,
-					amount: parsedAmount,
-					tag_id: kind !== 'transfer' ? (tagId || null) : null,
-					payee: payee || null,
-					description: description || null,
-					...(kind === 'transfer' ? { transfer_account_id: transferAccountId } : {})
-				});
 				toast.show(m.forms_transaction_updated());
 			} else {
-				await transactions.create({
-					kind,
-					date,
-					amount: parsedAmount,
-					account_id: accountId,
-					transfer_account_id: kind === 'transfer' ? transferAccountId : undefined,
-					tag_id: kind !== 'transfer' ? (tagId || undefined) : undefined,
-					payee: payee || undefined,
-					description: description || undefined
-				});
-
 				// Learn rule from this transaction (fire-and-forget)
 				if (payee && tagId && kind !== 'transfer') {
 					rules.learnRule(payee, tagId).catch(() => {
 						// Learning failure is non-fatal; logged in learnRule
 					});
 				}
-
 				session.lastUsedAccountId = accountId;
 				session.lastEnteredDate = date;
 				toast.show(m.forms_saved({ kind, amount: formatCurrency(parsedAmount, settings.currency, settings.locale) }));
-				sessionStorage.removeItem(DRAFT_KEY);
-				amount = '';
-				tagId = '';
-				payee = '';
-				description = '';
+				await resetFresh();
 			}
 			editorDraft?.saved();
 			onsave();
 			if (mode === 'full') onclose();
 		} catch (e) {
-			error = mapError(e);
+			const code = (e as { code?: unknown } | undefined)?.code;
+			if (code === 'draft_ownership_conflict' || code === 'draft_terminal') {
+				error = mapError(e);
+			} else if (code === 'draft_revision_conflict' && editDraft) {
+				// The original changed or disappeared while editing: pick explicitly.
+				await checkEditConflict(current);
+			} else {
+				error = mapError(e);
+			}
 		} finally {
 			saving = false;
 		}
 	}
+
+	async function resetFresh(): Promise<void> {
+		const current = editor;
+		// Only the ledger write retires the draft; the terminal record stays.
+		editor = null;
+		amount = '';
+		tagId = '';
+		payee = '';
+		description = '';
+		transferAccountId = '';
+		accountId = session.lastUsedAccountId ?? accounts.items[0]?.id ?? '';
+		date = session.lastEnteredDate ?? new Date().toISOString().split('T')[0];
+		baseContext = { mode: 'new', transactionId: null, baseTransaction: null };
+		if (current) await current.dispose();
+		reinterpret = false;
+		editConflict = null;
+		const next = createDraftEditor(getDb(), getBoundProfileSession() ?? { profileId: 'unbound', generation: '' }, buildPayload());
+		draftCaptured = { parsingLocale: settings.locale, currency: settings.currency };
+		lastCapturedAmount = '';
+		editor = next;
+		await refreshDraftCount();
+	}
+
+	async function save(): Promise<void> {
+		if (saving || isDraftsFrozen()) return;
+		const current = editor;
+		if (!current) return;
+		error = '';
+		amountError = '';
+		accountError = '';
+		transferError = '';
+		const captured = capturedFormat();
+		if (amount !== '' && (captured.parsingLocale !== settings.locale || captured.currency !== settings.currency)) {
+			// Never reinterpret a stored number on its own: ask first.
+			reinterpret = true;
+			return;
+		}
+		await performSubmit(captured);
+	}
+
+	async function saveReinterpreted(): Promise<void> {
+		draftCaptured = { parsingLocale: settings.locale, currency: settings.currency };
+		lastCapturedAmount = amount;
+		reinterpret = false;
+		await performSubmit({ parsingLocale: settings.locale, currency: settings.currency });
+	}
+
 </script>
 
 <!-- A real form: Enter submits from any field, so the n-shortcut flow
      completes hands-on-keyboard. save() keeps its own guards. -->
-<form class="space-y-4" use:profileDraft={{ id: draftId, snapshot: draftSnapshot, discard: discardDraft, onReady: (draft) => editorDraft = draft }} onsubmit={(e) => { e.preventDefault(); save(); }}>
+<form class="space-y-4" use:profileDraft={{ id: registrationId, snapshot: draftSnapshot, discard: discardDraft, onReady: (draft) => editorDraft = draft }} onsubmit={(e) => { e.preventDefault(); save(); }}>
 	{#if error}
 		<p class="text-sm text-debit">{error}</p>
 	{/if}
 
+	<!-- Reinterpretation gate: the captured formatting differs from the current one -->
+	{#if reinterpret}
+		<div class="surface rounded-lg border border-line p-4 space-y-3" role="alertdialog" aria-label={L.reinterpretTitle}>
+			<p class="text-sm font-medium text-ledger">{L.reinterpretTitle}</p>
+			<p class="text-sm text-dim">{L.reinterpretDesc}</p>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" onclick={() => void performSubmit(capturedFormat())}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
+				>{L.keepOriginal}</button>
+				<button type="button" onclick={() => void saveReinterpreted()}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-phosphor bg-phosphor/10 text-phosphor-bright font-medium transition-colors"
+				>{L.reinterpretNow}</button>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Edit-baseline conflict: the original moved while this draft was parked -->
+	{#if editConflict === 'changed'}
+		<div class="surface rounded-lg border border-line p-4 space-y-3" role="alertdialog" aria-label={L.originalChanged}>
+			<p class="text-sm font-medium text-ledger">{L.originalChanged}</p>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" onclick={() => void resolveConflict('rebase')}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-phosphor bg-phosphor/10 text-phosphor-bright font-medium transition-colors"
+					disabled={!freshBaseline || saving}
+				>{L.rebase}</button>
+				<button type="button" onclick={() => void resolveConflict('copy-new')}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
+					disabled={!freshBaseline || saving}
+				>{L.copyNew}</button>
+				<button type="button" onclick={() => void discardDraftExplicit()}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
+				>{L.discardDraft}</button>
+			</div>
+		</div>
+	{:else if editConflict === 'deleted'}
+		<div class="surface rounded-lg border border-line p-4 space-y-3" role="alertdialog" aria-label={L.originalDeleted}>
+			<p class="text-sm font-medium text-ledger">{L.originalDeleted}</p>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" onclick={() => void resolveConflict('copy-as-new')}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-phosphor bg-phosphor/10 text-phosphor-bright font-medium transition-colors"
+					disabled={saving}
+				>{L.copyAsNew}</button>
+				<button type="button" onclick={() => void discardDraftExplicit()}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
+				>{L.discardDraft}</button>
+			</div>
+		</div>
+	{/if}
+
 		<!-- AMOUNT: primary input, autofocus -->
 	<Input label={L.amount} bind:value={amount} placeholder={L.amountPlaceholder} error={amountError} autofocus />
+	{#if capturedAmountInvalid && !amountError}
+		<p class="text-xs text-debit -mt-2" aria-live="polite">{L.invalidAmount}</p>
+	{/if}
 
 	<!-- KIND: secondary toggle with progressive disclosure -->
 	<div class="space-y-2" role="group" aria-label={L.kindGroup}>
@@ -277,10 +571,10 @@
 
 	<!-- ACCOUNT/TAG -->
 	{#if kind === 'transfer'}
-		<Select label={L.fromAccount} bind:value={accountId} options={accountOptions} disabled={isEdit} error={accountError} />
+		<Select label={L.fromAccount} bind:value={accountId} options={accountOptions} disabled={editDraft} error={accountError} />
 		<Select label={L.toAccount} bind:value={transferAccountId} options={accountOptions} error={transferError} />
 	{:else}
-		<Select label={L.account} bind:value={accountId} options={accountOptions} disabled={isEdit} error={accountError} />
+		<Select label={L.account} bind:value={accountId} options={accountOptions} disabled={editDraft} error={accountError} />
 		<Autocomplete label={L.tag} bind:value={tagId} options={tagOptions} placeholder={L.tagSearch} />
 		{#if suggestedTag && tagId === suggestedTag}
 			<span class="text-xs text-dim mt-1">{L.tagAuto}</span>
@@ -297,7 +591,24 @@
 	{/if}
 
 	<div class="flex justify-end gap-2 pt-2">
+		{#if editor}
+			<button type="button" onclick={() => void discardDraftExplicit()} class="px-3 py-2 text-sm text-dim hover:text-debit transition-colors">{L.discardDraft}</button>
+		{/if}
 		<Button variant="ghost" onclick={onclose}>{L.cancel}</Button>
-		<Button type="submit" disabled={saving || !amount}>{saving ? L.saving : (isEdit ? L.saveChanges : L.save)}</Button>
+		<Button type="submit" disabled={saving}>{saving ? L.saving : (isEdit ? L.saveChanges : L.save)}</Button>
 	</div>
+
+	{#if editor}
+		<div class="flex items-center justify-between pt-1">
+			<p class="text-xs text-dim" aria-live="polite">
+				{editor.state === 'saving' || editor.state === 'submitting' ? L.draftSaving
+					: editor.state === 'error' ? L.draftError
+					: L.draftSaved}
+			</p>
+			{#if draftCount !== null && draftCount > 0}
+				<!-- svelte-ignore a11y_no_redundant_roles? n/a -->
+				<a href="/drafts" onclick={onclose} class="text-xs text-dim hover:text-phosphor transition-colors">{L.draftsView} ({m.drafts_count({ count: draftCount })})</a>
+			{/if}
+		</div>
+	{/if}
 </form>

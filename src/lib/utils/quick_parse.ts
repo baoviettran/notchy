@@ -6,6 +6,8 @@ import { AppError } from '$lib/errors';
 export interface QuickInput {
   kind: 'expense' | 'income';
   amount: number;
+  /** The numeric token exactly as typed; the durable payload preserves it raw. */
+  rawAmount: string;
   payee: string | null;
 }
 
@@ -41,5 +43,5 @@ export function parseQuickInput(
   const amount = parseAmount(numericToken, locale, currency);
 
   const payee = payeeRaw === '' ? null : stripControlChars(payeeRaw).trim();
-  return { kind, amount, payee };
+  return { kind, amount, rawAmount: numericToken, payee };
 }

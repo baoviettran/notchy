@@ -61,6 +61,11 @@ function carriesContent(value: DraftPayloadV1): boolean {
 	return value.amount !== '' || value.quickText !== '' || value.baseTransaction !== null || value.transactionId !== null;
 }
 
+/** Key-sorted form of a payload for shape comparisons outside the editor class. */
+export function canonicalPayload(value: unknown): string {
+	return canonical(value);
+}
+
 class DurableDraftEditor implements DraftEditor {
 	id: string;
 	session: ProfileSession;

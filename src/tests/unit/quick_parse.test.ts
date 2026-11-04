@@ -5,37 +5,37 @@ import { AppError } from '$lib/errors';
 describe('parseQuickInput', () => {
   it('parses expense with k suffix and payee', () => {
     const r = parseQuickInput('50k coffee', 'vi');
-    expect(r).toEqual({ kind: 'expense', amount: 50000, payee: 'coffee' });
+    expect(r).toEqual({ kind: 'expense', amount: 50000, rawAmount: '50k', payee: 'coffee' });
   });
 
   it('parses m suffix under en', () => {
     const r = parseQuickInput('1.2m rent', 'en');
-    expect(r).toEqual({ kind: 'expense', amount: 1200000, payee: 'rent' });
+    expect(r).toEqual({ kind: 'expense', amount: 1200000, rawAmount: '1.2m', payee: 'rent' });
   });
 
   it('parses m suffix under vi locale', () => {
     const r = parseQuickInput('1.2m rent', 'vi');
-    expect(r).toEqual({ kind: 'expense', amount: 1200000, payee: 'rent' });
+    expect(r).toEqual({ kind: 'expense', amount: 1200000, rawAmount: '1.2m', payee: 'rent' });
   });
 
   it('parses tr suffix under vi with Vietnamese payee diacritics', () => {
     const r = parseQuickInput('1.5tr lương', 'vi');
-    expect(r).toEqual({ kind: 'expense', amount: 1500000, payee: 'lương' });
+    expect(r).toEqual({ kind: 'expense', amount: 1500000, rawAmount: '1.5tr', payee: 'lương' });
   });
 
   it('leading + means income', () => {
     const r = parseQuickInput('+50k salary', 'vi');
-    expect(r).toEqual({ kind: 'income', amount: 50000, payee: 'salary' });
+    expect(r).toEqual({ kind: 'income', amount: 50000, rawAmount: '50k', payee: 'salary' });
   });
 
   it('bare amount with no payee yields null payee', () => {
     const r = parseQuickInput('50k', 'vi');
-    expect(r).toEqual({ kind: 'expense', amount: 50000, payee: null });
+    expect(r).toEqual({ kind: 'expense', amount: 50000, rawAmount: '50k', payee: null });
   });
 
   it('preserves multi-word payee', () => {
     const r = parseQuickInput('30k ca phe trung nguyen', 'vi');
-    expect(r).toEqual({ kind: 'expense', amount: 30000, payee: 'ca phe trung nguyen' });
+    expect(r).toEqual({ kind: 'expense', amount: 30000, rawAmount: '30k', payee: 'ca phe trung nguyen' });
   });
 
   it('throws on missing amount', () => {
@@ -52,7 +52,7 @@ describe('parseQuickInput', () => {
 
   it('income with no payee yields null payee', () => {
     const r = parseQuickInput('+50k', 'vi');
-    expect(r).toEqual({ kind: 'income', amount: 50000, payee: null });
+    expect(r).toEqual({ kind: 'income', amount: 50000, rawAmount: '50k', payee: null });
   });
 
   it('throws on lone plus (empty body reaches parseAmount)', () => {
