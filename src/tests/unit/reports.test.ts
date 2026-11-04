@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestDb } from './helpers/test-db';
 import { runMigrations } from '$lib/db/migrations/runner';
 import { migrations } from '$lib/db/migrations/index';
@@ -65,14 +65,20 @@ describe('getOverview', () => {
 
 describe('getTrend', () => {
 	it('returns monthly trend data', async () => {
-		await seedTx('expense', 1000000, '2026-05-10');
-		await seedTx('income', 5000000, '2026-05-01');
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2026-10-26T00:00:00Z'));
+		try {
+			await seedTx('expense', 1000000, '2026-05-10');
+			await seedTx('income', 5000000, '2026-05-01');
 
-		const trend = await reports.getTrend(db, 6);
-		expect(trend).toHaveLength(6);
-		const may = trend.find((t) => t.month === '2026-05');
-		expect(may?.income).toBe(5000000);
-		expect(may?.expense).toBe(1000000);
+			const trend = await reports.getTrend(db, 6);
+			expect(trend).toHaveLength(6);
+			const may = trend.find((t) => t.month === '2026-05');
+			expect(may?.income).toBe(5000000);
+			expect(may?.expense).toBe(1000000);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
