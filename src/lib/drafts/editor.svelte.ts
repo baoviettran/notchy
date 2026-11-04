@@ -6,6 +6,17 @@ import { ulid } from '$lib/utils/id';
 export type DraftEditorState = 'clean' | 'saving' | 'saved' | 'error' | 'conflict' | 'submitting';
 type TransactionInput = DraftSubmit['transaction'];
 
+export interface DraftEditorOptions {
+	/**
+	 * Treat the initial payload as carried user content, even when the
+	 * amount/quick-text heuristic sees none. Conflict-copy and legacy-import
+	 * paths pass `{ initialContent: true }` so the preserved input persists as a
+	 * real draft; a fresh surface omits the option and stays unwritten until the
+	 * user actually types.
+	 */
+	initialContent?: boolean;
+}
+
 export interface DraftEditor {
 	id: string;
 	readonly payload: DraftPayloadV1;
@@ -81,14 +92,14 @@ class DurableDraftEditor implements DraftEditor {
 	private discardOperationId: string | null = null;
 	private alive = true;
 
-	constructor(db: AppDatabase, session: ProfileSession, initial: DraftPayloadV1, draftId?: string) {
+	constructor(db: AppDatabase, session: ProfileSession, initial: DraftPayloadV1, draftId?: string, options?: DraftEditorOptions) {
 		this.db = db;
 		this.session = { profileId: session.profileId, generation: session.generation };
 		this.id = draftId ?? ulid();
 		this.current = deepClone(initial);
 		this.typedSnapshot = canonical(initial);
 		this.constructionSnapshot = this.typedSnapshot;
-		this.persistsByDefault = carriesContent(initial);
+		this.persistsByDefault = options?.initialContent ?? carriesContent(initial);
 		// A taken-over draft starts from its stored revision; a brand-new id has
 		// nothing on disk yet and only materializes when it actually persists.
 		this.persistedSnapshot = this.typedSnapshot;
@@ -351,8 +362,8 @@ class DurableDraftEditor implements DraftEditor {
 const editors = new Set<DurableDraftEditor>();
 
 /** Async hydration happens inside; the editor object is usable immediately. */
-export function createDraftEditor(db: AppDatabase, session: ProfileSession, initial: DraftPayloadV1, draftId?: string): DraftEditor {
-	return new DurableDraftEditor(db, session, initial, draftId);
+export function createDraftEditor(db: AppDatabase, session: ProfileSession, initial: DraftPayloadV1, draftId?: string, options?: DraftEditorOptions): DraftEditor {
+	return new DurableDraftEditor(db, session, initial, draftId, options);
 }
 
 function matchesSession(editor: DurableDraftEditor, session: ProfileSession | null): boolean {

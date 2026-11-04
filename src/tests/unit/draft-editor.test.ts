@@ -171,9 +171,28 @@ describe('durable adapters against the real browser client', () => {
 		await typed.dispose();
 	});
 
-	it('a conflict preserves local input and permits an explicit copy into a new id', async () => {
+	it('a fresh editor with only non-amount fields writes nothing without the explicit option', async () => {
+		// The same payload the conflict copy carries: its only content is fields the
+		// heuristic deliberately ignores, so a fresh surface must stay unwritten.
+		const carried = payloadFixture({ accountId, amount: '', quickText: '', payee: 'Market' });
+		const editor = createDraftEditor(client, session, carried);
+		await editor.flush(); // settled: nothing the heuristic considers content
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		editor.update(carried); // identical re-binding stays unwritten
+		await editor.flush();
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		await editor.discard(); // no row was ever created, so no tombstone either
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		expect(await db.query('SELECT COUNT(*) AS n FROM draft_mutation_receipts')).toEqual([{ n: 0 }]);
+		await editor.dispose();
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+	});
+
+	it('a conflict preserves input that the amount heuristic misses and still permits an explicit copy', async () => {
 		const id = ulid();
-		const base = payloadFixture({ accountId });
+		// No amount/quick text/base/transaction content: only the explicit
+		// `initialContent` option can tell this carried copy to persist.
+		const base = payloadFixture({ accountId, amount: '', quickText: '', payee: 'Market' });
 		await client.drafts.upsert({ id, expectedRevision: 0, payload: base });
 		// Two editors share one adapter (one lease owner); the first write moves
 		// the stored revision, so the other editor's queued save collides.
@@ -186,7 +205,7 @@ describe('durable adapters against the real browser client', () => {
 		expect(second.state).toBe('conflict');
 		expect(second.payload).toEqual(base); // input preserved exactly
 		// The explicit copy persists the preserved input under a fresh id.
-		const copy = createDraftEditor(new BrowserDatabaseClient(db), session, second.payload);
+		const copy = createDraftEditor(new BrowserDatabaseClient(db), session, second.payload, undefined, { initialContent: true });
 		await copy.flush();
 		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 2 }]);
 		const carried = await client.drafts.get(copy.id);
