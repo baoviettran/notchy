@@ -45,6 +45,11 @@ function deepClone(value: DraftPayloadV1): DraftPayloadV1 {
 	return JSON.parse(JSON.stringify(value)) as DraftPayloadV1;
 }
 
+/** Whether a payload already carries user content worth a durable row without further typing. */
+function carriesContent(value: DraftPayloadV1): boolean {
+	return value.amount !== '' || value.quickText !== '' || value.baseTransaction !== null || value.transactionId !== null;
+}
+
 class DurableDraftEditor implements DraftEditor {
 	id: string;
 	session: ProfileSession;
@@ -63,7 +68,13 @@ class DurableDraftEditor implements DraftEditor {
 	/** A submitted draft reopens one revision ahead of its original submit request. */
 	private replayOffset = 0;
 	private conflict: unknown = null;
+	/** A failed hydration (held claim, missing row) is not recoverable by saving. */
+	private hydrationFailure: unknown = null;
 	private hydrated = false;
+	/** Canonical payload at construction: divergence from it means the user typed. */
+	private constructionSnapshot: string;
+	/** A blank surface stays unwritten until the user actually types something. */
+	private persistsByDefault: boolean;
 	private ready: Promise<void>;
 	private waiters: Array<{ resolve: () => void; reject: (error: unknown) => void }> = [];
 	private operationIds = new Map<string, string>();
@@ -76,11 +87,21 @@ class DurableDraftEditor implements DraftEditor {
 		this.id = draftId ?? ulid();
 		this.current = deepClone(initial);
 		this.typedSnapshot = canonical(initial);
+		this.constructionSnapshot = this.typedSnapshot;
+		this.persistsByDefault = carriesContent(initial);
 		// A taken-over draft starts from its stored revision; a brand-new id has
 		// nothing on disk yet and only materializes when it actually persists.
 		this.persistedSnapshot = this.typedSnapshot;
 		this.needsCreate = !draftId;
-		this.ready = draftId ? this.hydrate(draftId) : Promise.resolve();
+		// Hydration failures (an held claim, a lost row) surface as a conflict state
+		// instead of an orphaned rejection; flush() keeps rejecting it for callers.
+		this.ready = draftId
+			? this.hydrate(draftId).catch((error) => {
+				this.hydrationFailure = error;
+				if (conflictCode((error as { code?: unknown } | undefined)?.code)) this.conflict = error;
+				this.editorState = toState(error);
+			})
+			: Promise.resolve();
 		editors.add(this);
 	}
 
@@ -110,6 +131,13 @@ class DurableDraftEditor implements DraftEditor {
 		this.typedSnapshot = canonical(payload);
 		// A retired draft keeps the input visible only; its record cannot take writes.
 		if (this.terminal || this.unsupported || this.editorState === 'submitting') return;
+		// An untouched blank surface (or an identical re-bind of its input) has
+		// nothing to persist: no row, no timer.
+		if (this.needsCreate && !this.persistsByDefault && !this.inFlight && this.typedSnapshot === this.constructionSnapshot) {
+			this.cancelTimer();
+			this.resolveWaiters();
+			return;
+		}
 		if (this.typedSnapshot === this.persistedSnapshot && !this.needsCreate && !this.inFlight) {
 			this.cancelTimer();
 			if (this.editorState !== 'conflict') this.editorState = 'saved';
@@ -125,9 +153,13 @@ class DurableDraftEditor implements DraftEditor {
 		if (this.terminal || this.unsupported) return Promise.resolve(); // a retired record cannot take writes; input stays put
 		return new Promise<void>((resolve, reject) => {
 			this.waiters.push({ resolve, reject });
-			// Wait out hydration before declaring a taken-over draft settled.
-			if (this.hydrated && this.settled()) this.resolveWaiters();
-			else { this.cancelTimer(); void this.start(); }
+			// A brand-new blank surface settles immediately (it has nothing to write).
+			if (this.needsCreate && !this.persistsByDefault && this.settled() && !this.inFlight) { this.resolveWaiters(); return; }
+			// Wait out hydration before declaring a taken-over draft settled, and
+			// verify the stored row still matches: storage may have moved since.
+			if (this.hydrated && this.settled()) { void this.verifyPersisted(); return; }
+			this.cancelTimer();
+			void this.start();
 		});
 	}
 
@@ -170,6 +202,12 @@ class DurableDraftEditor implements DraftEditor {
 
 	async discard(): Promise<void> {
 		if (this.terminal) { this.editorState = 'clean'; return; }
+		// An untouched brand-new editor has no row: retiring it is a no-op.
+		if (this.needsCreate && !this.persistsByDefault && !this.inFlight && this.typedSnapshot === this.constructionSnapshot) {
+			this.editorState = 'clean';
+			this.resolveWaiters();
+			return;
+		}
 		this.cancelTimer();
 		await this.flush().catch(() => {}); // settle the in-flight autosave first
 		this.terminal = true;
@@ -219,6 +257,23 @@ class DurableDraftEditor implements DraftEditor {
 
 	private settled(): boolean { return this.typedSnapshot === this.persistedSnapshot && !this.inFlight; }
 
+	/** A settled editor still verifies the stored row: storage may have moved since. */
+	private async verifyPersisted(): Promise<void> {
+		try {
+			const record = await this.db.drafts.get(this.id);
+			if (record && record.status !== 'active') { this.terminal = true; this.resolveWaiters(); return; }
+			if (!record || record.revision !== this.revision) {
+				throw Object.assign(new Error(`draft row diverged (stored ${record ? `revision ${record.revision}` : 'missing'} vs local ${this.revision})`), { code: 'draft_revision_conflict' });
+			}
+			this.resolveWaiters();
+		} catch (error) {
+			if (!this.alive) return;
+			if (conflictCode((error as { code?: unknown } | undefined)?.code)) this.conflict = error;
+			this.editorState = toState(error); // a failed save never reports saved
+			this.rejectWaiters(error);
+		}
+	}
+
 	/** One queued mutation = one stable operation id until it is acknowledged. */
 
 	private async start(): Promise<void> {
@@ -227,7 +282,14 @@ class DurableDraftEditor implements DraftEditor {
 			await this.ready;
 			if (!this.alive) return;
 			if (this.terminal || this.unsupported) { this.resolveWaiters(); return; }
-			if (this.typedSnapshot !== this.persistedSnapshot || this.needsCreate) {
+			if (this.hydrationFailure) {
+				// Hydration never completed: the stored claim or row is the authority.
+				this.rejectWaiters(this.hydrationFailure);
+				return;
+			}
+			// A brand-new editor only writes real user content (or the carried copy).
+			const mustCreate = this.needsCreate && (this.persistsByDefault || this.typedSnapshot !== this.constructionSnapshot);
+			if (this.typedSnapshot !== this.persistedSnapshot || mustCreate) {
 				await this.save(this.typedSnapshot, this.current);
 			}
 			if (this.typedSnapshot === this.persistedSnapshot) { this.editorState = 'saved'; this.resolveWaiters(); }

@@ -147,6 +147,78 @@ describe('durable adapters against the real browser client', () => {
 		await incoming.drafts.claim(id); // succeeds only after the released lease
 	});
 
+	it('an untouched blank editor creates no draft row until it is really edited', async () => {
+		const blank = payloadFixture({ accountId, amount: '', quickText: '' });
+		const editor = createDraftEditor(client, session, blank);
+		await editor.flush(); // settled with nothing to persist
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		editor.update(blank); // identical re-binding of the same blank input
+		await editor.flush();
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		await editor.discard(); // nothing was ever persisted: no tombstone either
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		expect(await db.query('SELECT COUNT(*) AS n FROM draft_mutation_receipts')).toEqual([{ n: 0 }]);
+		await editor.dispose();
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 0 }]);
+		// A meaningful user edit materializes the row with its default-only change.
+		const typed = createDraftEditor(client, session, blank);
+		typed.update({ ...blank, amount: '30k' });
+		await typed.flush();
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 1 }]);
+		const row = await client.drafts.get(typed.id);
+		if (!row || row.decoding !== 'supported') throw new Error('materialized draft missing');
+		expect(row.payload.amount).toBe('30k');
+		await typed.dispose();
+	});
+
+	it('a conflict preserves local input and permits an explicit copy into a new id', async () => {
+		const id = ulid();
+		const base = payloadFixture({ accountId });
+		await client.drafts.upsert({ id, expectedRevision: 0, payload: base });
+		// Two editors share one adapter (one lease owner); the first write moves
+		// the stored revision, so the other editor's queued save collides.
+		const first = createDraftEditor(client, session, base, id);
+		const second = createDraftEditor(client, session, base, id);
+		first.update({ ...base, amount: '26k' });
+		await first.flush();
+		// The second editor's save is now a stale revision: the conflict raises.
+		await expect(second.flush()).rejects.toMatchObject({ code: 'draft_revision_conflict' });
+		expect(second.state).toBe('conflict');
+		expect(second.payload).toEqual(base); // input preserved exactly
+		// The explicit copy persists the preserved input under a fresh id.
+		const copy = createDraftEditor(new BrowserDatabaseClient(db), session, second.payload);
+		await copy.flush();
+		expect(await db.query('SELECT COUNT(*) AS n FROM transaction_drafts')).toEqual([{ n: 2 }]);
+		const carried = await client.drafts.get(copy.id);
+		if (!carried || carried.decoding !== 'supported') throw new Error('copy row missing');
+		expect(carried.payload).toEqual(second.payload);
+		await first.dispose();
+		await second.dispose();
+		await copy.dispose();
+	});
+
+	it('a hydration ownership conflict surfaces as a conflict state and recovers by copy', async () => {
+		const id = ulid();
+		const base = payloadFixture({ accountId, amount: '26k' });
+		await client.drafts.upsert({ id, expectedRevision: 0, payload: base });
+		// Another live webview owns the claim (the previous process before the restart).
+		await client.drafts.claim(id);
+		const conflicted = createDraftEditor(new BrowserDatabaseClient(db), session, base, id);
+		await expect(conflicted.flush()).rejects.toMatchObject({ code: 'draft_ownership_conflict' });
+		expect(conflicted.state).toBe('conflict');
+		// Typing on the conflicted editor keeps the local input editable.
+		conflicted.update({ ...base, amount: '27k' });
+		expect(conflicted.payload.amount).toBe('27k');
+		// Recovery: a fresh-id editor carries the preserved input as a new draft.
+		const copy = createDraftEditor(new BrowserDatabaseClient(db), session, conflicted.payload);
+		await copy.flush();
+		const rows = await db.query<{ amount: string }>("SELECT json_extract(payload, '$.amount') AS amount FROM transaction_drafts");
+		expect(rows).toHaveLength(2);
+		expect(rows.some((row) => row.amount === '27k')).toBe(true);
+		await conflicted.dispose();
+		await copy.dispose();
+	});
+
 	it('submits once with the draft ulid as its lifetime operation id and replays it on reopen', async () => {
 		const editor = createDraftEditor(client, session, payloadFixture({ accountId }));
 		editor.update(payloadFixture({ accountId, amount: '26k' }));

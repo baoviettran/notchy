@@ -7,7 +7,7 @@ pub mod lifecycle;
 pub mod profiles;
 
 use std::sync::Mutex;
-use lifecycle::{app_close_ack, app_close_cancel};
+use lifecycle::{app_close_ack, app_close_cancel, begin_close_handshake};
 
 use tauri::{
     Manager,
@@ -42,28 +42,10 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
-/// Ask a window's webview to flush durable drafts before its close completes.
-/// Without a live handshake the window hides immediately (sudden-death path).
-fn begin_close_handshake(app: &tauri::AppHandle, label: &str) {
-    let request_id = ulid::Ulid::generate().to_string();
-    let guard = app
-        .try_state::<Arc<std::sync::Mutex<lifecycle::CloseHandshake>>>()
-        .is_some_and(|handshake| {
-            handshake
-                .lock()
-                .expect("close handshake mutex")
-                .begin(&request_id, label, std::time::Instant::now())
-        });
-    if guard {
-        let _ = app.emit_to(label, "app:close-requested", lifecycle::CloseRequestedEvent { request_id });
-    } else if let Some(w) = app.get_webview_window(label) {
-        let _ = w.hide();
-    }
-}
-
+/// Quit waits for every draft-bearing webview to settle (or the bounded sweep).
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) {
-    app.exit(0);
+    lifecycle::begin_quit(&app);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -228,10 +210,13 @@ pub fn run() {
                 .expect("failed to open profile registry");
             app.manage(coordinator);
 
-            // Awaited close handshake: the webview flushes durable drafts first.
+            // Awaited close handshake: the webview flushes durable drafts first,
+            // for window close and for the tray/quit path alike.
             let close_handshake = Arc::new(Mutex::new(lifecycle::CloseHandshake::default()));
             app.manage(close_handshake.clone());
-            lifecycle::spawn_close_handshake_sweeper(close_handshake);
+            let quit_handshake = Arc::new(Mutex::new(lifecycle::QuitHandshake::default()));
+            app.manage(quit_handshake.clone());
+            lifecycle::spawn_close_handshake_sweeper(close_handshake, quit_handshake, app.handle().clone());
 
             // A hidden webview remains a participant; only actual destruction releases it.
             for window in app.webview_windows().into_values() {
@@ -293,7 +278,7 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "quick_add" => show_quick_add(app),
                     "show" => show_main(app),
-                    "quit" => app.exit(0),
+                    "quit" => lifecycle::begin_quit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
