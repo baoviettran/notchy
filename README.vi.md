@@ -61,6 +61,7 @@ Xong rồi, bắt đầu dùng thôi.
 - **Cú pháp tắt số tiền** — gõ `50k` (= 50.000), `1.5tr` (= 1.500.000), hoặc thậm chí `50k+30k` (= 80.000)
 - **Tìm kiếm** — nhấn `/` để đưa con trỏ vào thanh tìm kiếm, tìm giao dịch theo người nhận hoặc diễn giải
 - **Giao dịch thường xuyên** — các giao dịch dùng nhiều nhất hiển thị thành thẻ một chạm trên trang Tổng quan
+- **Bản nháp giao dịch** — đóng biểu mẫu hoặc đóng ứng dụng trước khi lưu và nội dung đang nhập được giữ lại thành một bản nháp bền (kể cả nguyên văn số tiền đã gõ) qua các lần khởi động lại và đổi hồ sơ. Trang Bản nháp liệt kê các mục này; chọn Tiếp tục để hoàn tất hoặc bỏ mục để loại bỏ. Bản nháp đã ghi nhận chỉ được ghi đúng một lần — kể cả khi xác nhận lưu bị thất lạc giữa chừng — nên thử lưu lại không bao giờ tạo bản trùng lặp.
 
 ### Điều hướng
 

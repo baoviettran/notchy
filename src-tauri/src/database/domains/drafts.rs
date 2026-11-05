@@ -89,6 +89,9 @@ pub struct DraftPayloadV1 {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "decoding", rename_all = "lowercase", rename_all_fields = "camelCase")]
+// The variant mirrors the browser ts-rs contract field-for-field; boxing the
+// payload would change no wire fidelity and only churn every test constructor.
+#[allow(clippy::large_enum_variant)]
 pub enum DraftPayloadEnvelope {
     Supported { #[ts(type = "1")] payload_version: u8, payload: DraftPayloadV1 },
     Unsupported { payload_version: Option<i64>, raw_payload: String },
@@ -323,7 +326,7 @@ pub fn submit_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwne
                 None => Patch::ExplicitNull,
             };
             super::transactions::update_transaction_in(tx, &original.id, TransactionPatch {
-                kind: Some(input.transaction.kind.clone()), date: Some(input.transaction.date.clone()),
+                kind: Some(input.transaction.kind), date: Some(input.transaction.date.clone()),
                 amount: Some(input.transaction.amount), transfer_account_id: input.transaction.transfer_account_id.clone(),
                 tag_id: nullable(&input.transaction.tag_id), payee: nullable(&input.transaction.payee),
                 description: nullable(&input.transaction.description),

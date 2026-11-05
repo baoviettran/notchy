@@ -61,6 +61,7 @@ You're ready to go.
 - **Amount shortcuts** — type `50k` (= 50,000), `1.5tr` (= 1,500,000), or even `50k+30k` (= 80,000)
 - **Search** — press `/` to focus the search bar, find transactions by payee or description
 - **Frequent transactions** — your most-used transactions appear as one-tap cards on the dashboard
+- **Drafts** — close the form or the app before saving and the capture is kept as a durable draft (typed amount text included) that survives restarts and profile switches. The Drafts page lists them; resume to finish or discard to drop. A submitted draft is recorded exactly once — even if the save confirmation was lost mid-flight — so retrying never posts a duplicate entry.
 
 ### Navigation
 
