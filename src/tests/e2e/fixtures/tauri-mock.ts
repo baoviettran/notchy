@@ -301,6 +301,22 @@ function select(db, query, values) {
 	}
 }
 
+// --- durable draft helpers: translation of src-tauri/src/database/domains/drafts.rs ---
+function draftRow(db, id) {
+	return select(db, 'SELECT * FROM transaction_drafts WHERE id = ?', [id])[0] || null;
+}
+function draftRecord(row) {
+	return {
+		id: row.id, revision: row.revision, status: row.status,
+		createdAt: row.created_at, updatedAt: row.updated_at,
+		submittedTransactionId: row.submitted_transaction_id || null,
+		decoding: 'supported', payloadVersion: 1, payload: JSON.parse(row.payload)
+	};
+}
+function draftFailure(code) {
+	throw Object.assign(new Error(code), { code });
+}
+
 // --- report helpers: faithful ports of src-tauri/src/database/domains/reports.rs ---
 function repMonthStart(m) {
 	return m + '-01';
@@ -1686,6 +1702,75 @@ window.__TAURI_INTERNALS__ = {
 		if (cmd === 'transaction_frequent') {
 			const db = await loadDb(LIVE_DB_PATH, SQL_JS);
 			return select(db, "SELECT payee, tag_id, account_id, amount, kind, COUNT(*) as count FROM transactions WHERE deleted_at IS NULL AND date >= ? AND payee IS NOT NULL AND kind IN ('expense', 'income') GROUP BY payee, tag_id, account_id ORDER BY count DESC, date DESC LIMIT 5", [args.sinceDate]);
+		}
+		// Durable drafts: the form's submit path now runs draft_upsert →
+		// draft_submit, so the mock must translate those commands (schema 8
+		// tables) instead of falling through to the unhandled-command throw.
+		if (cmd === 'draft_list') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			return select(db, "SELECT * FROM transaction_drafts WHERE status = 'active' ORDER BY updated_at DESC, id", []).map(draftRecord);
+		}
+		if (cmd === 'draft_get') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			const row = draftRow(db, args.id);
+			return row ? draftRecord(row) : null;
+		}
+		if (cmd === 'draft_baseline') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			const rows = select(db, 'SELECT t.*, v.revision AS edit_revision FROM transactions t JOIN transaction_edit_versions v ON v.transaction_id = t.id WHERE t.id = ? AND t.deleted_at IS NULL', [args.transactionId]);
+			if (!rows[0]) draftFailure('invalid_input');
+			const { edit_revision, ...transaction } = rows[0];
+			return { transaction, revision: edit_revision };
+		}
+		if (cmd === 'draft_claim') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			const row = draftRow(db, args.id);
+			if (!row) draftFailure('invalid_input');
+			if (row.status !== 'active') draftFailure('draft_terminal');
+			return draftRecord(row);
+		}
+		if (cmd === 'draft_release') return {};
+		if (cmd === 'draft_upsert') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			const input = args.input;
+			const existing = draftRow(db, input.id);
+			const now = new Date().toISOString();
+			const base = input.payload.baseTransaction == null ? null : JSON.stringify(input.payload.baseTransaction);
+			if (existing) {
+				if (existing.status !== 'active') draftFailure('draft_terminal');
+				if (existing.revision !== input.expectedRevision) draftFailure('draft_revision_conflict');
+				db.run('UPDATE transaction_drafts SET payload = ?, revision = revision + 1, updated_at = ?, base_transaction = ? WHERE id = ?', [JSON.stringify(input.payload), now, base, input.id]);
+			} else {
+				db.run("INSERT INTO transaction_drafts (id, payload, revision, status, created_at, updated_at, base_transaction) VALUES (?, ?, 1, 'active', ?, ?, ?)", [input.id, JSON.stringify(input.payload), now, now, base]);
+			}
+			return draftRecord(draftRow(db, input.id));
+		}
+		if (cmd === 'draft_discard') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			const row = draftRow(db, args.id);
+			if (!row) draftFailure('invalid_input');
+			if (row.status !== 'active') draftFailure('draft_terminal');
+			if (row.revision !== args.expectedRevision) draftFailure('draft_revision_conflict');
+			db.run("UPDATE transaction_drafts SET status = 'discarded', revision = revision + 1, updated_at = ? WHERE id = ?", [new Date().toISOString(), args.id]);
+			return {};
+		}
+		if (cmd === 'draft_submit') {
+			const db = await loadDb(activeDbPath, SQL_JS);
+			const input = args.input;
+			const row = draftRow(db, input.id);
+			if (!row) draftFailure('invalid_input');
+			if (row.status !== 'active') draftFailure('draft_terminal');
+			if (row.revision !== input.expectedRevision) draftFailure('draft_revision_conflict');
+			const tx = input.transaction;
+			const transactionId = crypto.randomUUID().replace(/-/g, '').slice(0, 26);
+			const now = new Date().toISOString();
+			db.run('INSERT INTO transactions (id, kind, date, amount, account_id, transfer_account_id, transfer_pair_id, refund_of_id, tag_id, payee, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+				[transactionId, tx.kind, tx.date, tx.amount, tx.account_id, tx.transfer_account_id || null, tx.transfer_pair_id || null, tx.refund_of_id || null, tx.tag_id || null, tx.payee || null, tx.description || null, now, now]);
+			const revision = row.revision + 1;
+			const result = { draftId: input.id, transactionId, revision };
+			db.run("UPDATE transaction_drafts SET status = 'submitted', revision = ?, updated_at = ?, submitted_transaction_id = ?, submit_operation_id = ?, submit_result = ? WHERE id = ?",
+				[revision, now, transactionId, args.operationId || null, JSON.stringify({ requestHash: '', result }), input.id]);
+			return result;
 		}
 		throw new Error('tauri-mock: unhandled invoke ' + cmd);
 	},

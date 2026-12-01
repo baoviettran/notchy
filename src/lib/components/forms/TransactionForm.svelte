@@ -418,6 +418,9 @@
 				payee: payee || null,
 				description: description || null
 			});
+			// Submit bypasses the store's create/update helpers, so refresh the
+			// shared list here (payee suggestions, dashboard, ledger rows).
+			await transactions.load();
 			reinterpret = false;
 			if (isEdit) {
 				toast.show(m.forms_transaction_updated());
@@ -633,7 +636,7 @@
 			<button type="button" onclick={() => void discardDraftExplicit()} class="px-3 py-2 text-sm text-dim hover:text-debit transition-colors">{L.discardDraft}</button>
 		{/if}
 		<Button variant="ghost" onclick={onclose}>{L.cancel}</Button>
-		<Button type="submit" disabled={saving}>{saving ? L.saving : (isEdit ? L.saveChanges : L.save)}</Button>
+		<Button type="submit" disabled={saving || !amount}>{saving ? L.saving : (isEdit ? L.saveChanges : L.save)}</Button>
 	</div>
 
 	{#if editor}
