@@ -221,7 +221,7 @@ async fn restore_migrates_if_needed() {
         })
         .await
         .unwrap();
-    assert_eq!(version, "8");
+    assert_eq!(version, notchy_lib::database::LATEST_SCHEMA_VERSION.to_string());
 
     manager.shutdown();
 }

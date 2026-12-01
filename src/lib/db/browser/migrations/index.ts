@@ -6,6 +6,7 @@ import { migration004 } from './004_rollover_toggle';
 import { migration005 } from './005_categorize_rules';
 import { migration006 } from './006_schedules';
 import { migration007 } from './007_automatic_backup';
+import { migration008 } from './008_transaction_drafts';
 
 export const migrations: Migration[] = [
 	migration001,
@@ -15,6 +16,7 @@ export const migrations: Migration[] = [
 	migration005,
 	migration006,
 	migration007,
+	migration008,
 ];
 
 export const LATEST_SCHEMA_VERSION = Math.max(...migrations.map((migration) => migration.version));

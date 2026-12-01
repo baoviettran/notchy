@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb } from './helpers/test-db';
 import { runMigrations } from '$lib/db/migrations/runner';
-import { migrations } from '$lib/db/migrations/index';
+import { LATEST_SCHEMA_VERSION, migrations } from '$lib/db/migrations/index';
 import type { DatabaseService } from '$lib/db';
 import type { MetaOps } from '$lib/db/client';
 import { BrowserDatabaseClient } from '$lib/db/browser/client';
@@ -23,7 +23,7 @@ describe('getBackupHealth', () => {
 	it('reports a fresh database with all-null backup fields', async () => {
 		expect(await getBackupHealth(metaOf(db), OPTS)).toEqual({
 			appVersion: '0.1.4',
-			schemaVersion: 7,
+			schemaVersion: LATEST_SCHEMA_VERSION,
 			databasePath: '/data/notchy.db',
 			lastRoutineBackupAt: null,
 			lastUpgradeBackupPath: null,

@@ -20,7 +20,7 @@ use crate::database::manifest::{inspect_schema, validate_manifest};
 use crate::database::types::OperationId;
 
 /// The newest released schema version.
-pub const LATEST_SCHEMA_VERSION: i64 = 8;
+pub const LATEST_SCHEMA_VERSION: i64 = 9;
 /// The oldest schema version still supported for in-place migration.
 pub const MIN_SUPPORTED_SCHEMA_VERSION: i64 = 3;
 
@@ -43,6 +43,7 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 6, name: "operation_receipts", up: migration_006 },
     Migration { version: 7, name: "schedules", up: migration_007 },
     Migration { version: 8, name: "automatic_backup", up: migration_008 },
+    Migration { version: 9, name: "transaction_drafts", up: migration_009 },
 ];
 
 /// Fault-injection point for atomic-rollback tests.
@@ -794,6 +795,49 @@ fn migration_008(transaction: &Transaction<'_>) -> DbResult<()> {
     for statement in content_revision_statements(transaction, CONTENT_TABLES_V8)? {
         sql(transaction.execute_batch(&statement))?;
         failpoint_step(8)?;
+    }
+    Ok(())
+}
+
+// Migration 9: raw durable editor input and monotonic ledger edit versions.
+pub(crate) const DRAFT_SCHEMA: &[&str] = &[
+    r#"CREATE TABLE IF NOT EXISTS transaction_drafts (
+    id TEXT PRIMARY KEY,
+    payload TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
+    status TEXT NOT NULL CHECK (status IN ('active', 'submitted', 'discarded')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    submitted_transaction_id TEXT,
+    submit_operation_id TEXT,
+    submit_result TEXT,
+    base_transaction TEXT
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS transaction_edit_versions (
+    transaction_id TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991)
+)"#,
+    r#"INSERT OR IGNORE INTO transaction_edit_versions (transaction_id,revision) SELECT id,1 FROM transactions"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_insert AFTER insert ON transactions
+BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (NEW.id,1)
+ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_update AFTER update ON transactions
+BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (NEW.id,1)
+ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_transaction_edit_versions_delete AFTER delete ON transactions
+BEGIN INSERT INTO transaction_edit_versions (transaction_id,revision) VALUES (OLD.id,1)
+ON CONFLICT(transaction_id) DO UPDATE SET revision=revision+1; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_insert AFTER insert ON transaction_drafts
+BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_update AFTER update ON transaction_drafts WHEN OLD.payload IS NOT NEW.payload OR OLD.status IS NOT NEW.status OR OLD.submitted_transaction_id IS NOT NEW.submitted_transaction_id OR OLD.submit_operation_id IS NOT NEW.submit_operation_id OR OLD.submit_result IS NOT NEW.submit_result OR OLD.base_transaction IS NOT NEW.base_transaction
+BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_delete AFTER delete ON transaction_drafts
+BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END"#,
+];
+fn migration_009(transaction: &Transaction<'_>) -> DbResult<()> {
+    for statement in DRAFT_SCHEMA {
+        sql(transaction.execute_batch(statement))?;
+        failpoint_step(9)?;
     }
     Ok(())
 }

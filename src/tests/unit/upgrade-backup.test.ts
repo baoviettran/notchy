@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTestDb, createTestDbFromPath } from './helpers/test-db';
 import { runMigrations } from '$lib/db/migrations/runner';
-import { migrations } from '$lib/db/migrations/index';
+import { LATEST_SCHEMA_VERSION, migrations } from '$lib/db/migrations/index';
 import type { DatabaseService } from '$lib/db';
 import {
 	createVerifiedUpgradeBackup,
@@ -40,7 +40,7 @@ async function copyMigrationFixture(name: string): Promise<{ db: DatabaseService
 
 describe('validateDatabase', () => {
 	it('accepts an exact source schema for upgrade verification', async () => {
-		expect(await validateDatabase(db, { exact: 7 })).toEqual({ valid: true, schemaVersion: 7 });
+		expect(await validateDatabase(db, { exact: LATEST_SCHEMA_VERSION })).toEqual({ valid: true, schemaVersion: LATEST_SCHEMA_VERSION });
 	});
 
 	it('accepts supported older backups and rejects newer backups', async () => {
@@ -57,7 +57,7 @@ describe('validateDatabase', () => {
 
 
 	it('accepts exact min/max boundaries and rejects malformed schema metadata variants', async () => {
-		expect(await validateDatabase(db, { min: 7, max: 7 })).toEqual({ valid: true, schemaVersion: 7 });
+		expect(await validateDatabase(db, { min: LATEST_SCHEMA_VERSION, max: LATEST_SCHEMA_VERSION })).toEqual({ valid: true, schemaVersion: LATEST_SCHEMA_VERSION });
 
 		const noAppMetaDb = createTestDb();
 		openedDbs.push(noAppMetaDb);

@@ -42,11 +42,15 @@ pub enum ErrorCode {
     ProfileTransitionBlocked,
     ProfileOperationConflict,
     ProfileExportUnsafe,
+    DraftRevisionConflict,
+    DraftOwnershipConflict,
+    DraftTerminal,
+    DraftUnsupported,
 }
 
 impl ErrorCode {
     /// Every variant, for parity tests that must read the union at runtime.
-    pub const ALL: [ErrorCode; 25] = [
+    pub const ALL: [ErrorCode; 29] = [
         ErrorCode::DatabaseBusy,
         ErrorCode::DatabaseLocked,
         ErrorCode::DatabaseNotReady,
@@ -72,6 +76,10 @@ impl ErrorCode {
         ErrorCode::ProfileTransitionBlocked,
         ErrorCode::ProfileOperationConflict,
         ErrorCode::ProfileExportUnsafe,
+        ErrorCode::DraftRevisionConflict,
+        ErrorCode::DraftOwnershipConflict,
+        ErrorCode::DraftTerminal,
+        ErrorCode::DraftUnsupported,
     ];
 }
 
@@ -104,6 +112,10 @@ impl ErrorCode {
             ErrorCode::ProfileTransitionBlocked => "profile_transition_blocked",
             ErrorCode::ProfileOperationConflict => "profile_operation_conflict",
             ErrorCode::ProfileExportUnsafe => "profile_export_unsafe",
+            ErrorCode::DraftRevisionConflict => "draft_revision_conflict",
+            ErrorCode::DraftOwnershipConflict => "draft_ownership_conflict",
+            ErrorCode::DraftTerminal => "draft_terminal",
+            ErrorCode::DraftUnsupported => "draft_unsupported",
 
         }
     }

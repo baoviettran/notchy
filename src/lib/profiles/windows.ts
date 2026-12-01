@@ -4,6 +4,7 @@ import { assertCurrentSession } from './session';
 import {
 	cancelDraftTransition, commitDraftTransition, hasDirtyDrafts, prepareDraftAck, subscribeDraftChanges
 } from './drafts.svelte';
+import { flushDurableDrafts } from '$lib/drafts/editor.svelte';
 import type { AppPreferences, ProfileSession } from './types';
 import type { TransitionRequest } from '$lib/native/contracts.generated';
 
@@ -25,6 +26,8 @@ export async function installProfileWindowListeners(options: {
 		try {
 			const actual = options.currentSession();
 			if (request.expectedSession || actual) assertCurrentSession(request.expectedSession!, actual);
+			// Durable drafts persist first; a failing flush must block the transition.
+			await flushDurableDrafts(actual ?? request.expectedSession);
 			const dirty = hasDirtyDrafts();
 			const choice = dirty ? await options.choose(true) : 'discard';
 			if (pending !== request.requestId) return;

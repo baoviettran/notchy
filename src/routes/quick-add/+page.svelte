@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { emit } from '@tauri-apps/api/event';
+	import { emit, listen } from '@tauri-apps/api/event';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import { goto } from '$app/navigation';
@@ -10,13 +10,19 @@
 	import { profiles } from '$lib/stores/profiles.svelte';
 	import { registerDraft, markDraftChanged, isDraftsFrozen } from '$lib/profiles/drafts.svelte';
 	import { installProfileWindowListeners, type DraftChoice } from '$lib/profiles/windows';
+	import { installCloseHandshake, runHandoffFlush, type HandoffDecision } from '$lib/lifecycle/draft-handoff';
 	import { startAutomaticBackupChecks } from '$lib/backup/automatic';
 	import type { ProfileSession } from '$lib/profiles/types';
 	import { parseQuickInput } from '$lib/utils/quick_parse';
+	import type { Locale } from '$lib/utils/number_parse';
 	import { formatCurrency, formatCurrencyCompact } from '$lib/utils/currency';
 	import { AppError } from '$lib/errors';
 	import { mapError } from '$lib/utils/errors';
 	import { savePauseMs } from '$lib/utils/motion';
+	import { createDraftEditor, type DraftEditor } from '$lib/drafts/editor.svelte';
+	import { parseDraftAmount } from '$lib/drafts/amount';
+	import type { DraftPayloadV1, DraftRecord } from '$lib/drafts/types';
+	import type { TransactionKind } from '$lib/db/repos/transactions';
 
 	let value = $state('');
 	let error = $state<string | null>(null);
@@ -27,14 +33,108 @@
 	let submitting = $state(false);
 	let justSaved = $state(false);
 	let unlistenFocus: (() => void) | undefined;
+	let unlistenResume: (() => void) | undefined;
 	let unlistenProfiles: (() => void) | undefined;
+	let unlistenCloseHandshake: (() => void) | undefined;
 	let unregisterDraft: (() => void) | undefined;
 	let loadedSession = $state<ProfileSession | null>(null);
 	let noProfile = $state(false);
 	let pendingChoice = $state<((choice: DraftChoice) => void) | null>(null);
+	let pendingHandoff = $state<((decision: HandoffDecision) => void) | null>(null);
 
 	const accountName = $derived(activeAccount?.name ?? '');
 	const accountBalance = $derived(activeAccount?.balance ?? 0);
+
+	// The durable editor behind the tape. Typed text is authoritative: every
+	// input rebuilds the structured payload from the CURRENT text, so valid →
+	// invalid edits never leave stale parsed fields to be submitted.
+	let editor = $state<DraftEditor | null>(null);
+	let quickSession = $state<ProfileSession | null>(null);
+	let lastQuickText: string | null = null;
+
+	function today(): string {
+		return new Date().toISOString().slice(0, 10);
+	}
+
+	function blankPayload(): DraftPayloadV1 {
+		return {
+			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
+			kind: 'expense', amount: '', date: today(), accountId: activeAccount?.id ?? '',
+			transferAccountId: '', refundOfId: '', tagId: '', payee: '', description: '',
+			quickText: '', parsingLocale: settings.locale, currency: settings.currency
+		};
+	}
+
+	/**
+	 * The payload for the current text. The captured interpretation (locale /
+	 * currency) sticks to the amount text: a mid-edit locale switch never moves
+	 * it silently. A parse failure clears the previously parsed fields — the
+	 * exact raw text stays in quickText.
+	 */
+	function payloadFromQuickText(text: string, prev: DraftPayloadV1 | null): DraftPayloadV1 {
+		const carried = prev && lastQuickText !== null && text === lastQuickText;
+		const cap = carried
+			? { parsingLocale: prev.parsingLocale, currency: prev.currency }
+			: { parsingLocale: settings.locale, currency: settings.currency };
+		// Stale parsed fields only survive an ACKNOWLEDGED parse of current text;
+		// an empty tape or a parse failure clears them.
+		let kind = 'expense';
+		let amount = '';
+		let payee = '';
+		try {
+			const parsed = parseQuickInput(text, cap.parsingLocale as Locale, cap.currency);
+			kind = parsed.kind;
+			amount = parsed.rawAmount;
+			payee = parsed.payee ?? '';
+		} catch {
+			// Keep the cleared defaults: the exact raw text stays in quickText.
+		}
+		// A blank surface may have been created days ago; a new capture is dated
+		// when it is typed. A resumed capture keeps the day it was parked.
+		const fresh = !prev || prev.quickText === '';
+		return {
+			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
+			kind, amount, date: fresh ? today() : (prev?.date ?? today()), accountId: activeAccount?.id ?? prev?.accountId ?? '',
+			transferAccountId: '', refundOfId: '', tagId: '', payee, description: '',
+			quickText: text, parsingLocale: cap.parsingLocale, currency: cap.currency
+		};
+	}
+
+	/** Restore the account a parked capture was taken under (fallback: default). */
+	function applyCapturedAccount(accountId: string | undefined): void {
+		const captured = accountId ? allAccounts.find((a) => a.id === accountId) : undefined;
+		if (captured) activeAccount = captured;
+	}
+
+	function syncDraft(): void {
+		const current = editor;
+		if (!current || !quickSession) return;
+		const text = value.trim() ? value : '';
+		const payload = payloadFromQuickText(text, current.payload);
+		current.update(payload);
+		lastQuickText = text;
+	}
+
+	/** Fresh surface after a successful save: the terminal record is never reused. */
+	function replaceWithFreshEditor(): void {
+		const db = getDb();
+		editor = null;
+		value = '';
+		lastQuickText = '';
+		editor = createDraftEditor(db, quickSession ?? profiles.snapshot?.active ?? { profileId: 'unbound', generation: '' }, blankPayload());
+	}
+
+	function discardQuickDraft(): void {
+		const current = editor;
+		value = '';
+		lastQuickText = null;
+		markDraftChanged('quick-add');
+		if (!current || !quickSession) return;
+		editor = null;
+		void current.discard().catch(() => {}).finally(() => {
+			if (quickSession && !editor) editor = createDraftEditor(getDb(), quickSession, blankPayload());
+		});
+	}
 
 	function updateRequiredError(e: unknown): string | null {
 		return e instanceof AppError && e.code === 'database_update_required'
@@ -78,6 +178,66 @@
 		const idx = allAccounts.findIndex((a) => a.id === activeAccount?.id);
 		const next = allAccounts[(idx + 1) % allAccounts.length];
 		activeAccount = next;
+		syncDraft();
+	}
+
+	/** Restore the newest parked quick capture, or start a blank editor. */
+	async function resumeOrCreateEditor(): Promise<void> {
+		const session = quickSession;
+		if (!session) return;
+		if (editor && value !== '') { applyCapturedAccount(editor.payload.accountId); syncDraft(); return; }
+		try {
+			const db = getDb();
+			if (editor) return;
+			if (value === '') {
+				const drafts = await db.drafts.list();
+				// Only supported envelopes carry a payload the editor can bind.
+				const quick = drafts
+					.filter((d): d is Extract<DraftRecord, { decoding: 'supported' }> =>
+						d.decoding === 'supported' && d.payload.surface === 'quick' && d.status === 'active')
+					.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+				if (quick) {
+					applyCapturedAccount(quick.payload.accountId);
+					editor = createDraftEditor(db, session, quick.payload, quick.id, { initialContent: true });
+					lastQuickText = quick.payload.quickText;
+					value = quick.payload.quickText;
+					return;
+				}
+			}
+			editor = createDraftEditor(db, session, blankPayload());
+			lastQuickText = value.trim() ? value : '';
+			// Typing may have raced the draft-list lookup above; the editor must
+			// still pick up everything already in the input.
+			if (value.trim()) syncDraft();
+		} catch (e) {
+			// Editing without editor just means no autosave; surface the error like any other.
+			error = updateRequiredError(e) ?? mapError(e);
+		}
+	}
+
+	/** Bind the tape to the exact draft the main window asked to resume. */
+	async function resumeDraft(id: string): Promise<void> {
+		const session = quickSession;
+		if (!session) return;
+		try {
+			const db = getDb();
+			const record = await db.drafts.get(id);
+			if (!record || record.decoding !== 'supported' || record.status !== 'active' || record.payload.surface !== 'quick') return;
+			const stale = editor;
+			editor = null;
+			lastQuickText = null;
+			value = '';
+			if (stale) void stale.dispose().catch(() => {});
+			applyCapturedAccount(record.payload.accountId);
+			editor = createDraftEditor(db, session, record.payload, record.id, { initialContent: true });
+			lastQuickText = record.payload.quickText;
+			value = record.payload.quickText;
+			markDraftChanged('quick-add');
+			await tick();
+			document.getElementById('qa-input')?.focus();
+		} catch (e) {
+			error = updateRequiredError(e) ?? mapError(e);
+		}
 	}
 
 	async function loadQuickState(): Promise<void> {
@@ -94,13 +254,26 @@
 				loadedSession = active; error = null; return;
 			}
 			noProfile = false;
-			if (loadedSession && (loadedSession.profileId !== active.profileId || loadedSession.generation !== active.generation)) {
-				value = ''; markDraftChanged('quick-add');
+			let sessionChanged = loadedSession !== null
+				&& (loadedSession.profileId !== active.profileId || loadedSession.generation !== active.generation);
+			if (!sessionChanged && quickSession && (quickSession.profileId !== active.profileId || quickSession.generation !== active.generation)) {
+				sessionChanged = true;
+			}
+			if (sessionChanged) {
+				// A new profile/generation owns the tape: the old session's editor
+				// keeps its row and this window starts blank.
+				const stale = editor;
+				editor = null; lastQuickText = null;
+				value = '';
+				if (stale) void stale.dispose().catch(() => {});
+				markDraftChanged('quick-add');
 			}
 			loadedSession = active;
+			quickSession = active;
 			await loadDefaultAccount();
 			error = null;
 			ready = true;
+			await resumeOrCreateEditor();
 			await tick();
 			document.getElementById('qa-input')?.focus();
 		} catch (e) {
@@ -110,13 +283,19 @@
 	}
 
 	onMount(async () => {
-		unregisterDraft = registerDraft('quick-add', () => !!value.trim(), () => { value = ''; });
+		unregisterDraft = registerDraft('quick-add', () => !!value.trim(), discardQuickDraft);
 		// Register before loading: the hidden window can mount while Rust is
 		// still starting. A later focus must retry even if the first load failed.
 		if (isTauri()) {
 			const win = getCurrentWindow();
 			unlistenFocus = await win.onFocusChanged(({ payload: focused }) => {
 				if (focused) void loadQuickState();
+			});
+			// The main window resumes a specific capture by id; register before the
+			// first load so an event sent while this window is hidden is not missed.
+			unlistenResume = await listen<{ id: string }>('draft:resume-quick', async ({ payload }) => {
+				await loadQuickState();
+				await resumeDraft(payload.id);
 			});
 		}
 		await loadQuickState();
@@ -131,6 +310,12 @@
 				onSessionChanged: () => { value = ''; activeAccount = null; ready = false; markDraftChanged('quick-add'); void loadQuickState(); },
 				onTransitionCanceled: () => answerChoice('cancel')
 			});
+			// Native titlebar close for Quick Add: flush first, then hide via ack.
+			unlistenCloseHandshake = await installCloseHandshake({
+				session: () => profiles.snapshot?.active ?? null,
+				run: runHandoffFlush,
+				prompt: handoffPrompt
+			});
 		}
 	});
 
@@ -139,10 +324,23 @@
 		return startAutomaticBackupChecks(getDb(), () => profiles.snapshot?.active ?? null);
 	});
 
-	onDestroy(() => { unlistenFocus?.(); unlistenProfiles?.(); unregisterDraft?.(); });
+	onDestroy(() => {
+		unlistenFocus?.(); unlistenResume?.(); unlistenProfiles?.(); unregisterDraft?.(); unlistenCloseHandshake?.();
+		// Normal close preserves the draft: dispose only flushes the exact input.
+		const current = editor;
+		if (current) void current.dispose().catch(() => {});
+	});
 
 	function answerChoice(choice: DraftChoice): void {
 		const resolve = pendingChoice; pendingChoice = null; resolve?.(choice);
+	}
+
+	function handoffPrompt(): Promise<HandoffDecision> {
+		return new Promise((resolve) => { pendingHandoff = resolve; });
+	}
+
+	function answerHandoff(decision: HandoffDecision): void {
+		const resolve = pendingHandoff; pendingHandoff = null; resolve?.(decision);
 	}
 
 	async function openMain(): Promise<void> {
@@ -152,49 +350,51 @@
 
 
 	async function hideWindow(): Promise<void> {
-		if (isTauri()) await getCurrentWindow().hide();
+		if (!isTauri()) return;
+		// Awaited handoff: the window stays on screen with the input intact
+		// until every draft settles — never hide on a failed flush.
+		const ok = await runHandoffFlush(profiles.snapshot?.active ?? null, handoffPrompt);
+		if (ok) await getCurrentWindow().hide();
 	}
 
 	async function submit(): Promise<void> {
 		// Guard against rapid Enter re-entering submit and re-parsing an
 		// already-cleared value.
-		if (submitting || !ready || isDraftsFrozen() || pendingChoice) return;
+		if (submitting || !ready || isDraftsFrozen() || pendingChoice || pendingHandoff) return;
+		const current = editor;
+		if (!current) return;
 		submitting = true;
 		try {
 			error = null;
+			syncDraft();
+			const payload = current.payload;
 			if (!activeAccount) {
 				error = m.quick_add_no_account();
 				return;
 			}
 			const saveSession = profiles.snapshot?.active ?? null;
 			if (!saveSession || !settings.firstRunComplete) { noProfile = true; ready = false; return; }
-			if (!loadedSession || loadedSession.profileId !== saveSession.profileId || loadedSession.generation !== saveSession.generation) {
+			if (!loadedSession || !quickSession || loadedSession.profileId !== saveSession.profileId || loadedSession.generation !== saveSession.generation) {
 				ready = false;
 				await loadQuickState();
 				return;
 			}
-			let db;
-			try {
-				db = await getDb();
-			} catch (e) {
-				error = updateRequiredError(e) ?? mapError(e);
-				return;
-			}
-			let parsed;
-			try {
-				parsed = parseQuickInput(value, settings.locale, settings.currency);
-			} catch (e) {
-				// A parse failure must say what's wrong, not echo the placeholder.
-				error = e instanceof AppError ? m.validation_invalid_amount() : mapError(e);
+			// The amount is parsed under the interpretation captured with the text;
+			// a parse failure says what's wrong and never submits stale fields.
+			const parsed = parseDraftAmount(payload.amount, payload.parsingLocale, payload.currency);
+			if (parsed === null) {
+				error = m.validation_invalid_amount();
 				return;
 			}
 
-			await db.transactions.create({
-				kind: parsed.kind,
-				date: new Date().toISOString().slice(0, 10),
-				amount: parsed.amount,
+			await current.submit({
+				kind: payload.kind as TransactionKind,
+				date: payload.date,
+				amount: parsed,
 				account_id: activeAccount.id,
-				payee: parsed.payee,
+				transfer_account_id: null,
+				refund_of_id: null,
+				payee: payload.payee || null,
 				description: null,
 				tag_id: null
 			});
@@ -206,7 +406,10 @@
 				await emit('transaction:saved', { accountId: activeAccount.id, session: saveSession });
 			}
 
-			value = ''; markDraftChanged('quick-add');
+			// Only the ledger write retires the draft: the terminal record stays,
+			// the tape starts a completely fresh editor.
+			replaceWithFreshEditor();
+			markDraftChanged('quick-add');
 			// The machine registers the keypress: one phosphor flicker before the
 			// window hides, so a save never vanishes unacknowledged.
 			justSaved = true;
@@ -224,7 +427,9 @@
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
 			e.preventDefault();
-			if (pendingChoice) answerChoice('stay'); else hideWindow();
+			if (pendingHandoff) answerHandoff('stay');
+			else if (pendingChoice) answerChoice('stay');
+			else hideWindow();
 		}
 		if (e.key === 'Enter') {
 			e.preventDefault();
@@ -253,12 +458,20 @@
 		placeholder={m.quick_add_placeholder()}
 		aria-label={m.quick_add_placeholder()}
 		bind:value
-		oninput={() => markDraftChanged('quick-add')}
-		disabled={!ready || !activeAccount || isDraftsFrozen() || !!pendingChoice}
+		oninput={(e) => { value = (e.currentTarget as HTMLInputElement).value; markDraftChanged('quick-add'); syncDraft(); }}
+		disabled={!ready || !activeAccount || isDraftsFrozen() || !!pendingChoice || !!pendingHandoff}
 	/>
 
 	{#if noProfile}
 		<div class="hint" aria-live="polite">{m.quick_add_open_main_hint()} <button type="button" onclick={openMain}>{m.quick_add_open_main()}</button></div>
+	{/if}
+	{#if pendingHandoff}
+		<div class="hint" role="alertdialog" aria-label={m.drafts_handoff_title()}>
+			<span>{m.drafts_handoff_desc()}</span>
+			<button type="button" onclick={() => answerHandoff('retry')}>{m.drafts_handoff_retry()}</button>
+			<button type="button" onclick={() => answerHandoff('discard')}>{m.drafts_handoff_discard()}</button>
+			<button type="button" onclick={() => answerHandoff('stay')}>{m.drafts_handoff_stay()}</button>
+		</div>
 	{/if}
 	{#if pendingChoice}
 		<div class="hint" role="alertdialog" aria-label={m.quick_add_unsaved_draft()}>
@@ -289,7 +502,7 @@
 		<button
 			type="button"
 			onclick={cycleAccount}
-			disabled={allAccounts.length < 2 || isDraftsFrozen() || !!pendingChoice}
+			disabled={allAccounts.length < 2 || isDraftsFrozen() || !!pendingChoice || !!pendingHandoff}
 			class="account-switch"
 			aria-label={m.quick_add_switch_account()}
 		>{accountName}{#if activeAccount} · {formatCurrencyCompact(accountBalance, settings.currency, settings.locale)}{/if}{#if allAccounts.length > 1} ▾{/if}</button>

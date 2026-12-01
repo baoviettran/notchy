@@ -712,6 +712,48 @@ const TABLES_V8: &[TableManifest] = &[
 
 ];
 
+// Version 9 adds editor content without changing any released manifest.
+const TRANSACTION_DRAFTS: TableManifest = TableManifest {
+    name: "transaction_drafts",
+    columns: &[
+        column!("id", TEXT, false, None, true),
+        column!("payload", TEXT, true, None, false),
+        column!("revision", INTEGER, true, None, false),
+        column!("status", TEXT, true, None, false),
+        column!("created_at", TEXT, true, None, false),
+        column!("updated_at", TEXT, true, None, false),
+        column!("submitted_transaction_id", TEXT, false, None, false),
+        column!("submit_operation_id", TEXT, false, None, false),
+        column!("submit_result", TEXT, false, None, false),
+        column!("base_transaction", TEXT, false, None, false),
+    ],
+    foreign_keys: &[], indexes: &[], unique_keys: &[],
+    triggers: &["trg_content_transaction_drafts_insert", "trg_content_transaction_drafts_update", "trg_content_transaction_drafts_delete"],
+    check_constraints: &["revision BETWEEN 1 AND 9007199254740991", "status IN ('active', 'submitted', 'discarded')"],
+};
+const TRANSACTION_EDIT_VERSIONS: TableManifest = TableManifest {
+    name: "transaction_edit_versions",
+    columns: &[
+        column!("transaction_id", TEXT, false, None, true),
+        column!("revision", INTEGER, true, None, false),
+    ],
+    foreign_keys: &[], indexes: &[], unique_keys: &[], triggers: &[],
+    check_constraints: &["revision BETWEEN 1 AND 9007199254740991"],
+};
+const TRANSACTIONS_V9: TableManifest = TableManifest {
+    triggers: &[
+        "trg_transactions_insert", "trg_transactions_update", "trg_transactions_delete",
+        "trg_transaction_edit_versions_insert", "trg_transaction_edit_versions_update", "trg_transaction_edit_versions_delete",
+    ],
+    ..TRANSACTIONS
+};
+const TABLES_V9: &[TableManifest] = &[
+    ACCOUNTS, APP_META, AUTOMATIC_BACKUP_COPIES, AUTOMATIC_BACKUP_STATE, BUDGETS,
+    CATEGORIZE_RULES, CATEGORY_TAGS, CATEGORY_TYPES_V4, CHANGE_LOG, GOALS,
+    OPERATION_RECEIPTS, RECONCILIATIONS, SCHEDULES, TRANSACTION_DRAFTS,
+    TRANSACTION_EDIT_VERSIONS, TRANSACTIONS_V9,
+];
+
 /// The manifest for a released schema version, or `None` for unsupported ones.
 pub fn manifest_for(version: i64) -> Option<&'static SchemaManifest> {
     match version {
@@ -721,6 +763,7 @@ pub fn manifest_for(version: i64) -> Option<&'static SchemaManifest> {
         6 => Some(&SchemaManifest { version: 6, tables: TABLES_V6 }),
         7 => Some(&SchemaManifest { version: 7, tables: TABLES_V7 }),
         8 => Some(&SchemaManifest { version: 8, tables: TABLES_V8 }),
+        9 => Some(&SchemaManifest { version: 9, tables: TABLES_V9 }),
         _ => None,
     }
 }

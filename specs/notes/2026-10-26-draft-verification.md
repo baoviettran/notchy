@@ -1,0 +1,53 @@
+# Durable transaction drafts verification
+
+Execution date: 2026-11-05. Source: worktree `automatic-backups` at `c167ccf3a6a6ed7f53b71c7786c2bf56f78d75eb` plus this task's commit, Notchy 0.2.2, native schema 9. Serves STORY-039. This records Linux desktop acceptance only; it adds no platform, signing or publication claim.
+
+## Installed native acceptance
+
+The task-owned Fedora 44 container `notchy-durable-drafts-smoke` (image `localhost/notchy-automatic-backup-runtime:fedora44`; the earlier `notchy-automatic-backup-smoke` container and its evidence were not reused) received this branch's RPM via `rpm -Uvh --force`. `XDG_CONFIG_HOME` and `XDG_DATA_HOME` pointed inside `artifacts/durable-drafts/native/installed-20261105` and were wiped before the run; the mount maps that tree to `/work-artifacts`. `installed-20261105/evidence/env.txt` records `notchy-0.2.2-1.x86_64` and the installed executable hash.
+
+- RPM SHA-256 `11b1ec6df51fa359f3e1da1dcfd3c7adf08db06a00db4e36bcd62a091dfd61b6`. The binary extracted from that RPM and the installed `/usr/bin/notchy` both hash `bbfd32f2d97cb30ddac837216f4244cf66382d4f7d46db403db536a257a00deb` (verified by extracting `usr/bin/notchy` and rehashing).
+- Build order that produced this binary, diagnosed and fixed during the task: `pnpm build`, then `pnpm tauri build --debug --no-bundle` for the executable, then `CARGO_BUILD_JOBS=1 pnpm tauri bundle --debug --bundles rpm --config /tmp/notchy-drafts-rpm-config.json` with temporary RPM `compression: { type: 'none' }` for the package. Earlier `cargo build`/bare `tauri bundle` attempts produced an executable whose asset table was empty (`tauri://localhost` rendered blank) because tauri-macros treats `dev: cfg!(not(feature = "custom-protocol"))` and only `tauri build` enables that feature; the above sequence embeds the frontend correctly.
+- Runner: `sh /work-artifacts/native/run-installed.sh`. The image has no `pkill`, so the wrapper sweeps `/proc` for leftover notchy/WebKitWebDriver/Xvfb/dbus processes first — without that sweep a second app instance panics `failed to open profile registry: DatabaseLocked` (`src-tauri/src/lib.rs:210`). It wipes the run dir, exports the isolated XDG roots and evidence dir, then runs one xvfb-run (1200×800) + dbus session with `WebKitWebDriver --port=4444` and `TAURI_WEBVIEW_AUTOMATION=true`, `WEBKIT_DISABLE_COMPOSITING_MODE=1`, `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+The harness (`artifacts/durable-drafts/native/draft-native-acceptance.py`) drives the installed app through WebKitWebDriver, mixing real IPC (`draft_upsert`, `draft_claim`, `draft_discard`, `draft_submit`, `backup_automatic_check`, `profile_prepare_transition`/`profile_ack_transition`/`profile_restore`, …) with real keypresses via xdotool (global shortcut, typing, Escape). No clock override, no failpoint — the native clock in the container (UTC, 2026-11-05) is the source of truth. `results.result: "pass"` in the kept run; facts below cite the observed values.
+
+1. **Seed + full-surface draft.** Synthetic income/expense seeded (balance 950,000 VND, two transactions `01M6MGAYQ3V6N2DSSFSH636XTQ`, `01M6MGAYQGCREYRFDVAKKE8MV4`). Draft `01ARZ3NDEK0000000000000006` captured a full form with typed amount text `15k` and payee `Cafe` as a versioned `surface: 'full'` payload; the insert auto-claims, and a same-window `draft_claim` is idempotent.
+2. **Automatic backup interplay.** Enabled automatic backup captured one verified copy: schema 9, `integrity_check ok`, SHA `147a9a1798db84bb070078c0e3a961aeb5f62786caae73c2ea0f83789c9f9cf6`. A later draft write advanced `contentRevision` 6 → 7 while `backedUpRevision` stayed 6 and the file bytes (SHA) stayed identical; a claim lease re-assert advanced nothing either.
+3. **Lost-response recovery (real native commit, discarded reply, no repost).** The submit of the full draft ran the real native `draft_submit` (lifetime operation id = the draft ULID) with its IPC reply deliberately dropped. Polling `draft_get` confirmed the commit: status `submitted`, `submittedTransactionId 01M6MGAYXH0W7D6HMJCWZTB6T4`, revision 2, ledger one row richer, balance 950,000 → 935,000. Retrying the identical request with the same operation id replayed the stored receipt — same `draftId`/`transactionId`/`revision`, ledger still three rows (`retry_replayed_receipt: true`).
+4. **Discard then terminal reject.** The second draft (`01ARZ3NDEK0000000000000009`, quick surface) discarded cleanly; a second discard attempt rejected with `draft_terminal`.
+5. **Quick Add window, real keys.** Ctrl+Shift+N showed the hidden `Notchy · Quick Add` native window; xdotool typed `2k parking`; the parked quick draft `01M6MGAZ0ERMQS22VDHR9JJ70Z` persisted (`revision 1`, `quickText '2k parking'`, parsed amount `2k`, payee `parking`) while the window stayed open. Escape hid the window and the row stayed active with the identical payload. While the tape was still open in the quick webview, the main webview's `draft_claim` of that draft returned `draft_ownership_conflict` (lease is process id + webview label on the sole profile connection, exercised in both directions plus `draft_release` in a separate probe run).
+6. **Real close and reopen.** The installed process was terminated (webdriver session delete) and relaunched against the same isolated roots. Transaction ids, balance (935,000), draft ids and the parked draft's full payload matched exactly; the automatic copy's SHA and `lastSuccessAt` were unchanged. After reboot the quick webview reclaimed the parked draft during its boot resume, so the main window's reopen claim returned `draft_ownership_conflict` (recorded informationally, polled — the restart claim is timing-dependent, the durability record is the row).
+7. **Profile switch barrier.** Switching profile with a dirty tape is intentionally gated by the draft window barrier. The harness answered it as a user would: show the tape (`ctrl+shift+n`), select-all + Delete through the focused `#qa-input` (input content `2k parking` → empty, verified over the driver), Escape-hide. With that empty tape, `profile_prepare_transition` + the pages' own resolved acks completed the barrier with no substitute path.
+8. **Restore-as-new carries drafts.** `profile_inspect_restore` confirmed schemaVersion 9; `profile_restore` created new profile `01M6MGBCJW8R7ESF7EAH5QK8PK` while the original stayed active. Same `expected` transaction ids were visible in the restored profile (original unchanged), balance 950,000, and the FULL draft `01ARZ3NDEK0000000000000006` was active again with the exact `15k`/Cafe payload. The automatic source file SHA was unchanged after restore.
+
+Result: **pass**. Machine evidence in [native-results.json](../../artifacts/durable-drafts/native/installed-20261105/evidence/native-results.json) with `acceptance.log`, `webdriver.log`, `env.txt`, screenshots `01-quick-add-window-shown.png` and `02-installed-restored-dashboard.png` beside it.
+
+## Automated evidence
+
+TDD order held: `src/tests/e2e/drafts.spec.ts` ran red first — the retention journey timed out because the spec's own navigation triggered SvelteKit full page loads, which reset the browser build's in-memory sql.js DB mid-journey (DIAG "canary lost" reloads) — then went green after the suite moved to client-side navigation only (`gotoClientSide`/`clientNav`) and remounted `/drafts` via a ledger detour. The three journeys: durable capture of typed amount text `12.5k` through a profile-switch round-trip, locale-interpretation preservation across an `en`→`vi` flip, and submitted-draft non-resurrection with a single ledger entry.
+
+| Gate | Observed result |
+| --- | --- |
+| `pnpm test` | **151 files**, **1,378 passed**, 0 failed |
+| `pnpm check` | **0 errors** (3 pre-existing Quick Add CSS `@apply` warnings) |
+| `cargo test` | **477 passed across 38 suites**, 0 failed — four consecutive full green runs; one earlier full-suite run hit a failure in the pre-existing `subprocess_delete_does_not_resurrect_after_registry_commit` probe under parallel load (passes 8/8 isolated; unrelated to drafts code) |
+| `cargo clippy --all-targets -- -D warnings` | Exit 0 (two draft-domain fixes: `large_enum_variant` allow-listed with rationale, removed redundant `TransactionKind` clone) |
+| `pnpm check:db-contracts` | Exit 0, bindings current |
+| `pnpm build` | Production static frontend built |
+| `pnpm test:roadmap` | Exit 0, `specs/STATUS.md` regenerated after STORY-039 moved to shipped |
+| `pnpm test:e2e` (drafts journeys) | 3/3 passed |
+
+The three journey specs run the browser build (real repos + in-memory sql.js, client-side navigation only) and prove the UI journey contract, not disk durability: (1) three unsaved captures — full form with typed `12.5k`/`Cafe`, quick tape `7k lunch`, and a discarded edit draft — survive a profile switch round-trip, and the resumed full-form editor shows exactly the typed text before saving once; (2) a capture taken under `en` keeps its interpretation after the locale flips to `vi`, resuming as `12.5k` and posting 12,500 VND through the interpretation gate; (3) a submitted quick capture is never resurrected — the tape starts blank and the ledger holds the entry exactly once. The Rust domain tests cover the native contract mirror of these flows (upsert idempotency, revision-conflict/ownership/terminal error codes, submit receipt replay); the installed journey above is the durability record.
+
+## Notes for review
+
+- No production fault-injection or debug IPC was added. Every behavioral step used either a public command through the app's own IPC surface (`window.__TAURI_INTERNALS__.invoke`) or real keypresses; the only DOM-level reads are input values and screenshots.
+- The harness keeps a fallback that resolves the hidden Quick Add window's transition-barrier ack through `profile_ack_transition` — the same command the page's own listener calls. It was NOT used in the green run: the real-keys tape clearing alone unblocked the barrier.
+- The single flaky Rust run is pre-existing probe scheduling under parallel load (`src-tauri/tests/profile_crash_recovery.rs`), unrelated to the draft domain; it passed three consecutive full-suite reruns and 8/8 isolated runs. Worth a queued hardening look, not a blocker.
+
+## Bookkeeping
+
+- STORY-039 moved to `shipped` in `product/stories/index.md` after the native pass; `specs/STATUS.md` was regenerated with `pnpm test:roadmap`. The plan files' checkboxes were not touched (controller bookkeeping).
+- README.md and README.vi.md gained one "Drafts" bullet each describing the durable capture, the Drafts page resume/discard entries and the recorded-exactly-once submit retry.
+- No personal CSV files at the repo root were read or staged; `docs/` (submodule) was not touched.

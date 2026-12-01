@@ -52,4 +52,8 @@ export const RUST_ERROR_MESSAGES: Record<ErrorCode, (params: ErrorParams) => str
 	profile_transition_blocked: () => m.errors_profile_transition_blocked(),
 	profile_operation_conflict: () => m.errors_profile_operation_conflict(),
 	profile_export_unsafe: () => m.errors_profile_export_unsafe(),
+	draft_revision_conflict: () => m.errors_draft_revision_conflict(),
+	draft_ownership_conflict: () => m.errors_draft_ownership_conflict(),
+	draft_terminal: () => m.errors_draft_terminal(),
+	draft_unsupported: () => m.errors_draft_unsupported(),
 };

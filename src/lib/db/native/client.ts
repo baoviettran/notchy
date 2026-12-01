@@ -1,4 +1,3 @@
-import type { MutationOptions } from '$lib/native/mutation-intent';
 /**
  * NativeDatabaseClient — wraps Tauri invoke() calls for the native database boundary.
  *
@@ -6,6 +5,9 @@ import type { MutationOptions } from '$lib/native/mutation-intent';
  * Mutations generate an operation ULID once per user intent; retry paths reuse
  * the same ULID for idempotency.
  */
+import { NativeDraftOps } from './drafts';
+import type { DraftOps } from '../client';
+import type { MutationOptions } from '$lib/native/mutation-intent';
 import { invoke } from '$lib/native/invoke';
 import type {
 	AppDatabase,
@@ -526,6 +528,7 @@ export class NativeDatabaseClient implements AppDatabase {
 	readonly reports: ReportOps;
 	readonly backup: BackupOps;
 	readonly schedules: ScheduleOps;
+	readonly drafts: DraftOps;
 
 	constructor(invoker: SessionInvoker = invoke) {
 		this.accounts = new NativeAccountOps(invoker);
@@ -539,6 +542,7 @@ export class NativeDatabaseClient implements AppDatabase {
 		this.reconciliations = new NativeReconciliationOps(invoker);
 		this.reports = new NativeReportOps(invoker);
 		this.backup = new NativeBackupOps(invoker);
+		this.drafts = new NativeDraftOps(invoker);
 		this.schedules = new NativeScheduleOps(invoker);
 	}
 }

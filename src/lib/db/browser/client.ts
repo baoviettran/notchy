@@ -4,6 +4,8 @@
  * Used by Vitest and Playwright E2E tests. Implements the AppDatabase domain
  * port by delegating to browser/repos/* which take a DatabaseService parameter.
  */
+import { BrowserDraftOps } from './drafts';
+import type { DraftOps } from '../client';
 import type { DatabaseService } from './service';
 import type {
 	AppDatabase,
@@ -410,6 +412,7 @@ export class BrowserDatabaseClient implements AppDatabase {
 	readonly reports: ReportOps;
 	readonly backup: BackupOps;
 	readonly schedules: ScheduleOps;
+	readonly drafts: DraftOps;
 
 	constructor(private db: DatabaseService) {
 		this.accounts = new BrowserAccountOps(db);
@@ -423,6 +426,7 @@ export class BrowserDatabaseClient implements AppDatabase {
 		this.reconciliations = new BrowserReconciliationOps(db);
 		this.reports = new BrowserReportOps(db);
 		this.backup = new BrowserBackupOps(db);
+		this.drafts = new BrowserDraftOps(db);
 		this.schedules = new BrowserScheduleOps(db);
 	}
 
