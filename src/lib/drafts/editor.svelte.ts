@@ -21,7 +21,10 @@ export interface DraftEditor {
 	id: string;
 	readonly payload: DraftPayloadV1;
 	readonly state: DraftEditorState;
+	/** The conflict code behind `state === 'conflict'`, for distinct recovery UI. */
+	readonly conflictCode: string | null;
 	readonly session: ProfileSession;
+	isTerminal(): boolean;
 	update(payload: DraftPayloadV1): void;
 	flush(): Promise<void>;
 	submit(transaction: TransactionInput): Promise<DraftSubmitResult>;
@@ -39,6 +42,11 @@ function conflictCode(code: unknown): boolean {
 
 function toState(error: unknown): DraftEditorState {
 	return conflictCode((error as { code?: unknown } | undefined)?.code) ? 'conflict' : 'error';
+}
+
+function conflictCodeOf(error: unknown): string | null {
+	const code = (error as { code?: unknown } | undefined)?.code;
+	return typeof code === 'string' && conflictCode(code) ? code : null;
 }
 
 /** Key-sorted serialization so identical revisions hash identical request bodies (mirrors repo replay hashing). */
@@ -72,6 +80,7 @@ class DurableDraftEditor implements DraftEditor {
 	private db: AppDatabase;
 	private current = $state<DraftPayloadV1>(undefined as never);
 	private editorState = $state<DraftEditorState>('clean');
+	private conflictCodeState = $state<string | null>(null);
 	private revision = 0;
 	private typedSnapshot = '';
 	private persistedSnapshot = '';
@@ -114,7 +123,7 @@ class DurableDraftEditor implements DraftEditor {
 		this.ready = draftId
 			? this.hydrate(draftId).catch((error) => {
 				this.hydrationFailure = error;
-				if (conflictCode((error as { code?: unknown } | undefined)?.code)) this.conflict = error;
+				this.markConflict(error);
 				this.editorState = toState(error);
 			})
 			: Promise.resolve();
@@ -123,6 +132,7 @@ class DurableDraftEditor implements DraftEditor {
 
 	get payload(): DraftPayloadV1 { return this.current; }
 	get state(): DraftEditorState { return this.editorState; }
+	get conflictCode(): string | null { return this.conflictCodeState; }
 
 	/** True after a definitive submit; the draft's terminal result is final. */
 	isTerminal(): boolean { return this.terminal; }
@@ -183,7 +193,14 @@ class DurableDraftEditor implements DraftEditor {
 		if (!this.alive) throw new Error('draft editor detached');
 		if (this.editorState === 'submitting') throw new Error('draft already submitting');
 		// Persist the exact final payload first; a brand-new draft also writes its row.
-		await this.flush();
+		// A terminal row means an earlier submit committed but its response was lost:
+		// replaying the stored receipt is the only safe recovery, never another write.
+		try {
+			await this.flush();
+		} catch (error) {
+			if (conflictCodeOf(error) === 'draft_terminal') return this.replaySubmit(transaction);
+			throw error;
+		}
 		if (this.needsCreate) await this.save(this.typedSnapshot, this.current);
 		// Freeze the exact final payload until a definitive result: the lifetime
 		// `draft_submit` operation id is the persisted draft ULID itself.
@@ -200,6 +217,7 @@ class DurableDraftEditor implements DraftEditor {
 			this.revision = result.revision;
 			this.terminal = true;
 			this.persistedSnapshot = frozen;
+			this.conflictCodeState = null;
 			this.editorState = 'clean';
 			this.resolveWaiters();
 			return result;
@@ -210,9 +228,44 @@ class DurableDraftEditor implements DraftEditor {
 				// and the next edit or flush re-persists it at the live revision.
 				this.persistedSnapshot = '';
 			}
+			this.markConflict(error);
 			this.editorState = toState(error);
 			this.rejectWaiters(error);
 			throw error;
+		}
+	}
+
+	/** Retrieve the stored result of a submit that already committed. */
+	private async replaySubmit(transaction: TransactionInput): Promise<DraftSubmitResult> {
+		this.editorState = 'submitting';
+		try {
+			const result = await this.db.drafts.submit({
+				id: this.id,
+				expectedRevision: this.revision - this.replayOffset,
+				baseTransaction: this.current.baseTransaction,
+				transaction
+			}, { operationId: this.id });
+			if (!this.alive) return result;
+			this.revision = result.revision;
+			this.terminal = true;
+			this.persistedSnapshot = this.typedSnapshot;
+			this.conflictCodeState = null;
+			this.editorState = 'clean';
+			this.resolveWaiters();
+			return result;
+		} catch (error) {
+			if (!this.alive) throw error;
+			this.markConflict(error);
+			this.editorState = toState(error);
+			this.rejectWaiters(error);
+			throw error;
+		}
+	}
+
+	private markConflict(error: unknown): void {
+		if (conflictCodeOf(error)) {
+			this.conflict = error;
+			this.conflictCodeState = conflictCodeOf(error);
 		}
 	}
 
@@ -284,7 +337,7 @@ class DurableDraftEditor implements DraftEditor {
 			this.resolveWaiters();
 		} catch (error) {
 			if (!this.alive) return;
-			if (conflictCode((error as { code?: unknown } | undefined)?.code)) this.conflict = error;
+			this.markConflict(error);
 			this.editorState = toState(error); // a failed save never reports saved
 			this.rejectWaiters(error);
 		}
@@ -308,11 +361,11 @@ class DurableDraftEditor implements DraftEditor {
 			if (this.typedSnapshot !== this.persistedSnapshot || mustCreate) {
 				await this.save(this.typedSnapshot, this.current);
 			}
-			if (this.typedSnapshot === this.persistedSnapshot) { this.editorState = 'saved'; this.resolveWaiters(); }
+			if (this.typedSnapshot === this.persistedSnapshot) { this.conflictCodeState = null; this.editorState = 'saved'; this.resolveWaiters(); }
 			else void this.start(); // newer typing queued behind this ack: never dropped
 		} catch (error) {
 			if (!this.alive) return;
-			if (toState(error) === 'conflict') this.conflict = error;
+			this.markConflict(error);
 			this.editorState = toState(error);
 			// A failed save never reports saved and blocks every open flush.
 			this.rejectWaiters(error);

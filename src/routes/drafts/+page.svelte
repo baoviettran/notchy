@@ -8,7 +8,9 @@
 	import Skeleton from '$lib/components/primitives/Skeleton.svelte';
 	import DraftList from '$lib/components/drafts/DraftList.svelte';
 	import TransactionForm from '$lib/components/forms/TransactionForm.svelte';
-	import { getDb } from '$lib/db';
+	import { getDb, isTauri } from '$lib/db';
+	import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
+	import { emitTo } from '@tauri-apps/api/event';
 	import { accounts } from '$lib/stores/accounts.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
@@ -51,11 +53,27 @@
 		void load();
 	});
 
-	function resume(record: DraftRecord): void {
+	async function resume(record: DraftRecord): Promise<void> {
 		if (record.decoding !== 'supported') return;
 		// Quick captures go back to the tape; full captures resume in the shell modal.
-		if (record.payload.surface === 'quick') void goto('/quick-add');
-		else draftResume.resume(record);
+		if (record.payload.surface === 'quick') {
+			if (isTauri()) {
+				// The tape is its own webview. Navigating the main window to /quick-add
+				// would mount a second tape there (and hide the main window on save).
+				const quick = await WebviewWindow.getByLabel('quick-add');
+				if (quick) {
+					await emitTo('quick-add', 'draft:resume-quick', { id: record.id });
+					await quick.show();
+					await quick.setFocus();
+					return;
+				}
+				draftResume.resume(record);
+				return;
+			}
+			await goto('/quick-add');
+			return;
+		}
+		draftResume.resume(record);
 	}
 
 	/** Explicit discard: claim first so another window's live editor can't be yanked. */

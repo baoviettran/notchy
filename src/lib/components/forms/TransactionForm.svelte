@@ -65,6 +65,8 @@
 			draftSaving: m.forms_draft_saving(),
 			draftSaved: m.forms_draft_saved(),
 			draftError: m.forms_draft_error(),
+			draftConflict: m.forms_draft_conflict(),
+			draftTerminal: m.forms_draft_terminal(),
 			discardDraft: m.drafts_handoff_discard(),
 			reinterpretTitle: m.drafts_reinterpret_title(),
 			reinterpretDesc: m.drafts_reinterpret_desc({
@@ -485,6 +487,9 @@
 		draftCaptured = { parsingLocale: settings.locale, currency: settings.currency };
 		lastCapturedAmount = amount;
 		reinterpret = false;
+		// Rebuild the payload NOW: submit flushes it before the reactive effect
+		// runs, and the old interpretation would fail native validation.
+		editor?.update(buildPayload());
 		await performSubmit({ parsingLocale: settings.locale, currency: settings.currency });
 	}
 
@@ -503,9 +508,11 @@
 			<p class="text-sm font-medium text-ledger">{L.reinterpretTitle}</p>
 			<p class="text-sm text-dim">{L.reinterpretDesc}</p>
 			<div class="flex flex-wrap gap-2">
-				<button type="button" onclick={() => void performSubmit(capturedFormat())}
-					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
-				>{L.keepOriginal}</button>
+				{#if draftCaptured.currency === settings.currency}
+					<button type="button" onclick={() => void performSubmit(capturedFormat())}
+						class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
+					>{L.keepOriginal}</button>
+				{/if}
 				<button type="button" onclick={() => void saveReinterpreted()}
 					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-phosphor bg-phosphor/10 text-phosphor-bright font-medium transition-colors"
 				>{L.reinterpretNow}</button>
@@ -525,6 +532,19 @@
 				<button type="button" onclick={() => void resolveConflict('copy-new')}
 					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
 					disabled={!freshBaseline || saving}
+				>{L.copyNew}</button>
+				<button type="button" onclick={() => void discardDraftExplicit()}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
+				>{L.discardDraft}</button>
+			</div>
+		</div>
+	{:else if editor?.state === 'conflict' && !editConflict}
+		<div class="surface rounded-lg border border-line p-4 space-y-3" role="alertdialog" aria-label={editor.conflictCode === 'draft_terminal' ? L.draftTerminal : L.draftConflict}>
+			<p class="text-sm font-medium text-ledger">{editor.conflictCode === 'draft_terminal' ? L.draftTerminal : L.draftConflict}</p>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" onclick={() => void resolveConflict('copy-as-new')}
+					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-phosphor bg-phosphor/10 text-phosphor-bright font-medium transition-colors"
+					disabled={saving}
 				>{L.copyNew}</button>
 				<button type="button" onclick={() => void discardDraftExplicit()}
 					class="inline-flex items-center min-h-9 pointer-coarse:min-h-11 px-3 text-sm rounded-md border border-line text-dim hover:text-ledger transition-colors"
@@ -614,6 +634,7 @@
 			<p class="text-xs text-dim" aria-live="polite">
 				{editor.state === 'saving' || editor.state === 'submitting' ? L.draftSaving
 					: editor.state === 'error' ? L.draftError
+					: editor.state === 'conflict' ? (editor.conflictCode === 'draft_terminal' ? L.draftTerminal : L.draftConflict)
 					: L.draftSaved}
 			</p>
 			{#if draftCount !== null && draftCount > 0}

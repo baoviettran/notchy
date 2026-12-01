@@ -768,6 +768,8 @@
   "drafts_reinterpret_now": "Reinterpret with current",
   "forms_draft_saved": "Draft saved.",
   "forms_draft_error": "Draft not saved. Your input is kept.",
+  "forms_draft_conflict": "Draft conflict — changes here aren't saved.",
+  "forms_draft_terminal": "This draft was already saved or discarded in another window.",
   "forms_draft_saving": "Saving draft…",
   "forms_drafts_view": "View drafts",
   "drafts_count": "{count} drafts"

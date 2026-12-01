@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { emit } from '@tauri-apps/api/event';
+	import { emit, listen } from '@tauri-apps/api/event';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import { goto } from '$app/navigation';
@@ -33,6 +33,7 @@
 	let submitting = $state(false);
 	let justSaved = $state(false);
 	let unlistenFocus: (() => void) | undefined;
+	let unlistenResume: (() => void) | undefined;
 	let unlistenProfiles: (() => void) | undefined;
 	let unlistenCloseHandshake: (() => void) | undefined;
 	let unregisterDraft: (() => void) | undefined;
@@ -88,12 +89,21 @@
 		} catch {
 			// Keep the cleared defaults: the exact raw text stays in quickText.
 		}
+		// A blank surface may have been created days ago; a new capture is dated
+		// when it is typed. A resumed capture keeps the day it was parked.
+		const fresh = !prev || prev.quickText === '';
 		return {
 			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
-			kind, amount, date: prev?.date ?? today(), accountId: activeAccount?.id ?? prev?.accountId ?? '',
+			kind, amount, date: fresh ? today() : (prev?.date ?? today()), accountId: activeAccount?.id ?? prev?.accountId ?? '',
 			transferAccountId: '', refundOfId: '', tagId: '', payee, description: '',
 			quickText: text, parsingLocale: cap.parsingLocale, currency: cap.currency
 		};
+	}
+
+	/** Restore the account a parked capture was taken under (fallback: default). */
+	function applyCapturedAccount(accountId: string | undefined): void {
+		const captured = accountId ? allAccounts.find((a) => a.id === accountId) : undefined;
+		if (captured) activeAccount = captured;
 	}
 
 	function syncDraft(): void {
@@ -175,7 +185,7 @@
 	async function resumeOrCreateEditor(): Promise<void> {
 		const session = quickSession;
 		if (!session) return;
-		if (editor && value !== '') { syncDraft(); return; }
+		if (editor && value !== '') { applyCapturedAccount(editor.payload.accountId); syncDraft(); return; }
 		try {
 			const db = getDb();
 			if (editor) return;
@@ -187,6 +197,7 @@
 						d.decoding === 'supported' && d.payload.surface === 'quick' && d.status === 'active')
 					.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
 				if (quick) {
+					applyCapturedAccount(quick.payload.accountId);
 					editor = createDraftEditor(db, session, quick.payload, quick.id, { initialContent: true });
 					lastQuickText = quick.payload.quickText;
 					value = quick.payload.quickText;
@@ -200,6 +211,31 @@
 			if (value.trim()) syncDraft();
 		} catch (e) {
 			// Editing without editor just means no autosave; surface the error like any other.
+			error = updateRequiredError(e) ?? mapError(e);
+		}
+	}
+
+	/** Bind the tape to the exact draft the main window asked to resume. */
+	async function resumeDraft(id: string): Promise<void> {
+		const session = quickSession;
+		if (!session) return;
+		try {
+			const db = getDb();
+			const record = await db.drafts.get(id);
+			if (!record || record.decoding !== 'supported' || record.status !== 'active' || record.payload.surface !== 'quick') return;
+			const stale = editor;
+			editor = null;
+			lastQuickText = null;
+			value = '';
+			if (stale) void stale.dispose().catch(() => {});
+			applyCapturedAccount(record.payload.accountId);
+			editor = createDraftEditor(db, session, record.payload, record.id, { initialContent: true });
+			lastQuickText = record.payload.quickText;
+			value = record.payload.quickText;
+			markDraftChanged('quick-add');
+			await tick();
+			document.getElementById('qa-input')?.focus();
+		} catch (e) {
 			error = updateRequiredError(e) ?? mapError(e);
 		}
 	}
@@ -255,6 +291,12 @@
 			unlistenFocus = await win.onFocusChanged(({ payload: focused }) => {
 				if (focused) void loadQuickState();
 			});
+			// The main window resumes a specific capture by id; register before the
+			// first load so an event sent while this window is hidden is not missed.
+			unlistenResume = await listen<{ id: string }>('draft:resume-quick', async ({ payload }) => {
+				await loadQuickState();
+				await resumeDraft(payload.id);
+			});
 		}
 		await loadQuickState();
 		if (isTauri()) {
@@ -283,7 +325,7 @@
 	});
 
 	onDestroy(() => {
-		unlistenFocus?.(); unlistenProfiles?.(); unregisterDraft?.(); unlistenCloseHandshake?.();
+		unlistenFocus?.(); unlistenResume?.(); unlistenProfiles?.(); unregisterDraft?.(); unlistenCloseHandshake?.();
 		// Normal close preserves the draft: dispose only flushes the exact input.
 		const current = editor;
 		if (current) void current.dispose().catch(() => {});

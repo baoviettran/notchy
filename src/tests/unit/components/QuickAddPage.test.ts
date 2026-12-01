@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 import { AppError } from '$lib/errors';
 import QuickAddPage from '../../../routes/quick-add/+page.svelte';
+import { ulid } from '$lib/utils/id';
 import { resetTestDb } from '../helpers/test-database-client';
 
 const state = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const state = vi.hoisted(() => ({
 	showMain: vi.fn(),
 	hide: vi.fn(),
 	focus: null as null | ((event: { payload: boolean }) => void),
+	eventHandlers: new Map<string, (event: { payload: unknown }) => void>(),
 	list: vi.fn(),
 	init: vi.fn(),
 	initializeLifecycle: vi.fn(),
@@ -56,7 +58,13 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({ WebviewWindow: { getByLabel: (
 vi.mock('$lib/stores/settings.svelte', () => ({
 	settings: { load: async () => {}, loadProfileSettings: async () => { state.firstRunComplete = state.persistedFirstRunComplete; }, locale: 'en', currency: 'VND', get firstRunComplete() { return state.firstRunComplete; } }
 }));
-vi.mock('@tauri-apps/api/event', () => ({ emit: vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({
+	emit: vi.fn(),
+	listen: vi.fn(async (event: string, handler: (event: { payload: unknown }) => void) => {
+		state.eventHandlers.set(event, handler);
+		return () => {};
+	})
+}));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({
 	onFocusChanged: async (callback: typeof state.focus) => { state.focus = callback; return () => {}; },
 	show: vi.fn(), setFocus: vi.fn(), hide: state.hide
@@ -84,6 +92,7 @@ beforeEach(async () => {
 	state.profileName = 'Personal';
 	state.generation = 'g1';
 	state.focus = null;
+	state.eventHandlers.clear();
 	state.profileListeners = null;
 	state.list.mockImplementation(async () => client().accounts.list());
 	await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
@@ -258,6 +267,63 @@ describe('quick add durable drafts', () => {
 		view.unmount();
 		render(QuickAddPage);
 		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('49k bus'));
+	});
+
+	const accounts = () => (state.client as { accounts: { list: () => Promise<{ id: string }[]>; create: (input: unknown) => Promise<string> } }).accounts;
+	const seed = (id: string, payload: Record<string, unknown>) => (state.client as { drafts: { upsert: (input: unknown) => Promise<unknown> } }).drafts.upsert({ id, expectedRevision: 0, payload });
+	function quickPayload(accountId: string, quickText: string, amount: string, payee: string) {
+		return {
+			version: 1, surface: 'quick', mode: 'new', transactionId: null, baseTransaction: null,
+			kind: 'expense', amount, date: '2026-10-30', accountId, transferAccountId: '', refundOfId: '', tagId: '',
+			payee, description: '', quickText, parsingLocale: 'en', currency: 'VND'
+		};
+	}
+
+	it('does resume a parked capture on the account it was captured with', async () => {
+		const bankId = await accounts().create({ name: 'Bank', type: 'cash', currency: 'VND' });
+		const id = ulid();
+		await seed(id, quickPayload(bankId, '7k lunch', '7k', 'lunch'));
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('7k lunch'));
+		// The capture belongs to Bank, not the default account.
+		expect(screen.getByText(/Bank/)).toBeInTheDocument();
+		await fireEvent.keyDown(window, { key: 'Enter' });
+		await waitFor(async () => expect(await rows()).toEqual([{ n: 1 }]));
+		const ledger = await (state.db as { query: (sql: string) => Promise<{ account_id: string; amount: number }[]> }).query('SELECT account_id, amount FROM transactions');
+		expect(ledger).toEqual([{ account_id: bankId, amount: 7000 }]);
+	});
+
+	it('does stamp a new capture with the day it is typed, not the day the editor was made', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		try {
+			vi.setSystemTime(new Date('2026-11-01T09:00:00Z'));
+			render(QuickAddPage);
+			// The blank editor exists (and is focused) by the time the next capture starts.
+			await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+			vi.setSystemTime(new Date('2026-11-03T09:00:00Z'));
+			await fireEvent.input(screen.getByRole('textbox'), { target: { value: '3k bus' } });
+			await fireEvent.keyDown(window, { key: 'Enter' });
+			await waitFor(async () => expect(await rows()).toEqual([{ n: 1 }]));
+			const ledger = await (state.db as { query: (sql: string) => Promise<{ date: string }[]> }).query('SELECT date FROM transactions');
+			expect(ledger).toEqual([{ date: '2026-11-03' }]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('does load the quick draft the main window asks to resume', async () => {
+		const defaultId = (await accounts().list())[0].id;
+		const firstId = ulid();
+		await seed(firstId, quickPayload(defaultId, '7k lunch', '7k', 'lunch'));
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('7k lunch'));
+		await waitFor(() => expect(state.eventHandlers.has('draft:resume-quick')).toBe(true));
+		const bankId = await accounts().create({ name: 'Bank', type: 'cash', currency: 'VND' });
+		const secondId = ulid();
+		await seed(secondId, quickPayload(bankId, '9k snack', '9k', 'snack'));
+		state.eventHandlers.get('draft:resume-quick')!({ payload: { id: secondId } });
+		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('9k snack'));
+		expect(screen.getByText(/Bank/)).toBeInTheDocument();
 	});
 });
 

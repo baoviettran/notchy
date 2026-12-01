@@ -258,9 +258,9 @@ describe('durable drafts on the capture form', () => {
 		});
 		render(TransactionForm, { draftId: id });
 		await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('1.5'));
-		// The app switches mid-edit: the stored interpretation must not move on its own.
+		// The app switches language mid-edit: the stored interpretation must not move on its own.
 		settingsState.locale = 'vi';
-		settingsState.currency = 'VND';
+		settingsState.currency = 'USD';
 		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument());
 		// Nothing reached the ledger while the choice was pending.
@@ -269,6 +269,51 @@ describe('durable drafts on the capture form', () => {
 		await waitFor(async () => expect(await draftTableCount(dbState.db)).toBe(1));
 		const rows = await (dbState.db as { query: (sql: string) => Promise<{ amount: number }[]> }).query('SELECT amount FROM transactions');
 		expect(rows[0].amount).toBe(150);
+	});
+
+	it('does submit the reinterpreted amount and offers no impossible keep-original after a currency change', async () => {
+		await client().meta.set('currency', 'VND');
+		settingsState.currency = 'VND';
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		const id = ulid();
+		await client().drafts.upsert({
+			id, expectedRevision: 0,
+			payload: payloadFixture({ accountId, amount: '1.5', parsingLocale: 'en', currency: 'USD' })
+		});
+		render(TransactionForm, { draftId: id });
+		await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('1.5'));
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument());
+		// The profile now uses VND, so the captured USD payload can never satisfy
+		// the ledger; only reinterpreting the stored text can submit.
+		expect(screen.queryByRole('button', { name: 'Keep original interpretation' })).not.toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Reinterpret with current' }));
+		await waitFor(async () => expect(await draftTableCount(dbState.db)).toBe(1));
+		const rows = await (dbState.db as { query: (sql: string) => Promise<{ amount: number }[]> }).query('SELECT amount FROM transactions');
+		expect(rows[0].amount).toBe(2);
+	});
+
+	it('never reports a conflicted draft as saved and recovers it by copying', async () => {
+		await client().meta.set('currency', 'VND');
+		settingsState.currency = 'VND';
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		const id = ulid();
+		const payload = payloadFixture({ accountId, amount: '10k', currency: 'VND' });
+		await client().drafts.upsert({ id, expectedRevision: 0, payload });
+		render(TransactionForm, { draftId: id });
+		await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('10k'));
+		// Another window moves the stored revision after this editor hydrated.
+		const current = await client().drafts.get(id);
+		await client().drafts.upsert({ id, expectedRevision: current!.revision, payload: { ...payload, amount: '11k' } });
+		await fireEvent.input(screen.getByLabelText('Amount'), { target: { value: '12k' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument());
+		expect(screen.getByRole('alertdialog')).toHaveAttribute('aria-label', "Draft conflict — changes here aren't saved.");
+		// A conflict is not a save: the chip must not claim "Draft saved."
+		expect(screen.queryByText('Draft saved.')).not.toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Copy to a new draft' }));
+		await waitFor(async () => expect(await client().drafts.list()).toHaveLength(2));
+		expect(await draftTableCount(dbState.db)).toBe(0); // a copy is a draft, never an implicit insert
 	});
 
 	it('does require resolve, copy or discard when the edited transaction changed elsewhere', async () => {

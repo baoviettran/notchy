@@ -768,6 +768,8 @@
   "drafts_reinterpret_now": "Hiểu lại theo hiện tại",
   "forms_draft_saved": "Đã lưu bản nháp.",
   "forms_draft_error": "Bản nháp chưa được lưu. Nội dung bạn nhập vẫn còn.",
+  "forms_draft_conflict": "Xung đột bản nháp — thay đổi ở đây chưa được lưu.",
+  "forms_draft_terminal": "Bản nháp này đã được lưu hoặc bỏ ở cửa sổ khác.",
   "forms_draft_saving": "Đang lưu bản nháp…",
   "forms_drafts_view": "Xem bản nháp",
   "drafts_count": "{count} bản nháp"

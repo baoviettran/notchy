@@ -260,6 +260,32 @@ describe('durable adapters against the real browser client', () => {
 		expect(await db.query('SELECT COUNT(*) AS n FROM transactions')).toEqual([{ n: 1 }]);
 	});
 
+	it('recovers a committed submit whose response was lost without posting twice', async () => {
+		const editor = createDraftEditor(client, session, payloadFixture({ accountId }));
+		editor.update(payloadFixture({ accountId, amount: '26k' }));
+		await editor.flush();
+		const transaction = txFixture(editor.payload, 26000);
+		const realSubmit = client.drafts.submit.bind(client.drafts);
+		let committed: { transactionId: string } | null = null;
+		let lose = true;
+		client.drafts.submit = async (input, options) => {
+			const result = await realSubmit(input, options);
+			committed = result;
+			if (lose) { lose = false; throw new Error('response lost'); }
+			return result;
+		};
+		await expect(editor.submit(transaction)).rejects.toThrow('response lost');
+		expect(await db.query('SELECT COUNT(*) AS n FROM transactions')).toEqual([{ n: 1 }]);
+		expect(editor.state).toBe('error');
+		// Retrying the same request must recover the committed result: the row is
+		// terminal, so the receipt — not another write — answers the retry.
+		const retried = await editor.submit(transaction);
+		expect(retried.transactionId).toBe(committed!.transactionId);
+		expect(await db.query('SELECT COUNT(*) AS n FROM transactions')).toEqual([{ n: 1 }]);
+		expect(editor.state).toBe('clean');
+		expect(editor.isTerminal()).toBe(true);
+	});
+
 	it('leaves the active draft editable and receipt-less when validation rejects before commit', async () => {
 		const editor = createDraftEditor(client, session, payloadFixture({ accountId, currency: 'USD' }));
 		editor.update(payloadFixture({ accountId, currency: 'USD', amount: '25k' }));
