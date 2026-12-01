@@ -171,9 +171,16 @@
 		// The interpretation is captured whenever new amount text is typed; an
 		// unchanged amount keeps its original capture forever.
 		const cap = lastCapturedAmount === null || amount !== lastCapturedAmount ? { parsingLocale: settings.locale, currency: settings.currency } : draftCaptured;
+		// The stored payload and the submitted transaction must agree exactly:
+		// fields that do not apply to this kind are cleared on both sides.
+		const transfer = kind === 'transfer';
 		return {
 			version: 1, surface: 'full', mode: baseContext.mode, transactionId: baseContext.transactionId, baseTransaction: baseContext.baseTransaction,
-			kind, amount, date, accountId, transferAccountId, refundOfId, tagId, payee, description, quickText: '',
+			kind, amount, date, accountId,
+			transferAccountId: transfer ? transferAccountId : '',
+			refundOfId: transfer ? '' : refundOfId,
+			tagId: transfer ? '' : tagId,
+			payee, description, quickText: '',
 			parsingLocale: cap.parsingLocale, currency: cap.currency
 		};
 	}

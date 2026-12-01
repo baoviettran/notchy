@@ -269,6 +269,16 @@ describe('quick add durable drafts', () => {
 		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('49k bus'));
 	});
 
+	it('does submit a capture typed without a payee', async () => {
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled());
+		await fireEvent.input(screen.getByRole('textbox'), { target: { value: '15k' } });
+		await fireEvent.keyDown(window, { key: 'Enter' });
+		await waitFor(async () => expect(await rows()).toEqual([{ n: 1 }]));
+		const ledger = await (state.db as { query: (sql: string) => Promise<{ payee: string | null; amount: number }[]> }).query('SELECT payee, amount FROM transactions');
+		expect(ledger).toEqual([{ payee: null, amount: 15000 }]);
+	});
+
 	const accounts = () => (state.client as { accounts: { list: () => Promise<{ id: string }[]>; create: (input: unknown) => Promise<string> } }).accounts;
 	const seed = (id: string, payload: Record<string, unknown>) => (state.client as { drafts: { upsert: (input: unknown) => Promise<unknown> } }).drafts.upsert({ id, expectedRevision: 0, payload });
 	function quickPayload(accountId: string, quickText: string, amount: string, payee: string) {

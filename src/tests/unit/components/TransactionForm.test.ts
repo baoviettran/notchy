@@ -293,6 +293,26 @@ describe('durable drafts on the capture form', () => {
 		expect(rows[0].amount).toBe(2);
 	});
 
+	it('does clear kind-inapplicable fields so a switched kind can submit', async () => {
+		await client().meta.set('currency', 'VND');
+		settingsState.currency = 'VND';
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		const toAccount = await client().accounts.create({ name: 'Bank', type: 'cash', currency: 'VND' });
+		accounts.items = [{ id: accountId, name: 'Cash', balance: 0 }, { id: toAccount, name: 'Bank', balance: 0 }] as unknown as AccountWithBalance[];
+		const id = ulid();
+		await client().drafts.upsert({
+			id, expectedRevision: 0,
+			payload: payloadFixture({ accountId, kind: 'transfer', transferAccountId: toAccount, amount: '25k', currency: 'VND' })
+		});
+		render(TransactionForm, { draftId: id });
+		await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('25k'));
+		await fireEvent.click(screen.getByRole('button', { name: 'Expense' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(async () => expect(await draftTableCount(dbState.db)).toBe(1));
+		const rows = await (dbState.db as { query: (sql: string) => Promise<{ kind: string; transfer_account_id: string | null }[]> }).query('SELECT kind, transfer_account_id FROM transactions');
+		expect(rows[0]).toMatchObject({ kind: 'expense', transfer_account_id: null });
+	});
+
 	it('never reports a conflicted draft as saved and recovers it by copying', async () => {
 		await client().meta.set('currency', 'VND');
 		settingsState.currency = 'VND';

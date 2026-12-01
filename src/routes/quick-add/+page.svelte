@@ -394,7 +394,7 @@
 				account_id: activeAccount.id,
 				transfer_account_id: null,
 				refund_of_id: null,
-				payee: payload.payee,
+				payee: payload.payee || null,
 				description: null,
 				tag_id: null
 			});
