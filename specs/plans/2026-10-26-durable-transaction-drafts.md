@@ -140,11 +140,11 @@ New drafts use client ULIDs and `expectedRevision=0`; native upsert creates/clai
 
 **Interfaces:** Consume complete drafts slice and automatic backup. Produce evidence that drafts are included in verified profile backup/restore and terminal results do not repost.
 
-- [ ] **Step 1: Add failing journey tests.** Create two incomplete captures and an edit draft, navigate away and back, switch profiles, change locale, resume/discard and submit; verify only confirmed entries affect ledger. Test no draft resurrection after a successful save with a late autosave response. Named behavior: `it('does retain incomplete captures through profile changes')`; decisive assertion: `expect(resumed.amount).toBe(typedAmount)` (using that task’s fixture).
-- [ ] **Step 2: Run red journey.** `pnpm exec playwright test src/tests/e2e/drafts.spec.ts src/tests/e2e/profiles.spec.ts src/tests/e2e/quick-add.spec.ts`; distinguish new journey failures from setup errors.
-- [ ] **Step 3: Complete native acceptance and docs.** Installed Linux binary in isolated paths: close/reopen, hide Quick Add, two-window claim, restore-as-new with drafts, and injected lost response after native commit. Compare transaction IDs/counts and balances across restart; retry returns same result. Record exact binary/source, commands and evidence. Verify automatic backup revision advances for draft content but not claim heartbeats.
-- [ ] **Step 4: Verify gates.** `pnpm test`, `pnpm check`, `pnpm build`, `pnpm check:db-contracts`, `pnpm test:roadmap`, all Rust tests/Clippy, then affected production E2E without concurrent generated-asset builds. Mark STORY-039 shipped only after native acceptance.
-- [ ] **Step 5: Commit.** Commit with `test(drafts): verify durable capture and retry recovery`.
+- [x] **Step 1: Add failing journey tests.** Create two incomplete captures and an edit draft, navigate away and back, switch profiles, change locale, resume/discard and submit; verify only confirmed entries affect ledger. Test no draft resurrection after a successful save with a late autosave response. Named behavior: `it('does retain incomplete captures through profile changes')`; decisive assertion: `expect(resumed.amount).toBe(typedAmount)` (using that task’s fixture).
+- [x] **Step 2: Run red journey.** `pnpm exec playwright test src/tests/e2e/drafts.spec.ts src/tests/e2e/profiles.spec.ts src/tests/e2e/quick-add.spec.ts`; distinguish new journey failures from setup errors.
+- [x] **Step 3: Complete native acceptance and docs.** Installed Linux binary in isolated paths: close/reopen, hide Quick Add, two-window claim, restore-as-new with drafts, and injected lost response after native commit. Compare transaction IDs/counts and balances across restart; retry returns same result. Record exact binary/source, commands and evidence. Verify automatic backup revision advances for draft content but not claim heartbeats.
+- [x] **Step 4: Verify gates.** `pnpm test`, `pnpm check`, `pnpm build`, `pnpm check:db-contracts`, `pnpm test:roadmap`, all Rust tests/Clippy, then affected production E2E without concurrent generated-asset builds. Mark STORY-039 shipped only after native acceptance.
+- [x] **Step 5: Commit.** Commit with `test(drafts): verify durable capture and retry recovery`.
 
 ## Handoff
 
