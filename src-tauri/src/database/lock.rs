@@ -39,12 +39,65 @@ impl ProcessLock {
         set_private_file_permissions(path).map_err(|_| DbError::new(ErrorCode::DatabaseLocked))?;
 
         use fs2::FileExt;
-        file.try_lock_exclusive()
+        try_lock_retrying(|| file.try_lock_exclusive())
             .map_err(|_| DbError::new(ErrorCode::DatabaseLocked))?;
 
         Ok(ProcessLock {
             _file: file,
             _path: path.to_path_buf(),
         })
+    }
+}
+
+/// Retry a lock-acquisition syscall interrupted by a signal.
+///
+/// `flock` returns `EINTR` when a signal arrives before the lock is taken;
+/// treating that as contention would report `DatabaseLocked` for a lock that
+/// is actually free. Every other error — `WouldBlock` in particular — is real
+/// contention and must fail closed immediately.
+fn try_lock_retrying(mut attempt: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    const MAX_INTERRUPTED_ATTEMPTS: usize = 8;
+    let mut interrupted = 0;
+    loop {
+        match attempt() {
+            Err(error)
+                if error.kind() == std::io::ErrorKind::Interrupted
+                    && interrupted < MAX_INTERRUPTED_ATTEMPTS =>
+            {
+                interrupted += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retries_an_interrupted_lock_attempt() {
+        let mut calls = 0;
+        try_lock_retrying(|| {
+            calls += 1;
+            if calls < 3 {
+                Err(std::io::Error::from(std::io::ErrorKind::Interrupted))
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap();
+        assert_eq!(calls, 3);
+    }
+
+    #[test]
+    fn contention_is_not_retried() {
+        let mut calls = 0;
+        let result = try_lock_retrying(|| {
+            calls += 1;
+            Err(std::io::Error::from(std::io::ErrorKind::WouldBlock))
+        });
+        assert!(result.is_err());
+        assert_eq!(calls, 1);
     }
 }

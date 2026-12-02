@@ -332,6 +332,31 @@ impl DatabaseManager {
     }
 }
 
+impl Drop for DatabaseManager {
+    fn drop(&mut self) {
+        // The executor thread holds a clone of the process lock until it exits.
+        // Without this join, dropping the last manager handle returns while the
+        // thread is still finishing a job, so an immediate reopen sees
+        // `DatabaseLocked` for a lock nobody owns any more.
+        let joinable = self
+            .handle
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard.as_ref().map(|handle| {
+                    handle.thread().id() != std::thread::current().id()
+                })
+            })
+            .unwrap_or(false);
+        if joinable {
+            self.shutdown();
+        }
+        // Dropping the sender still closes the channel, which ends the executor
+        // loop even when this handle is dropped on the executor thread itself
+        // (a job holding the last `Arc<DatabaseManager>` cannot join itself).
+    }
+}
+
 fn spawn_executor(receiver: Receiver<Message>, lock: Arc<ProcessLock>) -> JoinHandle<()> {
     std::thread::Builder::new()
         .name("notchy-db-executor".to_string())
@@ -348,4 +373,45 @@ fn spawn_executor(receiver: Receiver<Message>, lock: Arc<ProcessLock>) -> JoinHa
             }
         })
         .expect("failed to spawn database executor thread")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn scratch_paths(tag: &str) -> DatabasePaths {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "notchy-executor-test-{}-{tag}-{nanos}",
+            std::process::id()
+        ));
+        DatabasePaths::new(base.clone(), base)
+    }
+
+    #[test]
+    fn dropping_a_manager_releases_the_process_lock_before_it_returns() {
+        let paths = scratch_paths("drop-lock");
+        let manager = DatabaseManager::spawn(paths.clone(), 8).unwrap();
+        let lock_file = paths.lock_file();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        manager
+            .sender
+            .send(Message::Job(Box::new(move |_| {
+                let _ = started_tx.send(());
+                std::thread::sleep(Duration::from_millis(200));
+            })))
+            .unwrap();
+        started_rx.recv().unwrap();
+
+        drop(manager);
+
+        let reacquired = ProcessLock::acquire(&lock_file)
+            .expect("drop must wait for the executor thread to release the lock");
+        drop(reacquired);
+        let _ = std::fs::remove_dir_all(paths.config_dir);
+    }
 }

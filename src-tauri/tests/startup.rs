@@ -183,6 +183,11 @@ async fn quick_add_cannot_initialize_or_write_during_migration() {
         write_as("quick-add", &manager).await.unwrap_err().code,
         ErrorCode::DatabaseUpdateRequired
     );
+    // Release the parked migration so dropping the manager can join its
+    // executor thread.
+    if let Some(release) = PAUSED_RELEASE.get() {
+        let _ = release.send(());
+    }
 }
 
 // ---------------------------------------------------------------------------
