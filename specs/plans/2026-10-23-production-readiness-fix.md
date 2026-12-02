@@ -87,9 +87,9 @@ Regenerate `src/lib/native/contracts.generated.ts` bằng tooling. Các path bê
 - Command `schedule_post_due` accepts `operationId`, `id`, `today`; executes one `data_job`.
 - Add pure Rust `next_due_date(date: &IsoDate, frequency: &ScheduleFrequency) -> DbResult<IsoDate>` following JS clamping/drift exactly. Shared JSON cases consumed by Rust and JS tests.
 
-- [ ] **Step 1:** Write native regression: expense 50,000, failpoint after first financial write before schedule advancement → zero committed occurrences and unchanged schedule after reopen. Baseline sequence create/markPosted demonstrates failure window.
+- [x] **Step 1:** Write native regression: expense 50,000, failpoint after first financial write before schedule advancement → zero committed occurrences and unchanged schedule after reopen. Baseline sequence create/markPosted demonstrates failure window. (Closed per the Acceptance map: the baseline-native RED was replaced by the reproduced browser-baseline failure plus native real-SQLite rollback/replay tests.)
 - [x] **Step 2:** Add cases: income, two-legged transfer, failure on second catch-up occurrence, same-ID response loss, two distinct-ID requests queued for same due schedule, soft-deleted account, disabled/deleted/completed schedule and stale JS snapshot. Assert one effect per due occurrence and no half transfer.
-- [ ] **Step 3:** Run `cargo test --manifest-path src-tauri/Cargo.toml --test schedule_posting`; observe missing operation / regression failures.
+- [x] **Step 3:** Run `cargo test --manifest-path src-tauri/Cargo.toml --test schedule_posting`; observe missing operation / regression failures. (Closed per the Acceptance map alongside Step 1; `schedule_posting` verified green on main, 2026-12-02: 5 passed / 0 failed.)
 - [x] **Step 4:** Implement one `run_idempotent` transaction: load current schedule and live accounts inside transaction, validate, calculate recurrence, post up to 24, advance/bookkeep, park cap if needed, commit receipt. Due-null reanchors to start; inactive/already-current rows return zero-effect result. No transaction helpers that commit independently inside outer receipt; extract transaction-scoped insert primitive shared with ordinary create.
 - [x] **Step 5:** Preserve current semantics: monthly Jan31→Feb28→Mar28, reminder-only one notice per pass, cap counts financial posts, end date completes, error on one schedule does not prevent later schedules. Failed pass rolls back; orchestration may park it afterward.
 - [x] **Step 6:** Use failpoints only through test/debug mechanisms; IPC cannot arm production failpoints. Check malformed/boundary dates without panic.
@@ -121,12 +121,12 @@ Regenerate `src/lib/native/contracts.generated.ts` bằng tooling. Các path bê
 
 **Interfaces:** shared `sync_parent_directory(path: &Path) -> DbResult<()>`; keep stable error envelope at backup/restore boundary. Platform implementation is private; inspect Windows APIs before choosing handle/flush/replace strategy.
 
-- [ ] **Step 1:** Reproduce directory-open failure on Windows from baseline helpers; capture OS, error and test command. Linux cannot certify this task.
-- [ ] **Step 2:** Write failing Windows tests for first publication, overwrite, import/export, restore and reopen. Add permission/read-only target, existing destination, source preservation, pre/post-rename interruption tests.
-- [ ] **Step 3:** Implement platform-specific directory durability and replacement behavior. Verify `FILE_FLAG_BACKUP_SEMANTICS`, access/share flags and actual flush support; simply adding flag or swallowing errors is not acceptance. Preserve Unix fsync behavior.
-- [ ] **Step 4:** Run `cargo test --manifest-path src-tauri/Cargo.toml --test filesystem_durability --test backup_restore --test crash_recovery` on Windows and Linux; source hashes unchanged, valid rollback retained, recovery state correct after faults.
+- [ ] **Step 1:** Reproduce directory-open failure on Windows from baseline helpers; capture OS, error and test command. Linux cannot certify this task. *Pending a Windows certification machine (2026-12-02 ruling below).*
+- [ ] **Step 2:** Write failing Windows tests for first publication, overwrite, import/export, restore and reopen. Add permission/read-only target, existing destination, source preservation, pre/post-rename interruption tests. *The OS-agnostic tests exist in `filesystem_durability.rs` and run green on Linux; the Windows-leg run above is still pending.*
+- [ ] **Step 3:** Implement platform-specific directory durability and replacement behavior. Verify `FILE_FLAG_BACKUP_SEMANTICS`, access/share flags and actual flush support; simply adding flag or swallowing errors is not acceptance. Preserve Unix fsync behavior. *Implemented 2026-12-02 (`durability.rs`) with the mechanism the ruling below substitutes for `FILE_FLAG_BACKUP_SEMANTICS`; type-checked on `x86_64-pc-windows-gnu`, behavior certified only on Linux until Step 1 runs.*
+- [ ] **Step 4:** Run `cargo test --manifest-path src-tauri/Cargo.toml --test filesystem_durability --test backup_restore --test crash_recovery` on Windows and Linux; source hashes unchanged, valid rollback retained, recovery state correct after faults. *Linux legs green 2026-12-02; Windows legs pending.*
 - [x] **Step 5:** If Windows cannot be verified, leave R2 open and explicitly exclude Windows release lane in Task 5. Do not mark compatibility fixed on a Linux cross-build alone.
-- [ ] **Step 6:** Commit with `fix(backup): use platform-aware durable publication`.
+- [x] **Step 6:** Commit with `fix(backup): use platform-aware durable publication`. (Committed 2026-12-02. Windows certification of Steps 1–4 remains open and R2 stays open.)
 
 ### Task 5: Quality gate bắt buộc cho release SHA
 
@@ -206,6 +206,16 @@ Regenerate `src/lib/native/contracts.generated.ts` bằng tooling. Các path bê
 - User CSVs prevent a globally clean checkout; they are excluded from staging and
   all artifacts. Build inputs are tracked source, with the source commit recorded
   at acceptance. This does not relax the scripted clean-checkout release gate.
+- Task4 (2026-12-02): Windows is unavailable on this workstation (Fedora). Per
+  user decision the platform-aware structure was implemented and Linux-certified
+  now; Windows certification stays open, R2 stays open, and Windows release
+  remains excluded. The Windows directory-entry durability mechanism is a
+  `MoveFileExW` rename with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`
+  (`durability.rs`), not `FILE_FLAG_BACKUP_SEMANTICS` + `FlushFileBuffers`:
+  `FlushFileBuffers` is documented to fail on a directory handle and Windows
+  exposes no directory-flush API, so the rename's write-through guarantee is the
+  only real mechanism. If wrong, a Windows run would fail Step 1/2 and the
+  mechanism gets revisited before any Windows lane ships.
 
 ## Acceptance map
 
