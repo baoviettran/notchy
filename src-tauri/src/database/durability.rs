@@ -59,7 +59,11 @@ mod platform {
     use std::path::Path;
 
     const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
-    const MOVEFILE_WRITE_THROUGH: u32 = 0x4;
+    const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
+    // Pin the SDK values (winbase.h): 0x4 is MOVEFILE_DELAY_UNTIL_REBOOT, and
+    // requesting it makes MoveFileExW "succeed" without moving the file.
+    const _: () = assert!(MOVEFILE_REPLACE_EXISTING == 0x1);
+    const _: () = assert!(MOVEFILE_WRITE_THROUGH == 0x8);
 
     #[link(name = "kernel32")]
     extern "system" {
