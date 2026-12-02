@@ -11,6 +11,7 @@ pub mod commands;
 pub mod clock;
 pub mod connection;
 pub mod domains;
+pub mod durability;
 pub mod error;
 pub mod executor;
 pub mod lock;

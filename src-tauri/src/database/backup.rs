@@ -20,7 +20,6 @@
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -29,6 +28,7 @@ use rusqlite::Connection;
 use ulid::Ulid;
 
 use crate::database::connection::{create_dir_private, open_live_at, open_read_only_at};
+use crate::database::durability;
 use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error};
 use crate::database::manifest::{manifest_for, validate_manifest};
 use crate::database::types::{BackupSummary, BackupToken, OperationId};
@@ -218,7 +218,8 @@ fn publish_backup_named(
         drop(copy);
         failpoint_stage(BackupFailurePoint::AfterValidate)?;
 
-        sync_file(&temp_path)?;
+        durability::sync_file(&temp_path)
+            .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
         failpoint_stage(BackupFailurePoint::AfterFileSync)?;
 
         let final_name = match name {
@@ -234,14 +235,15 @@ fn publish_backup_named(
         if !caller_named && target_existed {
             return Err(DbError::new(ErrorCode::DatabaseInvalid));
         }
-        std::fs::rename(&temp_path, &target)
+        durability::rename_durable(&temp_path, &target)
             .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
         final_path = Some(target.clone());
         target_pre_existed = target_existed;
         failpoint_stage(BackupFailurePoint::AfterRename)?;
 
         let fingerprint = hash_file(&target)?;
-        sync_directory(backup_dir)?;
+        durability::sync_parent_directory(&target)
+            .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
         failpoint_stage(BackupFailurePoint::AfterDirSync)?;
 
         let canonical = std::fs::canonicalize(&target)
@@ -370,25 +372,6 @@ fn read_source_meta(connection: &Connection) -> DbResult<(i64, String)> {
     let app_version = app_version.unwrap_or_else(|| UNKNOWN_APP_VERSION.to_string());
 
     Ok((schema_version, app_version))
-}
-
-fn sync_file(path: &Path) -> DbResult<()> {
-    let file = OpenOptions::new()
-        .write(true)
-        .open(path)
-        .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
-    file.sync_all()
-        .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
-    Ok(())
-}
-
-fn sync_directory(dir: &Path) -> DbResult<()> {
-    let directory = std::fs::File::open(dir)
-        .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
-    directory
-        .sync_all()
-        .map_err(|_| DbError::new(ErrorCode::DatabaseInvalid))?;
-    Ok(())
 }
 
 fn hash_file(path: &Path) -> DbResult<String> {

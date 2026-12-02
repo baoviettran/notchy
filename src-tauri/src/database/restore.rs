@@ -22,13 +22,14 @@
 //! 13. Enter `Ready` state.
 
 use std::cell::Cell;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::path::Path;
 
 use crate::database::backup::{
     BackupFailurePoint, cleanup_interrupted_publications, discover_verified_backups, publish_backup,
 };
 use crate::database::connection::{create_dir_private, open_live_at, open_read_only_at};
+use crate::database::durability;
 use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error};
 use crate::database::executor::{DatabaseManager, ExecutorState};
 use crate::database::manifest::{inspect_schema, validate_manifest, SchemaInspection};
@@ -180,29 +181,6 @@ fn retire_journals(db_path: &Path) -> DbResult<()> {
     Ok(())
 }
 
-/// Sync the directory containing `db_path` to ensure the rename is durable.
-fn sync_directory(db_path: &Path) -> DbResult<()> {
-    let dir = db_path.parent().ok_or_else(|| DbError::new(ErrorCode::RestoreFailed))?;
-    let file = OpenOptions::new()
-        .read(true)
-        .open(dir)
-        .map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
-    file.sync_all()
-        .map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
-    Ok(())
-}
-
-/// `fsync` a file to ensure its contents are durable.
-fn sync_file(path: &Path) -> DbResult<()> {
-    let file = OpenOptions::new()
-        .write(true)
-        .open(path)
-        .map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
-    file.sync_all()
-        .map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // Restore entry point
 // ---------------------------------------------------------------------------
@@ -262,7 +240,7 @@ pub(crate) fn perform_restore(
     }
 
     // ── Step 6: fsync the temp file ─────────────────────────────────────
-    sync_file(&temp_path)?;
+    durability::sync_file(&temp_path).map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
     fire_restore_failpoint(RestoreFailurePoint::AfterRestoreFileSync)?;
 
     // ── Step 7: Close the live connection ───────────────────────────────
@@ -276,12 +254,13 @@ pub(crate) fn perform_restore(
     fire_restore_failpoint(RestoreFailurePoint::AfterRetireJournals)?;
 
     // ── Step 9: Atomic rename temp → live ───────────────────────────────
-    fs::rename(&temp_path, &paths.db_path)
+    durability::rename_durable(&temp_path, &paths.db_path)
         .map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
     fire_restore_failpoint(RestoreFailurePoint::AfterRename)?;
 
     // ── Step 10: Sync destination directory ─────────────────────────────
-    sync_directory(&paths.db_path)?;
+    durability::sync_parent_directory(&paths.db_path)
+        .map_err(|_| DbError::new(ErrorCode::RestoreFailed))?;
     fire_restore_failpoint(RestoreFailurePoint::AfterDirSync)?;
 
     // ── Step 11: Reopen with exact live connection pragmas ──────────────
