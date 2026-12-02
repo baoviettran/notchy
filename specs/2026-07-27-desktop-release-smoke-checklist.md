@@ -134,9 +134,9 @@ and full SQLite restore. Evidence: `artifacts/0.2.1/fedora-smoke/evidence/`.
 | Quit and relaunch persistence | Retry row, balance, reconciliation history, backup verification all held | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-verify-persisted.json | |
 | Restart after interrupted publication (SIGKILL mid-publish) | Orphan `.tmp` swept at startup; verified backups intact; balance unchanged; new backup succeeds | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-hang-kill.json, driver-verify-sweep.json, verify-sweep.png | verifies the `1ecb590` startup-wide sweep on an installed package |
 | Published 0.2.0/schema-6 ledger adopted and migrated | Balances 850,000 / 100,000; schema 6 → 7; verified pre-upgrade backup in `backups/upgrades/` | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-adopt6.json, adopt6-ledger.png | seed: `artifacts/0.2.2/latest-main/legacy-v6.sqlite` |
-| Tray icon and menu actions | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pending hand-check | — | not WebDriver-drivable |
-| `Ctrl+Shift+N` chord, quick-add window, retained-window retry | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pending hand-check | — | not WebDriver-drivable |
-| Native file pickers (Import / Export SQLite / Export CSV) | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pending hand-check | — | not WebDriver-drivable |
+| Tray icon and menu actions | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pass | user hand-check 2026-12-02 | |
+| `Ctrl+Shift+N` chord, quick-add window, retained-window retry | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | fail | user hand-check 2026-12-02 | registration succeeds but the chord is not delivered: the `global-hotkey` crate is X11-only on Linux (`XGrabKey` via XWayland) and GNOME Wayland does not implement the XDG GlobalShortcuts portal. Expected to work on X11 sessions; a Wayland fix needs a portal-capable compositor or a compositor-level binding |
+| Native file pickers (Import / Export SQLite / Export CSV) | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pass | user hand-check 2026-12-02 | export verified by the user |
 
 The prior-package half of the 0.1.4 → 0.2.0 sequence stays unreplayable (no 0.1.4 artifact exists
 anywhere); the schema-5 path is covered by the 2026-10-01 run's real 0.1.4 backup, and this run
