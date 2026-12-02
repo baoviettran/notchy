@@ -122,3 +122,23 @@ limitations for this current-source run. They do not turn the historical upgrade
 row into a pass: no package-manager upgrade or native file-picker round-trip was
 performed. Raw archival CSV export is also distinct from bank-style CSV import
 and full SQLite restore. Evidence: `artifacts/0.2.1/fedora-smoke/evidence/`.
+
+## 2026-12-02 — 0.2.2 Fedora package re-verification (WebDriver-driven)
+
+| Case | Expected persisted data | OS | Package version | Result (pass/fail) | Evidence path | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Legacy 0.2.1/schema-7 ledger adopted on first boot | Account IDs, income/expense/transfer rows, balances 885,000 / 100,000, locale vi | Fedora 45 | 0.2.2 rpm (installed, `--nosignature`) | pass | artifacts/0.2.2/task15/driver-adopt7.json, adopt7-ledger.png | real `rpm -Uvh` install; checksum verified against published SHA256SUMS |
+| Operation-ID retry does not duplicate | Same `operationId` twice → identical id, one row | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-seed.json | id `01M8V1MRF8METF0NX9QK16C244` |
+| Reconcile with adjustment | Adjustment transaction created; balance 850,000 → 857,000 | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-seed.json | discrepancy 7,000 |
+| Manual backup publishes verified recovery point | Discovered `verified: true` | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-seed.json | |
+| Quit and relaunch persistence | Retry row, balance, reconciliation history, backup verification all held | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-verify-persisted.json | |
+| Restart after interrupted publication (SIGKILL mid-publish) | Orphan `.tmp` swept at startup; verified backups intact; balance unchanged; new backup succeeds | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-hang-kill.json, driver-verify-sweep.json, verify-sweep.png | verifies the `1ecb590` startup-wide sweep on an installed package |
+| Published 0.2.0/schema-6 ledger adopted and migrated | Balances 850,000 / 100,000; schema 6 → 7; verified pre-upgrade backup in `backups/upgrades/` | Fedora 45 | 0.2.2 rpm | pass | artifacts/0.2.2/task15/driver-adopt6.json, adopt6-ledger.png | seed: `artifacts/0.2.2/latest-main/legacy-v6.sqlite` |
+| Tray icon and menu actions | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pending hand-check | — | not WebDriver-drivable |
+| `Ctrl+Shift+N` chord, quick-add window, retained-window retry | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pending hand-check | — | not WebDriver-drivable |
+| Native file pickers (Import / Export SQLite / Export CSV) | — | Fedora 45 (GNOME Wayland) | 0.2.2 rpm | pending hand-check | — | not WebDriver-drivable |
+
+The prior-package half of the 0.1.4 → 0.2.0 sequence stays unreplayable (no 0.1.4 artifact exists
+anywhere); the schema-5 path is covered by the 2026-10-01 run's real 0.1.4 backup, and this run
+covers the schema-6 and schema-7 paths plus the target-side package-manager install. Detail:
+`specs/notes/2026-08-17-v0.2.0.md`.

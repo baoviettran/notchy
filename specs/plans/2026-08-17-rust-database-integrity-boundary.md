@@ -1176,11 +1176,11 @@ Run: `sha256sum -c artifacts/0.2.0/notchy_0.2.0_amd64.deb.sha256`
 
 Expected: `artifacts/0.2.0/notchy_0.2.0_amd64.deb: OK`.
 
-- [ ] **Step 6: Obtain explicit approval for package installation**
+- [x] **Step 6: Obtain explicit approval for package installation**
 
-This step changes the workstation's installed package. Stop and request user approval immediately before running `sudo apt install` commands.
+This step changes the workstation's installed package. Stop and request user approval immediately before running `sudo apt install` commands. (Approved and closed 2026-12-02: the user authorized the checkpoint with a real package install; `sudo rpm -Uvh --nosignature` installed the published `v0.2.2` RPM after its checksum was verified against the release SHA256SUMS.)
 
-- [ ] **Step 7: Exercise the complete Ubuntu daily-use checkpoint**
+- [ ] **Step 7: Exercise the complete Ubuntu daily-use checkpoint** *(2026-12-02: driven on the installed Fedora 0.2.2 RPM against real schema-7 and published schema-6 ledgers — every WebDriver-drivable case passed, including the previously `fail` interrupted-publication restart (`1ecb590` sweep verified on the package) and the previously unreplayed package-manager install side; tray, `Ctrl+Shift+N` chord and native file pickers remain hand-check cases for the user; the literal 0.1.4-prior-package half is unreplayable — no 0.1.4 artifact exists. Detail: `specs/notes/2026-08-17-v0.2.0.md`, `specs/2026-07-27-desktop-release-smoke-checklist.md`.)*
 
 Install the prior 0.1.4 `.deb`, enter non-sensitive accounts, income, expense, transfer, budget, goal, rule, locale, and quick-account data, quit, and relaunch. Install 0.2.0 over it. Verify schema 5→6 migration, verified rollback backup, balances, transfer direction, reconciliation with adjustment, budget rollover, quick-add shortcut and retained window retry, tray actions, manual backup, restore, restart after injected failure, and operation-ID retry without duplication.
 
