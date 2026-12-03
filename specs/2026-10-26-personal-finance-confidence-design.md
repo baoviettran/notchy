@@ -5,6 +5,7 @@
 Status: approved by the owner on 2026-10-26; implementation planning requested.
 Date: 2026-10-26. Interview source: the current Notchy product discussion.
 Review corrections: aggregate weekly median with conserved category attribution; recorded future outflows; persisted bill earmarks; isolated opaque draft recovery; nonzero-test verification. See [resolution record](notes/2026-10-26-plan-review-resolution.md).
+Owner amendment 2026-12-03: the forecast card's primary surface becomes one cumulative spending chart (section 8a), replacing the number-first card layout.
 
 Implementation plans (execute in order):
 
@@ -354,6 +355,68 @@ median, coverage, category weights, deductions and exclusions. Actual habits may
 exceed the configured budget. No fabricated confidence percentage or prediction
 interval is displayed.
 
+### 8a. Forecast card presentation (owner amendment, 2026-12-03)
+
+The card's primary surface is one cumulative spending chart, modeled on a
+billing/usage chart, with the numeric readouts (available, predicted remainder,
+sample count, deductions) subordinate to it. The breakdown views of section 8
+remain unchanged behind it.
+
+The chart draws one continuous line of cumulative eligible spending per local
+civil day from an interval start through today, then a straight segment from
+today's cumulative position to spend to date + U at the receipt date, visually
+distinct as the forecast segment. When offsets apply, that segment's slope is
+U/D, not the baseline rate; the caption separately states the average daily
+baseline rate (V/D) and the receipt countdown. A horizontal 100% reference marks
+**interval spending to date + A** — the total money actually spendable until
+the horizon under the posted-cash view. Pace is the projected end position
+against that reference (both exact integers from evaluation), display-rounded
+to a whole percent; it is never computed from rounded shares, and it is hidden
+when the reference is zero or negative, where a shortfall annotation replaces it.
+
+The interval starts at the most recent received income occurrence among
+horizon-eligible sources (the same eligibility rule as section 6), anchored at
+that occurrence's effective receipt date — the linked transaction's actual
+date when one is linked, otherwise its expected date. If no eligible source
+has ever been received, it falls back to the earlier of the first eligible
+posted expense and asOf minus 30 days, and the card says the interval is
+provisional.
+
+Eligibility of the curve matches section 8 history exactly: posted expenses
+from selected spending accounts, excluding transfers, income, adjustments,
+linked scheduled obligations and exceptional purchases. A linked refund posts
+on its own civil day and nets against its original expense up to that
+expense's amount; any excess refund changes cash only and never the curve.
+The same filter produces the cumulative total and A's deduction inputs, so
+**interval spend to date + available equals the 100% reference exactly**: a
+linked refund or reclassification of an in-interval expense moves both sides
+together up to the refunded amount, while unlinked, pre-interval and excess
+refunds raise the reference without lowering the curve. Refunds dated after
+asOf are outside the curve and follow the existing recorded-future-outflow
+rules.
+
+Behaviors at the context boundaries:
+
+- `history-incomplete`: the projected segment is omitted (P is null) but the
+  actual curve and the 100% reference still render, since A exists.
+- `receipt-due`, `no-source`, `conflict`: the card shows its paused state and
+  no chart, consistent with `available=null`; evaluation exposes `timeline`
+  as null in these contexts, so a null timeline is unambiguous.
+- The reference renders at its true value even when A is negative. An
+  `intervalStart` of today renders a single-point curve plus the projected
+  segment; a provisional interval with zero eligible expenses renders a flat
+  zero line over the fallback range.
+- Draft scenarios do not redraw the official chart; draft preview stays in the
+  existing numeric readouts.
+- Commitments C and protected reserves R appear only as small annotations, not
+  as part of the line or the reference; unreceived income never extends the
+  reference.
+
+The chart uses the existing charting stack and design tokens. Evaluation must
+expose the exact series (interval start, per-day cumulative integers, interval
+spend to date, the 100% reference, and the projected endpoint) so the card
+contains no arithmetic beyond display rounding and the pace ratio.
+
 ## 9. Draft impact on spending
 
 Keep official A/P based on posted ledger state. Offer a clearly separate draft
@@ -420,7 +483,8 @@ must be rebound to the restored profile/path and not authorize pruning source fi
 Deliver three independently reviewable slices: automatic backup, durable drafts,
 then forecast (income confirmation, available money, median model, draft scenario).
 No OS background agent, bank integration, sync, investment forecasts, mobile build,
-encryption project or UI redesign is included. Add English/Vietnamese strings and
+encryption project or UI redesign is included; the chart-first forecast card of
+section 8a is part of this slice, not a redesign of existing pages. Add English/Vietnamese strings and
 keep the existing design system. Builder chooses concrete schema names, intervals,
 component decomposition, and test fixture layout subject to these invariants.
 

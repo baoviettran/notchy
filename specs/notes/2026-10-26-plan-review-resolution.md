@@ -54,3 +54,30 @@ hold to general reserve protection; it does not create cash.
 These are independent arithmetic/contract examples, not execution of the planned
 application tests. The implementation plans carry the regression cases into real
 SQLite, Rust, component and native acceptance tests.
+
+## Owner amendment 2026-12-03 — chart-first forecast card
+
+The owner selected a cumulative spending chart as the primary form of the
+forecast card (modeled on a billing/usage chart), with the numeric readouts
+subordinate. Decisions recorded in spec section 8a: the interval starts at the
+most recent received income occurrence among horizon-eligible sources (fallback:
+earlier of first eligible expense and asOf−30 days); the 100% reference is
+interval spend to date + A, so the curve's eligibility filter and A's inputs are
+the same filter and must satisfy spend-to-date + A = reference exactly; the
+projected segment is the straight uniform-rate line to the receipt date, omitted
+when history is incomplete; C/R are annotations only and drafts never redraw the
+official chart. Evaluation gains an exact `timeline` (interval start, per-day
+cumulative integers, spend to date) so the card holds no duplicate arithmetic.
+
+A fresh review pass on 2026-12-03 confirmed the amendment executable with three
+contract gaps, since resolved in spec §8a and the plan: `timeline` also carries
+the 100% `reference` and `projectedEndpoint` as exact integers (the card does
+only display rounding and the pace ratio, defined as projectedEndpoint/reference,
+hidden on a zero/negative reference); linked refunds post on their own civil
+day, net against their expense up to that expense's amount with the excess
+raising only the reference, and `intervalSpendToDate` equals the last
+cumulative entry; the interval anchors at the receipt's effective date (the
+linked transaction's actual date when linked, otherwise `expectedDate`). The
+projected segment's slope is U/D, distinct from the V/D baseline caption when
+offsets apply.
+
