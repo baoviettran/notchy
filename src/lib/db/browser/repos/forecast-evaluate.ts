@@ -1,8 +1,18 @@
 import type { DatabaseService } from '../service';
 import type { ForecastEvaluation } from '$lib/forecast/types';
-import { NativeAppError } from '$lib/errors';
+import { evaluateSnapshot } from '$lib/forecast/median';
+import { loadForecastSnapshot } from './forecast-snapshot';
 
-// Browser snapshot loading lands with browser forecast parity; fail closed until then.
-export async function evaluateForecast(_db: DatabaseService, _asOf: string, _includeDrafts: boolean): Promise<ForecastEvaluation> {
-	throw new NativeAppError('database_invalid');
+export async function evaluateForecast(
+	db: DatabaseService,
+	asOf: string,
+	_includeDrafts: boolean
+): Promise<ForecastEvaluation> {
+	const snapshot = await loadForecastSnapshot(db, asOf);
+	return {
+		official: evaluateSnapshot(snapshot),
+		draftScenario: null,
+		unquantifiedDraftIds: [],
+		sourceRevision: snapshot.contentRevision
+	};
 }

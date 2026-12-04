@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { runMigrations } from '$lib/db/browser/migrations/runner';
 import { migrations } from '$lib/db/browser/migrations';
 import { loadForecastState, mutateForecast } from '$lib/db/browser/repos/forecast';
+import { evaluateForecast } from '$lib/db/browser/repos/forecast-evaluate';
 import type { ForecastMutation, ForecastMutationResult, ForecastState } from '$lib/forecast/types';
 import { NativeAppError } from '$lib/errors';
 import { ulid } from '$lib/utils/id';
@@ -34,15 +35,19 @@ async function resolvePlaceholders(db: Db, today: string, value: unknown): Promi
 	return value;
 }
 
-/** Same normalization as src-tauri/tests/forecast_fixture.rs. */
-function normalize(state: ForecastState, caseText: string): unknown {
+function scrubGenerated(input: unknown, caseText: string): unknown {
 	const scrub = (value: unknown): unknown => {
 		if (typeof value === 'string') return ULID.test(value) && !caseText.includes(value) ? '$generated' : value;
 		if (Array.isArray(value)) return value.map(scrub);
 		if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v)]));
 		return value;
 	};
-	const value = scrub(JSON.parse(JSON.stringify(state))) as { occurrences: Array<Record<string, unknown>> };
+	return scrub(JSON.parse(JSON.stringify(input)));
+}
+
+/** Same normalization as src-tauri/tests/forecast_fixture.rs. */
+function normalize(state: ForecastState, caseText: string): unknown {
+	const value = scrubGenerated(state, caseText) as { occurrences: Array<Record<string, unknown>> };
 	for (const occurrence of value.occurrences) occurrence.id = `$occ:${occurrence.sourceId}:${occurrence.originalDate}`;
 	return value;
 }
@@ -74,6 +79,7 @@ describe('browser forecast adapter replays the native fixture', () => {
 			sent.push({ ...entry, result });
 		}
 		expect(normalize(await loadForecastState(db, testCase.asOf), caseText)).toEqual(testCase.state);
+		expect(scrubGenerated(await evaluateForecast(db, testCase.asOf, false), caseText)).toEqual(testCase.evaluation);
 	});
 });
 
