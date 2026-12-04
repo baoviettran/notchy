@@ -191,9 +191,9 @@ describe('durable draft persistence schema', () => {
 
 it.each(['transaction_drafts', 'transaction_edit_versions', 'draft_mutation_receipts'])('rejects missing schema-8 table %s while accepting undecodable raw payloads', async (table) => {
 	await db.execute("INSERT INTO transaction_drafts (id,payload,revision,status,created_at,updated_at) VALUES ('d','{broken',1,'active','x','x')");
-	expect(await validateDatabase(db, { exact: 8 })).toEqual({ valid: true, schemaVersion: 8 });
+	expect(await validateDatabase(db, { exact: 9 })).toEqual({ valid: true, schemaVersion: 9 });
 	await db.execute(`DROP TABLE ${table}`);
-	expect(await validateDatabase(db, { exact: 8 })).toEqual({ valid: false, code: 'missing_table', schemaVersion: 8, table });
+	expect(await validateDatabase(db, { exact: 9 })).toEqual({ valid: false, code: 'missing_table', schemaVersion: 9, table });
 });
 
 });

@@ -744,6 +744,7 @@
   "errors_draft_ownership_conflict": "This draft is open in another window",
   "errors_draft_terminal": "This draft has already been submitted or discarded",
   "errors_draft_unsupported": "This draft uses an unsupported or invalid format. Export it or discard it",
+  "errors_forecast_revision_conflict": "Forecast settings changed elsewhere. Reload them before saving",
   "nav_drafts": "Drafts",
   "drafts_page_desc": "Entries you started but haven't confirmed in the ledger yet.",
   "drafts_empty": "Nothing waiting — every entry has been confirmed.",

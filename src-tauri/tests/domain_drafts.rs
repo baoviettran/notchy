@@ -164,7 +164,8 @@ async fn restore_into_new_profile_preserves_payload_without_inheriting_live_clai
 
 #[test]
 fn migration_nine_seeds_existing_versions_and_rolls_back_each_statement() {
-    let before = fixture();
+    let mut before = Connection::open_in_memory().unwrap();
+    run_migrations(&mut before, 9, FailurePoint::None).unwrap();
     // Use an actual v8 source and an existing transaction, preserving old manifests.
     let source = std::env::temp_dir().join(format!("draft-v8-{}.sqlite", id()));
     let mut old = Connection::open(&source).unwrap();

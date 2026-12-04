@@ -11,6 +11,7 @@ pub mod categories;
 pub mod civil_date;
 pub mod debts;
 pub mod export;
+pub mod forecast;
 pub mod drafts;
 pub mod goals;
 pub mod meta;
