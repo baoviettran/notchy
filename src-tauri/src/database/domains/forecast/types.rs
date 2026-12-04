@@ -235,6 +235,58 @@ pub struct IncomeResolution {
     pub expected_date: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveObligationInput {
+    pub id: String,
+    pub name: String,
+    pub kind: ObligationKind,
+    pub account_id: String,
+    pub transfer_account_id: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub due_date: String,
+    pub bucket_id: Option<String>,
+    pub treatment: ObligationTreatment,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SettleObligationInput {
+    pub obligation_id: String,
+    pub transaction_id: Option<String>,
+    pub transaction: Option<NewTransaction>,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EntityIdInput {
+    pub id: String,
+}
+
+/// One schedule occurrence expected before the horizon; never persisted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduledObligation {
+    pub schedule_id: String,
+    pub original_date: String,
+    pub kind: ObligationKind,
+    pub account_id: String,
+    pub transfer_account_id: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub bucket_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduledExpansion {
+    pub items: Vec<ScheduledObligation>,
+    pub incomplete: bool,
+}
+
 /// Writer variants grow with each domain task; an unknown `kind` fails to decode.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "payload", rename_all = "kebab-case")]
@@ -245,6 +297,9 @@ pub enum ForecastChange {
     SaveSource(SaveSourceInput),
     EnrollSchedule(EnrollScheduleInput),
     ResolveIncome(IncomeResolution),
+    SaveObligation(SaveObligationInput),
+    SettleObligation(SettleObligationInput),
+    CancelObligation(EntityIdInput),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

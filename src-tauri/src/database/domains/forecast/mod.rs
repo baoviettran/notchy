@@ -13,6 +13,7 @@ use crate::database::{DbError, DbResult, ErrorCode, OperationId};
 use super::civil_date::{days_to_iso, iso_to_days};
 
 pub mod income;
+pub mod obligations;
 pub mod types;
 pub use types::*;
 
@@ -34,7 +35,18 @@ fn rows<T>(
     mapped.collect::<rusqlite::Result<_>>().map_err(map_sqlite_error)
 }
 
-fn decode<T: serde::de::DeserializeOwned>(value: String) -> rusqlite::Result<T> {
+fn dated_rows<T>(
+    conn: &Connection,
+    sql: &str,
+    as_of: &IsoDate,
+    map: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+) -> DbResult<Vec<T>> {
+    let mut stmt = conn.prepare(sql).map_err(map_sqlite_error)?;
+    let mapped = stmt.query_map([as_of.as_str()], map).map_err(map_sqlite_error)?;
+    mapped.collect::<rusqlite::Result<_>>().map_err(map_sqlite_error)
+}
+
+pub(crate) fn decode<T: serde::de::DeserializeOwned>(value: String) -> rusqlite::Result<T> {
     serde_json::from_value(serde_json::Value::String(value)).map_err(|error| {
         rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
     })
@@ -64,7 +76,8 @@ fn load_settings(conn: &Connection) -> DbResult<ForecastSettings> {
     Ok(ForecastSettings { selected_account_ids, buffer, revision })
 }
 
-pub fn load_forecast_state(conn: &Connection) -> DbResult<ForecastState> {
+/// State as of `as_of`: a linked payment dated later is pending, not paid.
+pub fn load_forecast_state(conn: &Connection, as_of: &IsoDate) -> DbResult<ForecastState> {
     let sources = rows(
         conn,
         "SELECT id, name, amount, account_id, frequency, anchor_date, end_date, enabled, funds_spending, schedule_id
@@ -84,42 +97,52 @@ pub fn load_forecast_state(conn: &Connection) -> DbResult<ForecastState> {
             status: decode(r.get(4)?)?, received_transaction_id: r.get(5)?,
         }),
     )?;
-    let obligations = rows(
+    let obligations = dated_rows(
         conn,
         "SELECT o.id, o.name, o.kind, o.account_id, o.transfer_account_id, o.amount,
                 MAX(o.amount - COALESCE((SELECT SUM(s.amount) FROM obligation_settlements s
-                    JOIN transactions t ON t.id = s.transaction_id AND t.deleted_at IS NULL
+                    JOIN transactions t ON t.id = s.transaction_id AND t.deleted_at IS NULL AND t.date <= ?1
                     WHERE s.obligation_id = o.id), 0), 0),
                 o.due_date, o.bucket_id, o.treatment, o.status, o.schedule_occurrence_id
          FROM forecast_obligations o ORDER BY o.due_date, o.id",
-        |r| Ok(ForecastObligation {
-            id: r.get(0)?, name: r.get(1)?, kind: decode(r.get(2)?)?, account_id: r.get(3)?,
-            transfer_account_id: r.get(4)?, amount: r.get(5)?, remaining_amount: r.get(6)?, due_date: r.get(7)?,
-            bucket_id: r.get(8)?, treatment: decode(r.get(9)?)?, status: decode(r.get(10)?)?,
-            schedule_occurrence_id: r.get(11)?,
-        }),
+        as_of,
+        |r| {
+            let remaining_amount: i64 = r.get(6)?;
+            let stored: ObligationStatus = decode(r.get(10)?)?;
+            let status = match stored {
+                ObligationStatus::Open if remaining_amount == 0 => ObligationStatus::Settled,
+                other => other,
+            };
+            Ok(ForecastObligation {
+                id: r.get(0)?, name: r.get(1)?, kind: decode(r.get(2)?)?, account_id: r.get(3)?,
+                transfer_account_id: r.get(4)?, amount: r.get(5)?, remaining_amount, due_date: r.get(7)?,
+                bucket_id: r.get(8)?, treatment: decode(r.get(9)?)?, status, schedule_occurrence_id: r.get(11)?,
+            })
+        },
     )?;
-    let reserves = rows(
+    let reserves = dated_rows(
         conn,
         "SELECT v.id, v.name, v.account_id, v.bucket_id, v.amount,
                 MAX(v.amount - COALESCE((SELECT SUM(a.amount) FROM reserve_allocations a
-                    JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL
+                    JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL AND t.date <= ?1
                     WHERE a.reserve_id = v.id), 0), 0),
                 v.revision
          FROM forecast_reserves v ORDER BY v.name, v.id",
+        as_of,
         |r| Ok(ForecastReserve {
             id: r.get(0)?, name: r.get(1)?, account_id: r.get(2)?, bucket_id: r.get(3)?,
             amount: r.get(4)?, remaining_amount: r.get(5)?, revision: r.get(6)?,
         }),
     )?;
-    let bill_earmarks = rows(
+    let bill_earmarks = dated_rows(
         conn,
         "SELECT e.id, e.reserve_id, e.obligation_id, e.amount,
                 COALESCE((SELECT SUM(a.amount) FROM reserve_allocations a
-                    JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL
+                    JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL AND t.date <= ?1
                     WHERE a.earmark_id = e.id), 0),
                 e.status, e.revision
          FROM bill_earmarks e ORDER BY e.obligation_id, e.id",
+        as_of,
         |r| {
             let amount: i64 = r.get(3)?;
             let consumed: i64 = r.get(4)?;
@@ -176,6 +199,11 @@ pub fn mutate_forecast(
                 let resolved = income::resolve_income_in(tx, resolution, today)?;
                 (resolved.entity_id, resolved.transaction_id)
             }
+            ForecastChange::SaveObligation(bill) => (Some(obligations::save_obligation_in(tx, bill)?), None),
+            ForecastChange::SettleObligation(settlement) => {
+                (Some(settlement.obligation_id.clone()), Some(obligations::settle_obligation_in(tx, settlement)?))
+            }
+            ForecastChange::CancelObligation(bill) => { obligations::cancel_obligation_in(tx, &bill.id)?; (Some(bill.id.clone()), None) }
         };
         Ok(ForecastMutationResult { entity_id, transaction_id, content_revision: content_revision(tx)? })
     })

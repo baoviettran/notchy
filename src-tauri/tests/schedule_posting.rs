@@ -73,11 +73,11 @@ fn enrolling_an_income_schedule_stops_future_auto_posting_and_keeps_history() {
  let(mut db,id)=setup(ScheduleKind::Income);
  assert_eq!(post_due_schedule(&mut db,OperationId::generate(),&id,IsoDate::parse("2026-02-01").unwrap()).unwrap().posted,2);
  let history:Vec<(String,String,i64)>={let mut s=db.prepare("SELECT id,date,amount FROM transactions ORDER BY id").unwrap();s.query_map([],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap().map(Result::unwrap).collect()};
- let enroll=|db:&Connection,schedule:&str|->ForecastMutation{serde_json::from_value(serde_json::json!({"expectedRevision":load_forecast_state(db).unwrap().content_revision,"kind":"enroll-schedule","payload":{"scheduleId":schedule,"fundsSpending":true}})).unwrap()};
+ let enroll=|db:&Connection,schedule:&str|->ForecastMutation{serde_json::from_value(serde_json::json!({"expectedRevision":load_forecast_state(db,&IsoDate::parse("2026-02-02").unwrap()).unwrap().content_revision,"kind":"enroll-schedule","payload":{"scheduleId":schedule,"fundsSpending":true}})).unwrap()};
  let today=IsoDate::parse("2026-02-02").unwrap();
  let input=enroll(&db,&id);
  let source_id=mutate_forecast(&mut db,OperationId::generate(),&today,input).unwrap().entity_id.unwrap();
- let state=load_forecast_state(&db).unwrap();
+ let state=load_forecast_state(&db,&IsoDate::parse("2026-02-02").unwrap()).unwrap();
  let source=state.sources.iter().find(|s|s.id==source_id).unwrap();
  assert_eq!((source.schedule_id.as_deref(),source.anchor_date.as_str(),source.amount,source.account_id.as_str()),(Some(id.as_str()),"2026-03-01",50000,"a"));
  assert_eq!(state.occurrences.iter().map(|o|o.expected_date.as_str()).collect::<Vec<_>>(),vec!["2026-03-01"]);

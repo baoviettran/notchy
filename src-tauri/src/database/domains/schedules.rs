@@ -347,7 +347,9 @@ pub fn post_due_schedule(conn: &mut Connection, op_id: OperationId, id: &str, to
      kind: match s.kind {ScheduleKind::Expense=>TransactionKind::Expense,ScheduleKind::Income=>TransactionKind::Income,ScheduleKind::Transfer=>TransactionKind::Transfer},
      date: next.clone(), amount:s.amount, account_id:s.account_id.clone(), transfer_account_id:s.transfer_account_id.clone(), refund_of_id:None, tag_id:s.tag_id.clone(), payee:s.payee.clone(), description:s.description.clone()
     };
-    super::transactions::insert_transaction(tx,&input)?;
+    let transaction_id=super::transactions::insert_transaction(tx,&input)?;
+    // Stable occurrence identity lets forecasts treat this occurrence as settled.
+    tx.execute("INSERT INTO schedule_occurrence_links (id,schedule_id,original_date,transaction_id,created_at) VALUES (?1,?2,?3,?4,?5)",params![OperationId::generate().as_str(),id,next,transaction_id,now_iso_utc()]).map_err(map_sqlite_error)?;
     result.posted+=1; last=Some(next.clone());
    } else {result.reminder_due=true;}
    let date=crate::database::types::IsoDate::parse(next.clone()).map_err(DbError::new)?;
