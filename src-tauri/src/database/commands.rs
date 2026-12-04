@@ -1272,6 +1272,24 @@ pub fn generate_bindings() -> String {
     push_decl(&mut out, ForecastChange::decl(&cfg));
     push_decl(&mut out, ForecastMutation::decl(&cfg));
     push_decl(&mut out, ForecastMutationResult::decl(&cfg));
+    push_decl(&mut out, ForecastReason::decl(&cfg));
+    push_decl(&mut out, ForecastContext::decl(&cfg));
+    push_decl(&mut out, ScheduledObligation::decl(&cfg));
+    push_decl(&mut out, ScheduledExpansion::decl(&cfg));
+    push_decl(&mut out, OutflowTreatment::decl(&cfg));
+    push_decl(&mut out, KnownFutureOutflow::decl(&cfg));
+    push_decl(&mut out, HistoryRefund::decl(&cfg));
+    push_decl(&mut out, HistoryExpense::decl(&cfg));
+    push_decl(&mut out, PendingAllocation::decl(&cfg));
+    push_decl(&mut out, AccountBalance::decl(&cfg));
+    push_decl(&mut out, ForecastSnapshot::decl(&cfg));
+    push_decl(&mut out, DeductionKind::decl(&cfg));
+    push_decl(&mut out, ForecastDeduction::decl(&cfg));
+    push_decl(&mut out, DailyCumulative::decl(&cfg));
+    push_decl(&mut out, ForecastTimeline::decl(&cfg));
+    push_decl(&mut out, BucketShare::decl(&cfg));
+    push_decl(&mut out, ForecastResult::decl(&cfg));
+    push_decl(&mut out, ForecastEvaluation::decl(&cfg));
 
 
     push_decl(&mut out, Bucket::decl(&cfg));
@@ -1349,6 +1367,17 @@ pub async fn forecast_read(
     coordinator.with_session(&session, move |state| {
         let today = IsoDate::parse(domains::civil_date::today_iso()).map_err(DbError::new)?;
         domains::forecast::load_forecast_state(state.connection()?, &today)
+    }).await
+}
+#[tauri::command]
+pub async fn forecast_evaluate(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    include_drafts: bool,
+) -> Result<ForecastEvaluation, DbError> {
+    coordinator.with_session(&session, move |state| {
+        let today = IsoDate::parse(domains::civil_date::today_iso()).map_err(DbError::new)?;
+        domains::forecast::evaluate_forecast(state.connection()?, &today, include_drafts)
     }).await
 }
 #[tauri::command]

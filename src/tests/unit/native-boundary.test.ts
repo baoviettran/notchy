@@ -164,6 +164,7 @@ const { invokeMock, calls } = vi.hoisted(() => {
 		draft_submit: null,
 		forecast_read: null,
 		forecast_mutate: null,
+		forecast_evaluate: null,
 
 		// Schedules
 		schedule_list: [{ id: 'sch1', name: 'Rent', kind: 'expense', amount: 5000000,
@@ -544,6 +545,7 @@ describe('NativeDatabaseClient: full surface sweep (command name + camelCase arg
 		// Forecast
 		{ label: 'forecast.read', run: () => client.forecast.read(), command: 'forecast_read' },
 		{ label: 'forecast.mutate', run: () => client.forecast.mutate({ expectedRevision: 0, kind: 'cancel-obligation', payload: { id: 'bill1' } }), command: 'forecast_mutate' },
+		{ label: 'forecast.evaluate', run: () => client.forecast.evaluate(false), command: 'forecast_evaluate' },
 
 		// Schedules
 		{label:'schedules.postDue',run:()=>client.schedules.postDue('sch1','2026-01-01'),command:'schedule_post_due'},

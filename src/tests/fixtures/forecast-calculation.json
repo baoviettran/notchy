@@ -1,0 +1,4149 @@
+{
+  "cases": [
+    {
+      "name": "B=8m C=3m R=2m E=1m",
+      "result": {
+        "available": 2000000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 8000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 1000000,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 3000000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-20",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 2000000,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 2000000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 8000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 7,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 7,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 3000000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-20",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 3000000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FRZX9JRZ6RH1A2VS436",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [
+            {
+              "accountId": "bank",
+              "amount": 2000000,
+              "bucketId": null,
+              "id": "01JB000000000000000000RES1",
+              "name": "Repairs",
+              "remainingAmount": 2000000,
+              "revision": 1
+            }
+          ],
+          "settings": {
+            "buffer": 1000000,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "future reserve allocation",
+      "result": {
+        "available": 4000000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 400000,
+            "bucketId": null,
+            "date": "2026-10-14",
+            "id": "transaction:plumber",
+            "kind": "transaction",
+            "treatment": "unclassified"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 600000,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 4000000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 7,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [
+          {
+            "accountId": "bank",
+            "amount": 400000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-14",
+            "obligationId": null,
+            "scheduleOccurrenceId": null,
+            "transactionId": "plumber",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          }
+        ],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [
+          {
+            "amount": 400000,
+            "earmarkId": null,
+            "effectiveDate": "2026-10-14",
+            "reserveId": "01JB000000000000000000RES1",
+            "transactionId": "plumber"
+          }
+        ],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 7,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FR5AR50PDQQC0SVSJHT",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [
+            {
+              "accountId": "bank",
+              "amount": 1000000,
+              "bucketId": null,
+              "id": "01JB000000000000000000RES1",
+              "name": "Repairs",
+              "remainingAmount": 1000000,
+              "revision": 1
+            }
+          ],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "future reserve allocation posted",
+      "result": {
+        "available": 4000000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 4600000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-14",
+          "days": 11,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 600000,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-13"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-14"
+            }
+          ],
+          "intervalSpendToDate": 400000,
+          "intervalStart": "2026-09-14",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 4400000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-14",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 4600000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 7,
+        "context": {
+          "asOf": "2026-10-14",
+          "days": 11,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [
+          {
+            "amount": 400000,
+            "bucketId": null,
+            "date": "2026-10-14",
+            "refunds": [],
+            "transactionId": "plumber"
+          }
+        ],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 7,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FR5AR50PDQQC0SVSJHT",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [
+            {
+              "accountId": "bank",
+              "amount": 1000000,
+              "bucketId": null,
+              "id": "01JB000000000000000000RES1",
+              "name": "Repairs",
+              "remainingAmount": 600000,
+              "revision": 1
+            }
+          ],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "future transfers",
+      "result": {
+        "available": 4600000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 400000,
+            "bucketId": null,
+            "date": "2026-10-15",
+            "id": "transaction:to-saving",
+            "kind": "transaction",
+            "treatment": "unclassified"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 4600000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [
+          {
+            "accountId": "bank",
+            "amount": 400000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-15",
+            "obligationId": null,
+            "scheduleOccurrenceId": null,
+            "transactionId": "to-saving",
+            "transferAccountId": "saving",
+            "treatment": "unclassified"
+          }
+        ],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FW0EMXBZ9FBEKTG93Q6",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "horizon-day bill and future income",
+      "result": {
+        "available": 4600000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 400000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-25",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 4600000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 7,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 7,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 400000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-25",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 400000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            },
+            {
+              "accountId": "bank",
+              "amount": 600000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-26",
+              "id": "01JB000000000000000000B222",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 600000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FZQTHGV4XPSRJ5K9KWC",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "interval identity with refunds",
+      "result": {
+        "available": 8599999,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 8599999
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 200000,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 200000,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 200000,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 200000,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 500000,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 500000,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 500000,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 400000,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 400000,
+          "intervalStart": "2026-09-27",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": false,
+          "reference": 8999999
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 8599999
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 10,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [
+          {
+            "amount": 50000,
+            "bucketId": null,
+            "date": "2026-09-20",
+            "refunds": [
+              {
+                "amount": 50000,
+                "date": "2026-10-06"
+              }
+            ],
+            "transactionId": "old"
+          },
+          {
+            "amount": 200000,
+            "bucketId": null,
+            "date": "2026-09-28",
+            "refunds": [],
+            "transactionId": "food"
+          },
+          {
+            "amount": 300000,
+            "bucketId": null,
+            "date": "2026-10-02",
+            "refunds": [
+              {
+                "amount": 100000,
+                "date": "2026-10-05"
+              }
+            ],
+            "transactionId": "shoes"
+          }
+        ],
+        "lastReceiptDate": "2026-09-27",
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 10,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-09-25",
+              "id": "01M90Y1FV7K3ERPP6T4SW862RQ",
+              "originalDate": "2026-09-25",
+              "receivedTransactionId": "sal",
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "received"
+            },
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FV8VMRYZ8QEA0MX4313",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-09-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "linked bill payments after one posts",
+      "result": {
+        "available": 3500000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 4700000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-14",
+          "days": 11,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-18",
+            "id": "bill:01JB000000000000000000B222",
+            "kind": "bill",
+            "treatment": "ordinary"
+          },
+          {
+            "amount": 700000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-20",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-13"
+            },
+            {
+              "cumulative": 300000,
+              "date": "2026-10-14"
+            }
+          ],
+          "intervalSpendToDate": 300000,
+          "intervalStart": "2026-09-14",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 3800000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-14",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 4700000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 10,
+        "context": {
+          "asOf": "2026-10-14",
+          "days": 11,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [
+          {
+            "accountId": "bank",
+            "amount": 300000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-16",
+            "obligationId": "01JB000000000000000000B111",
+            "scheduleOccurrenceId": null,
+            "transactionId": "part2",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          },
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-18",
+            "obligationId": "01JB000000000000000000B222",
+            "scheduleOccurrenceId": null,
+            "transactionId": "early",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          }
+        ],
+        "history": [
+          {
+            "amount": 300000,
+            "bucketId": null,
+            "date": "2026-10-14",
+            "refunds": [],
+            "transactionId": "part1"
+          }
+        ],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 10,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 1000000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-20",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 700000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            },
+            {
+              "accountId": "bank",
+              "amount": 2000000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-11-05",
+              "id": "01JB000000000000000000B222",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 2000000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1G0FJV48YF5QSP70V12B",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "linked bill payments reserve once",
+      "result": {
+        "available": 3500000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-18",
+            "id": "bill:01JB000000000000000000B222",
+            "kind": "bill",
+            "treatment": "ordinary"
+          },
+          {
+            "amount": 1000000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-20",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 3500000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 10,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [
+          {
+            "accountId": "bank",
+            "amount": 300000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-14",
+            "obligationId": "01JB000000000000000000B111",
+            "scheduleOccurrenceId": null,
+            "transactionId": "part1",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          },
+          {
+            "accountId": "bank",
+            "amount": 300000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-16",
+            "obligationId": "01JB000000000000000000B111",
+            "scheduleOccurrenceId": null,
+            "transactionId": "part2",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          },
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-18",
+            "obligationId": "01JB000000000000000000B222",
+            "scheduleOccurrenceId": null,
+            "transactionId": "early",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          }
+        ],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 10,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 1000000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-20",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 1000000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            },
+            {
+              "accountId": "bank",
+              "amount": 2000000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-11-05",
+              "id": "01JB000000000000000000B222",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 2000000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1G0FJV48YF5QSP70V12B",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "negative balance shortfall",
+      "result": {
+        "available": -700000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": -700000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 700000,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 700000,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 0
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": -700000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [
+          {
+            "amount": 700000,
+            "bucketId": null,
+            "date": "2026-10-05",
+            "refunds": [],
+            "transactionId": "spend"
+          }
+        ],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FXGY82FJR0CNWZ4A5Y3",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "no source",
+      "result": {
+        "available": null,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 1000000
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 0,
+          "horizon": null,
+          "reason": "no-source"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 200000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-01",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": null
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 1000000
+          }
+        ],
+        "contentRevision": 3,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 0,
+          "horizon": null,
+          "reason": "no-source"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 3,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 200000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-01",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 200000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank"
+            ]
+          },
+          "sources": []
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "provisional interval from first expense",
+      "result": {
+        "available": -10,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": -10
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 10,
+              "date": "2026-08-01"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-02"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-03"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-04"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-05"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-06"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-07"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-08"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-09"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-10"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-11"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-12"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-13"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-14"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-15"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-16"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-17"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-18"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-19"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-20"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-21"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-22"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-23"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-24"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-25"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-26"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-27"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-28"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-29"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-30"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-08-31"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-01"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-02"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-03"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-04"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-05"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-06"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-07"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-08"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-09"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-10"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-11"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 10,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 10,
+          "intervalStart": "2026-08-01",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 0
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": -10
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [
+          {
+            "amount": 10,
+            "bucketId": null,
+            "date": "2026-08-01",
+            "refunds": [],
+            "transactionId": "first"
+          }
+        ],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FY7RXRMP1CQ5D61CC2H",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "provisional interval without expenses",
+      "result": {
+        "available": 0,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 0
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 0
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 0
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FY7RXRMP1CQ5D61CC2H",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "receipt due",
+      "result": {
+        "available": null,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 1000000
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 0,
+          "horizon": null,
+          "reason": "receipt-due"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 200000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-01",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": null
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 1000000
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 0,
+          "horizon": null,
+          "reason": "receipt-due"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 200000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-01",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 200000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-10",
+              "id": "01M90Y1FWSANQYGTKX1GHWCW7J",
+              "originalDate": "2026-10-10",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 1,
+              "anchorDate": "2026-10-10",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "standalone expense after its date",
+      "result": {
+        "available": 2000000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 2000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-13",
+          "days": 12,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            },
+            {
+              "cumulative": 3000000,
+              "date": "2026-10-13"
+            }
+          ],
+          "intervalSpendToDate": 3000000,
+          "intervalStart": "2026-09-13",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 5000000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-13",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 2000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-13",
+          "days": 12,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [
+          {
+            "amount": 3000000,
+            "bucketId": null,
+            "date": "2026-10-13",
+            "refunds": [],
+            "transactionId": "laptop"
+          }
+        ],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FSQHRQPW55CE9JRFX8P",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "standalone future expense",
+      "result": {
+        "available": 2000000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 3000000,
+            "bucketId": null,
+            "date": "2026-10-13",
+            "id": "transaction:laptop",
+            "kind": "transaction",
+            "treatment": "unclassified"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 2000000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [
+          {
+            "accountId": "bank",
+            "amount": 3000000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-13",
+            "obligationId": null,
+            "scheduleOccurrenceId": null,
+            "transactionId": "laptop",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          }
+        ],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FSQHRQPW55CE9JRFX8P",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "unbacked reserve conflict",
+      "result": {
+        "available": null,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "conflict"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 1,
+        "sampleWeeks": 0,
+        "timeline": null
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 6,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 6,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1G1BBDHV62ZEH9PR7RDC",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [
+            {
+              "accountId": "cash",
+              "amount": 1,
+              "bucketId": null,
+              "id": "01JB000000000000000000RES1",
+              "name": "Repairs",
+              "remainingAmount": 1,
+              "revision": 1
+            }
+          ],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": [
+          "01JB000000000000000000RES1"
+        ]
+      }
+    },
+    {
+      "name": "weekly schedule occurrences",
+      "result": {
+        "available": 4800000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 100000,
+            "bucketId": null,
+            "date": "2026-10-15",
+            "id": "schedule:gym:2026-10-15",
+            "kind": "schedule",
+            "treatment": "scheduled"
+          },
+          {
+            "amount": 100000,
+            "bucketId": null,
+            "date": "2026-10-22",
+            "id": "schedule:gym:2026-10-22",
+            "kind": "schedule",
+            "treatment": "scheduled"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 4800000
+        }
+      },
+      "snapshot": {
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 5,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "futureOutflows": [],
+        "history": [],
+        "lastReceiptDate": null,
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": [
+            {
+              "accountId": "bank",
+              "amount": 100000,
+              "bucketId": null,
+              "kind": "expense",
+              "originalDate": "2026-10-15",
+              "scheduleId": "gym",
+              "transferAccountId": null
+            },
+            {
+              "accountId": "bank",
+              "amount": 100000,
+              "bucketId": null,
+              "kind": "expense",
+              "originalDate": "2026-10-22",
+              "scheduleId": "gym",
+              "transferAccountId": null
+            }
+          ]
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 5,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M90Y1FTFABWS2YRSRFKA4F4Z",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "unbackedReserveIds": []
+      }
+    }
+  ],
+  "version": 1
+}

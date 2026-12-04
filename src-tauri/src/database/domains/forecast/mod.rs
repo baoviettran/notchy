@@ -12,11 +12,22 @@ use crate::database::{DbError, DbResult, ErrorCode, OperationId};
 
 use super::civil_date::{days_to_iso, iso_to_days};
 
+pub mod availability;
 pub mod income;
 pub mod obligations;
 pub mod reserves;
+pub mod snapshot;
 pub mod types;
 pub use types::*;
+pub use availability::calculate_available;
+pub use snapshot::load_forecast_snapshot;
+
+/// Official figures from one snapshot. Draft scenarios join in Task 9.
+pub fn evaluate_forecast(conn: &Connection, as_of: &IsoDate, _include_drafts: bool) -> DbResult<ForecastEvaluation> {
+    let snapshot = load_forecast_snapshot(conn, as_of)?;
+    let official = calculate_available(&snapshot)?;
+    Ok(ForecastEvaluation { official, draft_scenario: None, unquantified_draft_ids: Vec::new(), source_revision: snapshot.content_revision })
+}
 
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 // Bounds the quadratic coverage sweep; a real history needs a few dozen ranges.

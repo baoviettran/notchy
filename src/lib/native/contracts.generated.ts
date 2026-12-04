@@ -142,6 +142,32 @@ export type SaveBillEarmarkInput = { id: string, reserveId: string, obligationId
 export type ForecastChange = { "kind": "save-settings", "payload": SaveSettingsInput } | { "kind": "save-coverage", "payload": SaveCoverageInput } | { "kind": "set-exceptional", "payload": SetExceptionalInput } | { "kind": "save-source", "payload": SaveSourceInput } | { "kind": "enroll-schedule", "payload": EnrollScheduleInput } | { "kind": "resolve-income", "payload": IncomeResolution } | { "kind": "save-obligation", "payload": SaveObligationInput } | { "kind": "settle-obligation", "payload": SettleObligationInput } | { "kind": "cancel-obligation", "payload": EntityIdInput } | { "kind": "save-reserve", "payload": SaveReserveInput } | { "kind": "allocate-reserve", "payload": AllocateReserveInput } | { "kind": "set-bill-earmark", "payload": SaveBillEarmarkInput } | { "kind": "release-bill-earmark", "payload": EntityIdInput };
 export type ForecastMutation = { expectedRevision: number, } & ({ "kind": "save-settings", "payload": SaveSettingsInput } | { "kind": "save-coverage", "payload": SaveCoverageInput } | { "kind": "set-exceptional", "payload": SetExceptionalInput } | { "kind": "save-source", "payload": SaveSourceInput } | { "kind": "enroll-schedule", "payload": EnrollScheduleInput } | { "kind": "resolve-income", "payload": IncomeResolution } | { "kind": "save-obligation", "payload": SaveObligationInput } | { "kind": "settle-obligation", "payload": SettleObligationInput } | { "kind": "cancel-obligation", "payload": EntityIdInput } | { "kind": "save-reserve", "payload": SaveReserveInput } | { "kind": "allocate-reserve", "payload": AllocateReserveInput } | { "kind": "set-bill-earmark", "payload": SaveBillEarmarkInput } | { "kind": "release-bill-earmark", "payload": EntityIdInput });
 export type ForecastMutationResult = { entityId: string | null, transactionId: string | null, contentRevision: number, };
+export type ForecastReason = "ready" | "no-source" | "receipt-due" | "history-incomplete" | "conflict";
+export type ForecastContext = { asOf: string, horizon: string | null, days: number, reason: ForecastReason, };
+export type ScheduledObligation = { scheduleId: string, originalDate: string, kind: ObligationKind, accountId: string, transferAccountId: string | null, amount: number, bucketId: string | null, };
+export type ScheduledExpansion = { items: Array<ScheduledObligation>, incomplete: boolean, };
+export type OutflowTreatment = "ordinary" | "exceptional" | "scheduled" | "unclassified";
+export type KnownFutureOutflow = { transactionId: string, effectiveDate: string, accountId: string, transferAccountId: string | null, amount: number, bucketId: string | null, treatment: OutflowTreatment, obligationId: string | null, scheduleOccurrenceId: string | null, };
+export type HistoryRefund = { date: string, amount: number, };
+export type HistoryExpense = { transactionId: string, date: string, amount: number, bucketId: string | null, refunds: Array<HistoryRefund>, };
+export type PendingAllocation = { transactionId: string, reserveId: string, earmarkId: string | null, effectiveDate: string, amount: number, };
+export type AccountBalance = { accountId: string, amount: number, };
+export type ForecastSnapshot = { asOf: string, context: ForecastContext, state: ForecastState, balances: Array<AccountBalance>, history: Array<HistoryExpense>, futureOutflows: Array<KnownFutureOutflow>, scheduled: ScheduledExpansion, pendingAllocations: Array<PendingAllocation>, unbackedReserveIds: Array<string>,
+/**
+ * Latest effective receipt among horizon-eligible sources, if any.
+ */
+lastReceiptDate: string | null, contentRevision: number, };
+export type DeductionKind = "bill" | "schedule" | "transaction";
+export type ForecastDeduction = { id: string, kind: DeductionKind, date: string, amount: number, bucketId: string | null, treatment: OutflowTreatment, };
+export type DailyCumulative = { date: string, cumulative: number, };
+export type ForecastTimeline = { intervalStart: string, provisional: boolean, intervalSpendToDate: number, dailyCumulative: Array<DailyCumulative>, reference: number, predictedAdditional: number | null, projectedEndpoint: number | null, };
+export type BucketShare = { bucketId: string | null,
+/**
+ * Exact rationals travel as decimal strings; display rounding never feeds P.
+ */
+historicalWeight: string, intervalNumerator: string, denominator: string, reserveOffset: number, obligationOffset: number, additional: number, };
+export type ForecastResult = { context: ForecastContext, balances: Array<AccountBalance>, obligations: Array<ForecastDeduction>, protectedReserves: number, buffer: number, available: number | null, predictedAdditional: number | null, predictedRemainder: number | null, medianWeeklyTwice: string | null, baselineInterval: number | null, sampleWeeks: number, bucketBreakdown: Array<BucketShare>, notices: Array<string>, timeline: ForecastTimeline | null, };
+export type ForecastEvaluation = { official: ForecastResult, draftScenario: ForecastResult | null, unquantifiedDraftIds: Array<string>, sourceRevision: number, };
 export type Bucket = { id: string, name: string, is_system: number, budgetable: number, rollover_enabled: number, sort_order: number, created_at: string, updated_at: string, };
 export type Tag = { id: string, type_id: string, name: string, is_system: number, sort_order: number, created_at: string, updated_at: string, };
 export type TagDeleteInfo = { affected_count: number, affected_total: number, };

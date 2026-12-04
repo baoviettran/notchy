@@ -4,5 +4,7 @@ export type {
 	BillEarmark, ObligationSettlement, ForecastState, SaveSettingsInput, SaveCoverageInput, SetExceptionalInput,
 	SaveSourceInput, EnrollScheduleInput, IncomeAction, IncomeResolution, SaveObligationInput, SettleObligationInput,
 	EntityIdInput, SaveReserveInput, AllocateReserveInput, SaveBillEarmarkInput, ForecastChange, ForecastMutation,
-	ForecastMutationResult
+	ForecastMutationResult, ForecastReason, ForecastContext, ScheduledObligation, ScheduledExpansion, OutflowTreatment,
+	KnownFutureOutflow, HistoryRefund, HistoryExpense, PendingAllocation, AccountBalance, ForecastSnapshot, DeductionKind,
+	ForecastDeduction, DailyCumulative, ForecastTimeline, BucketShare, ForecastResult, ForecastEvaluation
 } from '$lib/native/contracts.generated';

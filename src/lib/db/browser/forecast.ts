@@ -5,6 +5,7 @@ import type { ForecastMutation } from '$lib/forecast/types';
 import { AppError, NativeAppError } from '$lib/errors';
 import { todayIso } from '$lib/utils/date';
 import * as repo from './repos/forecast';
+import { evaluateForecast } from './repos/forecast-evaluate';
 
 export class BrowserForecastOps implements ForecastOps {
 	constructor(private readonly db: DatabaseService) {}
@@ -17,4 +18,5 @@ export class BrowserForecastOps implements ForecastOps {
 	}
 	read() { return this.call(() => repo.loadForecastState(this.db, todayIso())); }
 	mutate(input: ForecastMutation, options?: MutationOptions) { return this.call(() => repo.mutateForecast(this.db, input, todayIso(), options)); }
+	evaluate(includeDrafts: boolean) { return this.call(() => evaluateForecast(this.db, todayIso(), includeDrafts)); }
 }

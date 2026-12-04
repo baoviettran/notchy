@@ -374,3 +374,185 @@ pub struct ForecastContext {
     pub days: i64,
     pub reason: ForecastReason,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum OutflowTreatment {
+    Ordinary,
+    Exceptional,
+    Scheduled,
+    Unclassified,
+}
+
+/// A recorded transaction leaving selected cash after `asOf` and by the horizon.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct KnownFutureOutflow {
+    pub transaction_id: String,
+    pub effective_date: String,
+    pub account_id: String,
+    pub transfer_account_id: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub bucket_id: Option<String>,
+    pub treatment: OutflowTreatment,
+    pub obligation_id: Option<String>,
+    pub schedule_occurrence_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryRefund {
+    pub date: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+/// An eligible posted expense (section 8 filter) with its linked refunds to date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryExpense {
+    pub transaction_id: String,
+    pub date: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub bucket_id: Option<String>,
+    pub refunds: Vec<HistoryRefund>,
+}
+
+/// A pending (future-dated) reserve allocation: still inside the reserve's
+/// remaining amount today, but its transaction is already a future outflow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingAllocation {
+    pub transaction_id: String,
+    pub reserve_id: String,
+    pub earmark_id: Option<String>,
+    pub effective_date: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountBalance {
+    pub account_id: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+/// Every input of one evaluation, read in a single SQLite read transaction.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastSnapshot {
+    pub as_of: String,
+    pub context: ForecastContext,
+    pub state: ForecastState,
+    pub balances: Vec<AccountBalance>,
+    pub history: Vec<HistoryExpense>,
+    pub future_outflows: Vec<KnownFutureOutflow>,
+    pub scheduled: ScheduledExpansion,
+    pub pending_allocations: Vec<PendingAllocation>,
+    pub unbacked_reserve_ids: Vec<String>,
+    /// Latest effective receipt among horizon-eligible sources, if any.
+    pub last_receipt_date: Option<String>,
+    #[ts(type = "number")]
+    pub content_revision: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum DeductionKind {
+    Bill,
+    Schedule,
+    Transaction,
+}
+
+/// One C component with a stable id (`bill:<id>`, `schedule:<id>:<date>`, `transaction:<id>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastDeduction {
+    pub id: String,
+    pub kind: DeductionKind,
+    pub date: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub bucket_id: Option<String>,
+    pub treatment: OutflowTreatment,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyCumulative {
+    pub date: String,
+    #[ts(type = "number")]
+    pub cumulative: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastTimeline {
+    pub interval_start: String,
+    pub provisional: bool,
+    #[ts(type = "number")]
+    pub interval_spend_to_date: i64,
+    pub daily_cumulative: Vec<DailyCumulative>,
+    #[ts(type = "number")]
+    pub reference: i64,
+    #[ts(type = "number | null")]
+    pub predicted_additional: Option<i64>,
+    #[ts(type = "number | null")]
+    pub projected_endpoint: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BucketShare {
+    pub bucket_id: Option<String>,
+    /// Exact rationals travel as decimal strings; display rounding never feeds P.
+    pub historical_weight: String,
+    pub interval_numerator: String,
+    pub denominator: String,
+    #[ts(type = "number")]
+    pub reserve_offset: i64,
+    #[ts(type = "number")]
+    pub obligation_offset: i64,
+    #[ts(type = "number")]
+    pub additional: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastResult {
+    pub context: ForecastContext,
+    pub balances: Vec<AccountBalance>,
+    pub obligations: Vec<ForecastDeduction>,
+    #[ts(type = "number")]
+    pub protected_reserves: i64,
+    #[ts(type = "number")]
+    pub buffer: i64,
+    #[ts(type = "number | null")]
+    pub available: Option<i64>,
+    #[ts(type = "number | null")]
+    pub predicted_additional: Option<i64>,
+    #[ts(type = "number | null")]
+    pub predicted_remainder: Option<i64>,
+    pub median_weekly_twice: Option<String>,
+    #[ts(type = "number | null")]
+    pub baseline_interval: Option<i64>,
+    #[ts(type = "number")]
+    pub sample_weeks: i64,
+    pub bucket_breakdown: Vec<BucketShare>,
+    pub notices: Vec<String>,
+    pub timeline: Option<ForecastTimeline>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastEvaluation {
+    pub official: ForecastResult,
+    pub draft_scenario: Option<ForecastResult>,
+    pub unquantified_draft_ids: Vec<String>,
+    #[ts(type = "number")]
+    pub source_revision: i64,
+}

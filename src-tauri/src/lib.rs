@@ -101,6 +101,7 @@ pub fn run() {
             draft_submit,
             forecast_read,
             forecast_mutate,
+            forecast_evaluate,
             transaction_create,
             transaction_create_batch,
             transaction_update,
