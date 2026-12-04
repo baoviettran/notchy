@@ -37,13 +37,13 @@ pub(crate) fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
 }
 
 /// Epoch days for an already validated `YYYY-MM-DD` date.
-pub(crate) fn iso_to_days(date: &crate::database::types::IsoDate) -> i64 {
+pub fn iso_to_days(date: &crate::database::types::IsoDate) -> i64 {
     let parts: Vec<i64> = date.as_str().split('-').map(|v| v.parse().unwrap_or(0)).collect();
     days_from_civil(parts[0], parts[1] as u32, parts[2] as u32)
 }
 
 /// `YYYY-MM-DD` for a count of days since the Unix epoch.
-pub(crate) fn days_to_iso(days: i64) -> String {
+pub fn days_to_iso(days: i64) -> String {
     let (year, month, day) = civil_from_days(days);
     format!("{year:04}-{month:02}-{day:02}")
 }

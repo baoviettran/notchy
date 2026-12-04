@@ -11,7 +11,7 @@ import { createTestDb } from './helpers/test-db';
 
 type Db = ReturnType<typeof createTestDb>;
 type Step = { sql?: string; replayOf?: number; today?: string; kind?: string; payload?: unknown; expect: string; expectedRevision?: number; operationId?: string };
-type Case = { name: string; steps: Step[]; asOf: string; state: unknown };
+type Case = { name: string; steps: Step[]; asOf: string; state: unknown; evaluation: unknown };
 const fixture = JSON.parse(
 	readFileSync(fileURLToPath(new URL('../fixtures/forecast-domain-cases.json', import.meta.url)), 'utf8')
 ) as { seed: string[]; cases: Case[] };
@@ -52,7 +52,7 @@ describe('browser forecast adapter replays the native fixture', () => {
 		const db = createTestDb();
 		await runMigrations(db, migrations);
 		for (const statement of fixture.seed) await db.execute(statement);
-		const { state: _state, ...stepsOnly } = testCase;
+		const { state: _state, evaluation: _evaluation, ...stepsOnly } = testCase;
 		const caseText = JSON.stringify(stepsOnly);
 		const sent: Array<{ operationId: string; request: ForecastMutation; today: string; result: ForecastMutationResult | null } | null> = [];
 		for (const [index, step] of testCase.steps.entries()) {

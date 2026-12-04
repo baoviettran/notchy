@@ -57,7 +57,7 @@ fn bill(conn: &mut Connection, id: &str, amount: i64, due: &str) {
 }
 fn evaluate(name: &str, conn: &Connection, as_of: &str) -> ForecastResult {
     let snapshot = load_forecast_snapshot(conn, &date(as_of)).unwrap();
-    let result = calculate_available(&snapshot).unwrap();
+    let result = evaluate_snapshot(&snapshot).unwrap();
     BLESSED.lock().unwrap().push((name.to_owned(), json!({ "name": name, "snapshot": snapshot, "result": result })));
     result
 }
@@ -250,10 +250,11 @@ fn rejects_aggregate_overflow_beyond_safe_integers() {
 fn zz_shared_fixture_matches_native() {
     // Runs after the scenarios above in the default alphabetical order within one thread pool;
     // re-evaluates every committed snapshot so the TS twin and native agree.
+    if std::env::var("FORECAST_BLESS").is_ok() { return; }
     let fixture: Value = serde_json::from_str(&std::fs::read_to_string(FIXTURE).unwrap_or_else(|_| "{\"cases\":[]}".into())).unwrap();
     for case in fixture["cases"].as_array().unwrap() {
         let snapshot: ForecastSnapshot = serde_json::from_value(case["snapshot"].clone()).unwrap();
-        let result = serde_json::to_value(calculate_available(&snapshot).unwrap()).unwrap();
+        let result = serde_json::to_value(evaluate_snapshot(&snapshot).unwrap()).unwrap();
         assert_eq!(result, case["result"], "{}", case["name"]);
     }
 }
@@ -266,4 +267,152 @@ fn zzz_bless_shared_fixture() {
     cases.sort_by(|a, b| a.0.cmp(&b.0));
     let fixture = json!({ "version": 1, "cases": cases.into_iter().map(|(_, case)| case).collect::<Vec<_>>() });
     std::fs::write(FIXTURE, serde_json::to_string_pretty(&fixture).unwrap() + "\n").unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// Task 8: weekly-median prediction
+// ---------------------------------------------------------------------------
+
+/// Mondays before the current week of 2026-10-12 (itself a Monday): week 1 is the newest.
+fn monday(weeks_back: i64) -> String {
+    use notchy_lib::database::domains::civil_date::{days_to_iso, iso_to_days};
+    days_to_iso(iso_to_days(&date("2026-10-12")) - weeks_back * 7)
+}
+/// `weeks[i]` lists (tag, amount) for week `weeks.len() - i` back, oldest first;
+/// the newest `covered` weeks are confirmed complete. Pay keeps B at `balance`.
+fn history_db(horizon: &str, balance: i64, weeks: &[Vec<(&str, i64)>], covered: i64) -> Connection {
+    let mut conn = db();
+    for (tag, bucket) in [("food", "bucket_essentials"), ("fun", "bucket_learning"), ("save", "bucket_saving")] {
+        conn.execute("INSERT INTO category_tags (id,type_id,name,created_at,updated_at) VALUES (?1,?2,?1,'x','x')", [tag, bucket]).unwrap();
+    }
+    apply(&mut conn, "save-settings", json!({ "selectedAccountIds": ["bank", "cash"], "buffer": 0 }));
+    apply(&mut conn, "save-source", json!({ "id": SRC, "name": "Salary", "amount": 9_000_000, "accountId": "bank",
+        "frequency": "monthly", "anchorDate": horizon, "endDate": null, "enabled": true, "fundsSpending": true }));
+    let mut spent = 0;
+    for (index, week) in weeks.iter().enumerate() {
+        let on = monday(weeks.len() as i64 - index as i64);
+        for (n, (tag, amount)) in week.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO transactions (id,kind,date,amount,account_id,tag_id,created_at,updated_at) VALUES (?1,'expense',?2,?3,'bank',?4,'x','x')",
+                rusqlite::params![format!("w{index}-{n}"), on, amount, tag],
+            ).unwrap();
+            spent += amount;
+        }
+    }
+    tx(&conn, "pay", "income", "bank", balance + spent, "2026-07-01");
+    if covered > 0 {
+        apply(&mut conn, "save-coverage", json!({ "ranges": [{ "from": monday(covered), "through": "2026-10-11", "complete": true }] }));
+    }
+    conn
+}
+fn flat(weeks: usize, tag: &'static str, amount: i64) -> Vec<Vec<(&'static str, i64)>> {
+    (0..weeks).map(|_| vec![(tag, amount)]).collect()
+}
+
+#[test]
+fn predicts_ten_days_from_weekly_median() {
+    let conn = history_db("2026-10-22", 2_000_000, &flat(12, "food", 700_000), 12);
+    let result = evaluate("median 700k D=10", &conn, "2026-10-12");
+    assert_eq!(result.context.reason, ForecastReason::Ready);
+    assert_eq!((result.sample_weeks, result.median_weekly_twice.as_deref()), (12, Some("1400000")));
+    assert_eq!(result.available, Some(2_000_000));
+    assert_eq!(result.baseline_interval, Some(1_000_000));
+    assert_eq!(result.predicted_remainder, Some(1_000_000));
+    let timeline = result.timeline.unwrap();
+    assert_eq!(timeline.predicted_additional, Some(1_000_000));
+    assert_eq!(timeline.projected_endpoint, Some(timeline.interval_spend_to_date + 1_000_000));
+}
+
+#[test]
+fn seven_covered_weeks_are_history_incomplete_but_keep_available() {
+    let conn = history_db("2026-10-22", 2_000_000, &flat(12, "food", 700_000), 7);
+    let result = evaluate("seven covered weeks", &conn, "2026-10-12");
+    assert_eq!((result.context.reason, result.available, result.predicted_remainder), (ForecastReason::HistoryIncomplete, Some(2_000_000), None));
+    assert_eq!(result.sample_weeks, 7);
+    assert!(result.timeline.unwrap().predicted_additional.is_none());
+}
+
+#[test]
+fn eight_covered_zero_weeks_predict_a_true_zero() {
+    let conn = history_db("2026-10-22", 2_000_000, &[], 8);
+    let result = evaluate("eight zero weeks", &conn, "2026-10-12");
+    assert_eq!((result.sample_weeks, result.predicted_additional, result.predicted_remainder), (8, Some(0), Some(2_000_000)));
+    assert!(result.notices.is_empty());
+}
+
+#[test]
+fn only_the_last_twelve_calendar_weeks_count() {
+    let mut weeks = flat(14, "food", 700_000);
+    weeks[0] = vec![("food", 9_000_000)];
+    weeks[1] = vec![("food", 9_000_000)];
+    let conn = history_db("2026-10-22", 2_000_000, &weeks, 14);
+    let result = evaluate("window ignores older weeks", &conn, "2026-10-12");
+    assert_eq!((result.sample_weeks, result.median_weekly_twice.as_deref()), (12, Some("1400000")));
+}
+
+#[test]
+fn reserve_and_ordinary_bill_offsets_match_the_spec_example() {
+    let mut conn = history_db("2026-10-19", 2_000_000, &flat(12, "food", 700_000), 12);
+    apply(&mut conn, "save-reserve", json!({ "id": RESERVE, "name": "Groceries", "accountId": "bank", "bucketId": "bucket_essentials", "amount": 400_000 }));
+    let reserved = evaluate("D=7 reserve offset", &conn, "2026-10-12");
+    assert_eq!((reserved.available, reserved.predicted_remainder), (Some(1_600_000), Some(1_300_000)));
+
+    let mut conn = history_db("2026-10-19", 2_000_000, &flat(12, "food", 700_000), 12);
+    apply(&mut conn, "save-obligation", json!({ "id": BILL, "name": "Market", "kind": "expense", "accountId": "bank", "transferAccountId": null,
+        "amount": 400_000, "dueDate": "2026-10-15", "bucketId": "bucket_essentials", "treatment": "ordinary" }));
+    let billed = evaluate("D=7 ordinary bill offset", &conn, "2026-10-12");
+    assert_eq!((billed.available, billed.predicted_remainder), (Some(1_600_000), Some(1_300_000)));
+
+    let mut conn = history_db("2026-10-19", 2_000_000, &flat(12, "food", 700_000), 12);
+    apply(&mut conn, "save-obligation", json!({ "id": BILL, "name": "Market", "kind": "expense", "accountId": "bank", "transferAccountId": null,
+        "amount": 400_000, "dueDate": "2026-10-19", "bucketId": "bucket_essentials", "treatment": "ordinary" }));
+    let receipt_day = evaluate("D=7 receipt-day bill is additional", &conn, "2026-10-12");
+    assert_eq!((receipt_day.available, receipt_day.predicted_remainder), (Some(1_600_000), Some(900_000)));
+}
+
+#[test]
+fn rotating_buckets_use_the_aggregate_median() {
+    let tags = ["food", "fun", "save"];
+    let weeks: Vec<Vec<(&str, i64)>> = (0..12).map(|i| vec![(tags[i % 3], 700_000)]).collect();
+    let result = evaluate("rotating buckets", &history_db("2026-10-22", 2_000_000, &weeks, 12), "2026-10-12");
+    assert_eq!(result.baseline_interval, Some(1_000_000));
+    assert_eq!(result.bucket_breakdown.len(), 3);
+    assert_eq!(result.bucket_breakdown.iter().map(|b| b.additional).sum::<i64>(), 1_000_000);
+    assert!(result.bucket_breakdown.iter().all(|b| b.additional > 0));
+}
+
+#[test]
+fn rounds_once_after_summing_exact_numerators() {
+    // Totals 100 (x4) and 101 (x4): M2 = 201, so V = ceil(2010 / 14) = 144.
+    let weeks: Vec<Vec<(&str, i64)>> = (0..8).map(|i| if i < 4 { vec![("food", 67), ("fun", 33)] } else { vec![("food", 34), ("fun", 33), ("save", 34)] }).collect();
+    let result = evaluate("half-unit median and fractional weights", &history_db("2026-10-22", 1_000, &weeks, 8), "2026-10-12");
+    assert_eq!((result.median_weekly_twice.as_deref(), result.baseline_interval, result.predicted_additional), (Some("201"), Some(144), Some(144)));
+    assert_eq!(result.bucket_breakdown.iter().map(|b| b.additional).sum::<i64>(), 144);
+    assert_eq!(result.predicted_remainder, Some(1_000 - 144));
+}
+
+#[test]
+fn sparse_spending_with_a_zero_median_gets_a_notice() {
+    let weeks: Vec<Vec<(&str, i64)>> = (0..8).map(|i| if i % 3 == 0 { vec![("food", 500_000)] } else { vec![] }).collect();
+    let result = evaluate("sparse zero median", &history_db("2026-10-22", 2_000_000, &weeks, 8), "2026-10-12");
+    assert_eq!((result.predicted_additional, result.median_weekly_twice.as_deref()), (Some(0), Some("0")));
+    assert_eq!(result.notices, vec!["zero-median-with-spending".to_owned()]);
+}
+
+#[test]
+fn excluded_spending_and_linked_refunds_shape_weekly_totals() {
+    let mut conn = history_db("2026-10-22", 2_000_000, &flat(12, "food", 700_000), 12);
+    tx(&conn, "tv", "expense", "bank", 5_000_000, &monday(1));
+    tx(&conn, "tv-cash", "income", "bank", 5_000_000, &monday(1));
+    apply(&mut conn, "set-exceptional", json!({ "transactionId": "tv", "exceptional": true }));
+    transfer(&conn, "to-saving", "bank", "saving", 3_000_000, &monday(2));
+    tx(&conn, "to-saving-back", "income", "bank", 3_000_000, &monday(2));
+    for week in 1..=6 {
+        conn.execute("INSERT INTO transactions (id,kind,date,amount,account_id,refund_of_id,created_at,updated_at) VALUES (?1,'refund','2026-10-12',900000,'bank',?2,'x','x')",
+            rusqlite::params![format!("r{week}"), format!("w{}-0", 12 - week)]).unwrap();
+    }
+    let result = evaluate("exclusions and refunds", &conn, "2026-10-12");
+    // Six weeks refunded to zero (floored, excess refund is cash only), six at 700k: M2 = 0 + 700k.
+    assert_eq!(result.median_weekly_twice.as_deref(), Some("700000"));
+    assert_eq!(result.baseline_interval, Some(500_000));
 }

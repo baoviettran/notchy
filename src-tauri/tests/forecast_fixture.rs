@@ -33,10 +33,7 @@ fn is_ulid(text: &str) -> bool {
     text.len() == 26 && text.bytes().all(|b| b.is_ascii_digit() || (b.is_ascii_uppercase() && !b"ILOU".contains(&b)))
 }
 
-/// Ids minted during replay differ per run: occurrences become their natural
-/// key and any other ULID the case never mentions becomes `$generated`.
-fn normalize(state: &ForecastState, case_text: &str) -> Value {
-    let mut value = serde_json::to_value(state).unwrap();
+fn scrub_generated(mut value: Value, case_text: &str) -> Value {
     fn scrub(value: &mut Value, case_text: &str) {
         match value {
             Value::String(text) if is_ulid(text) && !case_text.contains(text.as_str()) => *text = "$generated".into(),
@@ -46,6 +43,14 @@ fn normalize(state: &ForecastState, case_text: &str) -> Value {
         }
     }
     scrub(&mut value, case_text);
+    value
+}
+
+/// Ids minted during replay differ per run: occurrences become their natural
+/// key and any other ULID the case never mentions becomes `$generated`.
+fn normalize(state: &ForecastState, case_text: &str) -> Value {
+    let mut value = serde_json::to_value(state).unwrap();
+    value = scrub_generated(value, case_text);
     for occurrence in value["occurrences"].as_array_mut().unwrap() {
         let key = format!("$occ:{}:{}", occurrence["sourceId"].as_str().unwrap(), occurrence["originalDate"].as_str().unwrap());
         occurrence["id"] = json!(key);
@@ -62,6 +67,7 @@ fn native_replay_matches_the_shared_forecast_fixture() {
         let name = case["name"].as_str().unwrap().to_owned();
         let mut steps_only = case.clone();
         steps_only.as_object_mut().unwrap().remove("state");
+        steps_only.as_object_mut().unwrap().remove("evaluation");
         let case_text = steps_only.to_string();
         let mut conn = Connection::open_in_memory().unwrap();
         run_migrations(&mut conn, 10, FailurePoint::None).unwrap();
@@ -94,11 +100,15 @@ fn native_replay_matches_the_shared_forecast_fixture() {
             }
             sent.push(Some((op, request, outcome.ok())));
         }
-        let state = normalize(&load_forecast_state(&conn, &date(case["asOf"].as_str().unwrap())).unwrap(), &case_text);
+        let as_of = date(case["asOf"].as_str().unwrap());
+        let state = normalize(&load_forecast_state(&conn, &as_of).unwrap(), &case_text);
+        let evaluation = scrub_generated(serde_json::to_value(evaluate_forecast(&conn, &as_of, false).unwrap()).unwrap(), &case_text);
         if bless {
             case["state"] = state;
+            case["evaluation"] = evaluation;
         } else {
             assert_eq!(state, case["state"], "{name}: run FORECAST_BLESS=1 after an intended change");
+            assert_eq!(evaluation, case["evaluation"], "{name}: evaluation drifted; run FORECAST_BLESS=1 after an intended change");
         }
     }
     if bless {

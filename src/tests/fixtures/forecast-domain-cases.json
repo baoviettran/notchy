@@ -2,6 +2,41 @@
   "cases": [
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 0
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 6,
+        "unquantifiedDraftIds": []
+      },
       "name": "settings, coverage and exceptional flags",
       "state": {
         "billEarmarks": [],
@@ -106,6 +141,62 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": 1950000,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 2000000
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 29,
+            "horizon": "2026-11-10",
+            "reason": "history-incomplete"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": {
+            "dailyCumulative": [
+              {
+                "cumulative": 0,
+                "date": "2026-10-10"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-11"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-12"
+              }
+            ],
+            "intervalSpendToDate": 0,
+            "intervalStart": "2026-10-10",
+            "predictedAdditional": null,
+            "projectedEndpoint": null,
+            "provisional": false,
+            "reference": 1950000
+          }
+        },
+        "sourceRevision": 7,
+        "unquantifiedDraftIds": []
+      },
       "name": "income confirmation replays once",
       "state": {
         "billEarmarks": [],
@@ -221,6 +312,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 0
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "receipt-due"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 5,
+        "unquantifiedDraftIds": []
+      },
       "name": "future-dated income is never inferred as received",
       "state": {
         "billEarmarks": [],
@@ -310,6 +436,118 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": 650000,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 700000
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 2,
+            "horizon": "2026-10-14",
+            "reason": "history-incomplete"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": {
+            "dailyCumulative": [
+              {
+                "cumulative": 0,
+                "date": "2026-09-26"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-27"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-28"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-29"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-30"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-01"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-02"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-03"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-04"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-05"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-06"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-07"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-08"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-09"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-10"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-11"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-12"
+              }
+            ],
+            "intervalSpendToDate": 0,
+            "intervalStart": "2026-09-26",
+            "predictedAdditional": null,
+            "projectedEndpoint": null,
+            "provisional": false,
+            "reference": 650000
+          }
+        },
+        "sourceRevision": 12,
+        "unquantifiedDraftIds": []
+      },
       "name": "create, reschedule and skip income",
       "state": {
         "billEarmarks": [],
@@ -482,6 +720,174 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": -50000,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 0
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 3,
+            "horizon": "2026-10-15",
+            "reason": "history-incomplete"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": {
+            "dailyCumulative": [
+              {
+                "cumulative": 0,
+                "date": "2026-09-12"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-13"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-14"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-15"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-16"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-17"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-18"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-19"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-20"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-21"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-22"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-23"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-24"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-25"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-26"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-27"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-28"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-29"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-09-30"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-01"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-02"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-03"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-04"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-05"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-06"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-07"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-08"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-09"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-10"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-11"
+              },
+              {
+                "cumulative": 0,
+                "date": "2026-10-12"
+              }
+            ],
+            "intervalSpendToDate": 0,
+            "intervalStart": "2026-09-12",
+            "predictedAdditional": null,
+            "projectedEndpoint": null,
+            "provisional": true,
+            "reference": -50000
+          }
+        },
+        "sourceRevision": 5,
+        "unquantifiedDraftIds": []
+      },
       "name": "enrolled schedule stops auto-posting",
       "state": {
         "billEarmarks": [],
@@ -552,6 +958,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": -150000
+            },
+            {
+              "accountId": "cash",
+              "amount": -100000
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 6,
+        "unquantifiedDraftIds": []
+      },
       "name": "bills settle explicitly and cancel",
       "state": {
         "billEarmarks": [],
@@ -705,6 +1146,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 0
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 0,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 5,
+        "unquantifiedDraftIds": []
+      },
       "name": "bill cancellation stops committing cash",
       "state": {
         "billEarmarks": [],
@@ -788,6 +1264,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 2850000
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 350000,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 9,
+        "unquantifiedDraftIds": []
+      },
       "name": "reserves, earmarks and hold consumption",
       "state": {
         "billEarmarks": [
@@ -958,6 +1469,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 0
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 500000,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 7,
+        "unquantifiedDraftIds": []
+      },
       "name": "released earmarks return to the reserve",
       "state": {
         "billEarmarks": [
@@ -1096,6 +1642,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": -250000
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 250000,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 13,
+        "unquantifiedDraftIds": []
+      },
       "name": "links follow refunds, deletes and edits",
       "state": {
         "billEarmarks": [
@@ -1276,6 +1857,41 @@
     },
     {
       "asOf": "2026-10-12",
+      "evaluation": {
+        "draftScenario": null,
+        "official": {
+          "available": null,
+          "balances": [
+            {
+              "accountId": "bank",
+              "amount": 0
+            },
+            {
+              "accountId": "cash",
+              "amount": 0
+            }
+          ],
+          "baselineInterval": null,
+          "bucketBreakdown": [],
+          "buffer": 50000,
+          "context": {
+            "asOf": "2026-10-12",
+            "days": 0,
+            "horizon": null,
+            "reason": "no-source"
+          },
+          "medianWeeklyTwice": null,
+          "notices": [],
+          "obligations": [],
+          "predictedAdditional": null,
+          "predictedRemainder": null,
+          "protectedReserves": 500000,
+          "sampleWeeks": 0,
+          "timeline": null
+        },
+        "sourceRevision": 4,
+        "unquantifiedDraftIds": []
+      },
       "name": "deselecting a backing account is refused",
       "state": {
         "billEarmarks": [],
