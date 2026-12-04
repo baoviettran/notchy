@@ -441,5 +441,58 @@ describe('durable drafts on the capture form', () => {
 		const [active] = drafts.filter(d => d.decoding === 'supported');
 		expect(active.payload).toMatchObject({ amount: '25k', payee: 'Cafe', parsingLocale: 'vi', currency: 'VND' });
 	});
-});
 
+	describe('forecast links', () => {
+		const BILL = '01JB000000000000000000B111';
+		async function seedBill(accountId: string): Promise<void> {
+			const state = await client().forecast.read();
+			await client().forecast.mutate({
+				expectedRevision: state.contentRevision, kind: 'save-obligation',
+				payload: { id: BILL, name: 'Rent', kind: 'expense', accountId, transferAccountId: null, amount: 1_000_000,
+					dueDate: '2026-10-30', bucketId: null, treatment: 'exceptional' }
+			});
+		}
+
+		it('does settle the chosen bill when a new expense is saved', async () => {
+			await client().meta.set('currency', 'VND');
+			settingsState.currency = 'VND';
+			const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+			accounts.items = [{ id: accountId, name: 'Cash', balance: 0 }] as unknown as AccountWithBalance[];
+			await seedBill(accountId);
+			render(TransactionForm, { mode: 'full' });
+			await waitFor(() => expect(screen.getByLabelText('Forecast link')).toBeInTheDocument());
+			await fireEvent.input(screen.getByLabelText('Amount'), { target: { value: '400000' } });
+			await fireEvent.change(screen.getByLabelText('Account'), { target: { value: accountId } });
+			await fireEvent.change(screen.getByLabelText('Forecast link'), { target: { value: `bill:${BILL}` } });
+			await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+			await waitFor(async () => expect(await draftTableCount(dbState.db)).toBe(1));
+			const settled = await (dbState.db as { query: (sql: string) => Promise<{ amount: number }[]> }).query('SELECT amount FROM obligation_settlements');
+			expect(settled).toEqual([{ amount: 400_000 }]);
+		});
+
+		it('does resume a linked draft with its link selected', async () => {
+			const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+			accounts.items = [{ id: accountId, name: 'Cash', balance: 0 }] as unknown as AccountWithBalance[];
+			await seedBill(accountId);
+			const id = ulid();
+			await client().drafts.upsert({
+				id, expectedRevision: 0,
+				payload: payloadFixture({ accountId, version: 2, forecastLinks: { obligationId: BILL, reserveId: null, allocatedAmount: '', treatment: 'ordinary' } })
+			});
+			render(TransactionForm, { draftId: id });
+			await waitFor(() => expect(screen.getByLabelText('Forecast link')).toHaveValue(`bill:${BILL}`));
+		});
+
+		it('hides forecast links while editing a posted transaction', async () => {
+			const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+			await seedBill(accountId);
+			const txId = await client().transactions.create({ kind: 'expense', date: '2026-10-20', amount: 5, account_id: accountId,
+				tag_id: null });
+			const existing = await client().transactions.get(txId);
+			render(TransactionForm, { existing });
+			await waitFor(() => expect(screen.getByLabelText('Amount')).toBeInTheDocument());
+			await new Promise((r) => setTimeout(r, 50));
+			expect(screen.queryByLabelText('Forecast link')).toBeNull();
+		});
+	});
+});

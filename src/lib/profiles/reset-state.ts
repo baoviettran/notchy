@@ -6,6 +6,7 @@ import { transactions } from '$lib/stores/transactions.svelte';
 import { categories } from '$lib/stores/categories.svelte';
 import { budgets } from '$lib/stores/budgets.svelte';
 import { goals } from '$lib/stores/goals.svelte';
+import { forecast } from '$lib/stores/forecast.svelte';
 import { debts } from '$lib/stores/debts.svelte';
 import { schedules } from '$lib/stores/schedules.svelte';
 import { rules } from '$lib/stores/rules.svelte';
@@ -34,6 +35,7 @@ export function resetProfileState(_session: ProfileSession | null): void {
 	categories.buckets = []; categories.tags = []; categories.lastUsedBucketId = null;
 	budgets.items = []; budgets.toBudget = null; budgets.hasAllocations = false; budgets.month = monthKey(new Date());
 	goals.items = [];
+	forecast.reset();
 	debts.i_owe = []; debts.owed_to_me = [];
 	schedules.items = []; rules.items = [];
 	reportsStore.netWorth = []; reportsStore.trend = []; reportsStore.categoryTrend = [];

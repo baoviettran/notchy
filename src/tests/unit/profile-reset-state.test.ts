@@ -3,6 +3,7 @@ const mocks = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock('$lib/db', () => ({ getDb: mocks.getDb }));
 import { accounts } from '$lib/stores/accounts.svelte';
 import { transactions } from '$lib/stores/transactions.svelte';
+import { forecast } from '$lib/stores/forecast.svelte';
 import { resetProfileState } from '$lib/profiles/reset-state';
 
 describe('profile state reset', () => {
@@ -18,5 +19,13 @@ describe('profile state reset', () => {
 		release([{ id: 'late A' }]);
 		await pending;
 		expect(accounts.items).toEqual([]);
+	});
+
+	it('drops the previous profile forecast', () => {
+		forecast.evaluation = { official: {} } as never;
+		forecast.state = { contentRevision: 3 } as never;
+		resetProfileState({ profileId: 'B', generation: 'b2' });
+		expect(forecast.evaluation).toBeNull();
+		expect(forecast.state).toBeNull();
 	});
 });
