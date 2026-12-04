@@ -17,6 +17,7 @@ pub mod income;
 pub mod median;
 pub mod obligations;
 pub mod reserves;
+pub mod scenario;
 pub mod snapshot;
 pub mod types;
 pub use types::*;
@@ -28,11 +29,11 @@ pub fn evaluate_snapshot(snapshot: &ForecastSnapshot) -> DbResult<ForecastResult
     median::predict_weekly_spending(snapshot, calculate_available(snapshot)?)
 }
 
-/// Official figures from one snapshot. Draft scenarios join in Task 9.
-pub fn evaluate_forecast(conn: &Connection, as_of: &IsoDate, _include_drafts: bool) -> DbResult<ForecastEvaluation> {
-    let snapshot = load_forecast_snapshot(conn, as_of)?;
-    let official = evaluate_snapshot(&snapshot)?;
-    Ok(ForecastEvaluation { official, draft_scenario: None, unquantified_draft_ids: Vec::new(), source_revision: snapshot.content_revision })
+pub use scenario::evaluate_with_drafts;
+
+/// Official figures and the optional draft scenario from one snapshot.
+pub fn evaluate_forecast(conn: &Connection, as_of: &IsoDate, include_drafts: bool) -> DbResult<ForecastEvaluation> {
+    evaluate_with_drafts(&load_forecast_snapshot(conn, as_of)?, include_drafts)
 }
 
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;

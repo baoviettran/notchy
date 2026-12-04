@@ -2,6 +2,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use std::collections::BTreeMap;
+
+use crate::database::domains::drafts::{DraftBaseline, DraftRecord};
 use crate::database::types::{NewTransaction, ScheduleFrequency};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -456,6 +459,14 @@ pub struct ForecastSnapshot {
     pub unbacked_reserve_ids: Vec<String>,
     /// Latest effective receipt among horizon-eligible sources, if any.
     pub last_receipt_date: Option<String>,
+    /// Active drafts with the current baseline of every edited original, so a
+    /// scenario can detect a stale edit without a second read.
+    pub drafts: Vec<DraftRecord>,
+    pub draft_baselines: Vec<DraftBaseline>,
+    /// Originals already settling a bill or funding a reserve.
+    pub linked_transaction_ids: Vec<String>,
+    pub tag_buckets: BTreeMap<String, String>,
+    pub account_ids: Vec<String>,
     #[ts(type = "number")]
     pub content_revision: i64,
 }

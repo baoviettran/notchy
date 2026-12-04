@@ -1233,6 +1233,8 @@ pub fn generate_bindings() -> String {
     push_decl(&mut out, DraftBaseline::decl(&cfg));
     push_decl(&mut out, DraftSurface::decl(&cfg));
     push_decl(&mut out, DraftMode::decl(&cfg));
+    push_decl(&mut out, DraftTreatment::decl(&cfg));
+    push_decl(&mut out, DraftForecastLinks::decl(&cfg));
     push_decl(&mut out, DraftPayloadV1::decl(&cfg));
     push_decl(&mut out, DraftPayloadEnvelope::decl(&cfg));
     push_decl(&mut out, DraftStatus::decl(&cfg));

@@ -175,6 +175,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -193,9 +198,12 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -225,7 +233,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVDE8DX35GRK2N4E5ESB",
+              "id": "01M90Z3J00CWG63YDE7MXMYW31",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -265,6 +273,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -670,6 +684,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -688,6 +707,8 @@
           "horizon": "2026-10-19",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -776,6 +797,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -811,7 +833,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-19",
-              "id": "01M90YGVR8XCZDY6SXJB8TW67Z",
+              "id": "01M90Z3JAY5R6CNM84Z6HXAYTA",
               "originalDate": "2026-10-19",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -841,6 +863,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -1246,6 +1277,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -1264,6 +1300,8 @@
           "horizon": "2026-10-19",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -1352,6 +1390,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -1387,7 +1426,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-19",
-              "id": "01M90YGVS350MM008NVRE80C3H",
+              "id": "01M90Z3JBR7VN7FCPAG3HQQSB0",
               "originalDate": "2026-10-19",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -1417,6 +1456,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -1813,6 +1861,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -1831,6 +1884,8 @@
           "horizon": "2026-10-19",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -1919,6 +1974,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -1939,7 +1995,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-19",
-              "id": "01M90YGVQEWQD4X12DM5XJJVD0",
+              "id": "01M90Z3JA3VZYZAD8QKK88AED7",
               "originalDate": "2026-10-19",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -1979,6 +2035,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -2149,6 +2214,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -2167,9 +2237,12 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -2190,7 +2263,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVFN8AXJN021VS9KP8D0",
+              "id": "01M90Z3J27C62YZT028GVA3TS2",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -2220,6 +2293,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -2616,6 +2698,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -2634,6 +2721,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -2752,6 +2841,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -2774,7 +2864,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVGCBJHSWXBK1VDJ1Z2V",
+              "id": "01M90Z3J30VRA63KWHPX5PKC2Q",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -2804,6 +2894,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -2983,6 +3082,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -3001,6 +3105,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [
           {
             "accountId": "bank",
@@ -3016,6 +3122,9 @@
         ],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [
+          "plumber"
+        ],
         "pendingAllocations": [
           {
             "amount": 400000,
@@ -3038,7 +3147,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVCNVPK0ANFPB1ZNF2RP",
+              "id": "01M90Z3HZ6CFPMF8P4EF80BR7N",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -3078,6 +3187,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -3248,6 +3363,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-14",
         "balances": [
           {
@@ -3266,6 +3386,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -3277,6 +3399,9 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [
+          "plumber"
+        ],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -3291,7 +3416,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVCNVPK0ANFPB1ZNF2RP",
+              "id": "01M90Z3HZ6CFPMF8P4EF80BR7N",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -3331,6 +3456,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -3510,6 +3641,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -3528,6 +3664,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [
           {
             "accountId": "bank",
@@ -3543,6 +3681,7 @@
         ],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -3557,7 +3696,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVJZQFRBZ8NS5CXFM7KJ",
+              "id": "01M90Z3J5FWPV74HK48C6A28TD",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -3587,6 +3726,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -3889,6 +4034,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -3907,6 +4057,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -4051,6 +4203,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -4071,7 +4224,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVWB77W2CZ735Q0FJ1E5",
+              "id": "01M90Z3JF2H9R6SNSE4BEEJXSB",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4101,6 +4254,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -4280,6 +4442,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -4298,9 +4465,12 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -4344,7 +4514,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVSXTGVKBSKDY4Q9SQXV",
+              "id": "01M90Z3JCKW5H0Q7X969GTG5NW",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4374,6 +4544,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -4484,6 +4660,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -4502,6 +4683,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -4537,6 +4720,7 @@
           }
         ],
         "lastReceiptDate": "2026-09-27",
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -4551,7 +4735,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-09-25",
-              "id": "01M90YGVH9MTN5R3BKB7HBV51D",
+              "id": "01M90Z3J3X4XZVD81N8R2WTYPR",
               "originalDate": "2026-09-25",
               "receivedTransactionId": "sal",
               "sourceId": "01JB000000000000000000SRC1",
@@ -4559,7 +4743,7 @@
             },
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVHAWFPAFXT03DK288W1",
+              "id": "01M90Z3J3ZVXBR5TDGBR89DKDR",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4589,6 +4773,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -4776,6 +4966,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-14",
         "balances": [
           {
@@ -4794,6 +4989,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [
           {
             "accountId": "bank",
@@ -4828,6 +5025,11 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [
+          "early",
+          "part1",
+          "part2"
+        ],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -4871,7 +5073,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVTP17858DS9VCBS3JFM",
+              "id": "01M90Z3JDCNNKYMY8EN6VBTNTG",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4901,6 +5103,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -5088,6 +5296,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -5106,6 +5319,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [
           {
             "accountId": "bank",
@@ -5143,6 +5358,11 @@
         ],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [
+          "early",
+          "part1",
+          "part2"
+        ],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -5186,7 +5406,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVTP17858DS9VCBS3JFM",
+              "id": "01M90Z3JDCNNKYMY8EN6VBTNTG",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -5216,6 +5436,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -5612,6 +5838,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -5630,6 +5861,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -5718,6 +5951,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -5738,7 +5972,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVMEW9TM55Q0SHDAXTDN",
+              "id": "01M90Z3J725ANMA4C8WQ4PQ430",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -5768,6 +6002,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -5938,6 +6181,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -5956,6 +6204,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -5967,6 +6217,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -5981,7 +6232,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVN80DHMGS43KQYYH46T",
+              "id": "01M90Z3J7V8HVBR090HH2QRY8N",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -6011,6 +6262,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -6053,6 +6310,11 @@
         "timeline": null
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -6067,9 +6329,12 @@
           "horizon": null,
           "reason": "no-source"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -6106,6 +6371,12 @@
             ]
           },
           "sources": []
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -6444,6 +6715,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -6462,6 +6738,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -6473,6 +6751,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -6487,7 +6766,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVNYDEJ0ATDC23AB9P3D",
+              "id": "01M90Z3J8JNDBJ379YMQVKDSCE",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -6517,6 +6796,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -6687,6 +6972,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -6705,9 +6995,12 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -6722,7 +7015,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVNYDEJ0ATDC23AB9P3D",
+              "id": "01M90Z3J8JNDBJ379YMQVKDSCE",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -6752,6 +7045,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -6794,6 +7093,11 @@
         "timeline": null
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -6808,9 +7112,12 @@
           "horizon": null,
           "reason": "receipt-due"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -6840,7 +7147,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-10",
-              "id": "01M90YGVKRJQS474CJQZJZN1T6",
+              "id": "01M90Z3J6ARDZ1R28WPAQYGG0Y",
               "originalDate": "2026-10-10",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -6869,6 +7176,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -7283,6 +7596,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -7301,6 +7619,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -7389,6 +7709,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -7409,7 +7730,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVVJTCKBXQT09ZHR519Y",
+              "id": "01M90Z3JE8NWENKR5TQ36PK5EY",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -7439,6 +7760,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -7825,6 +8155,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -7843,6 +8178,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -7931,6 +8268,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -7951,7 +8289,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVX591QYGCNQRNW3WG6H",
+              "id": "01M90Z3JFXXXF40VYFMSQ73761",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -7981,6 +8319,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -8267,6 +8614,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -8285,6 +8637,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -8310,6 +8664,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -8330,7 +8685,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVXZ4RSBJZP9M2M13KXV",
+              "id": "01M90Z3JGPS8NJG8JSX3R4TEMC",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8360,6 +8715,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -8530,6 +8894,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-13",
         "balances": [
           {
@@ -8548,6 +8917,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -8559,6 +8930,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -8573,7 +8945,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVE6YGXP48AWGBSM2RJD",
+              "id": "01M90Z3J0R6GXQA9K22C2TMYGY",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8603,6 +8975,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -8782,6 +9160,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -8800,6 +9183,8 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [
           {
             "accountId": "bank",
@@ -8815,6 +9200,7 @@
         ],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -8829,7 +9215,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVE6YGXP48AWGBSM2RJD",
+              "id": "01M90Z3J0R6GXQA9K22C2TMYGY",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8859,6 +9245,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -8892,6 +9284,11 @@
         "timeline": null
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -8906,9 +9303,12 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -8923,7 +9323,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVYQA8E6KQV3ETWY54S2",
+              "id": "01M90Z3JHEDMJRFFXNC90NEZMC",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8963,6 +9363,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": [
           "01JB000000000000000000RES1"
@@ -9152,6 +9558,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -9170,9 +9581,12 @@
           "horizon": "2026-10-25",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -9206,7 +9620,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90YGVEXA3KNMY49VM718W2Q",
+              "id": "01M90Z3J1GTJN5J44102KX44FD",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -9236,6 +9650,12 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }
@@ -9688,6 +10108,11 @@
         }
       },
       "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
         "asOf": "2026-10-12",
         "balances": [
           {
@@ -9706,6 +10131,8 @@
           "horizon": "2026-10-22",
           "reason": "ready"
         },
+        "draftBaselines": [],
+        "drafts": [],
         "futureOutflows": [],
         "history": [
           {
@@ -9808,6 +10235,7 @@
           }
         ],
         "lastReceiptDate": null,
+        "linkedTransactionIds": [],
         "pendingAllocations": [],
         "scheduled": {
           "incomplete": false,
@@ -9828,7 +10256,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90YGVJ545ESF1ZFNJ6CCQP0",
+              "id": "01M90Z3J4PZB0CRQ82R189NNK1",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -9858,6 +10286,15 @@
               "scheduleId": null
             }
           ]
+        },
+        "tagBuckets": {
+          "food": "bucket_essentials",
+          "fun": "bucket_learning",
+          "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
         },
         "unbackedReserveIds": []
       }

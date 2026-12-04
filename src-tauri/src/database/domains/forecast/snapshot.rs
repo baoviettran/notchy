@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, params};
 
 use crate::database::domains::balance::account_balance_as_of;
+use crate::database::domains::drafts::{baseline, list_drafts, DraftPayloadEnvelope};
 use crate::database::error::map_sqlite_error;
 use crate::database::types::IsoDate;
 use crate::database::DbResult;
@@ -129,11 +130,37 @@ pub fn load_forecast_snapshot(conn: &Connection, as_of: &IsoDate) -> DbResult<Fo
         })
         .collect();
 
+    let mut drafts = list_drafts(&tx)?;
+    drafts.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut draft_baselines = Vec::new();
+    for draft in &drafts {
+        if let DraftPayloadEnvelope::Supported { payload, .. } = &draft.payload {
+            if let Some(original) = &payload.transaction_id {
+                // A deleted original has no baseline; the scenario treats that edit as stale.
+                if let Ok(current) = baseline(&tx, original) {
+                    if !draft_baselines.contains(&current) {
+                        draft_baselines.push(current);
+                    }
+                }
+            }
+        }
+    }
+    let linked_transaction_ids = query(
+        &tx,
+        "SELECT transaction_id FROM obligation_settlements UNION SELECT transaction_id FROM reserve_allocations ORDER BY 1",
+        [],
+        |r| r.get(0),
+    )?;
+    let tag_buckets = query(&tx, "SELECT id, type_id FROM category_tags WHERE deleted_at IS NULL", [], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .into_iter().collect();
+    let account_ids = query(&tx, "SELECT id FROM accounts WHERE deleted_at IS NULL ORDER BY id", [], |r| r.get(0))?;
+
     let scheduled = expand_scheduled_obligations(&tx, as_of, &through)?;
     let unbacked_reserve_ids = unbacked_reserve_ids(&tx, &state)?;
     let content_revision = state.content_revision;
     Ok(ForecastSnapshot {
         as_of: as_of.as_str().to_owned(), context, state, balances, history, future_outflows, scheduled,
-        pending_allocations, unbacked_reserve_ids, last_receipt_date, content_revision,
+        pending_allocations, unbacked_reserve_ids, last_receipt_date, drafts, draft_baselines, linked_transaction_ids,
+        tag_buckets, account_ids, content_revision,
     })
 }

@@ -104,10 +104,16 @@ export type TransactionPatch = { kind: TransactionKind | null, date: string | nu
 export type DraftBaseline = { transaction: Transaction, revision: number, };
 export type DraftSurface = "full" | "quick";
 export type DraftMode = "new" | "edit";
-export type DraftPayloadV1 = { version: 1, surface: DraftSurface, mode: DraftMode, transactionId: string | null, baseTransaction: DraftBaseline | null, kind: string, amount: string, date: string, accountId: string, transferAccountId: string, refundOfId: string, tagId: string, payee: string, description: string, quickText: string, parsingLocale: string, currency: string, };
-export type DraftPayloadEnvelope = { "decoding": "supported", payloadVersion: 1, payload: DraftPayloadV1, } | { "decoding": "unsupported", payloadVersion: number | null, rawPayload: string, } | { "decoding": "invalid", payloadVersion: number | null, rawPayload: string, };
+export type DraftTreatment = "ordinary" | "exceptional";
+export type DraftForecastLinks = { obligationId: string | null, reserveId: string | null,
+/**
+ * Raw editor input, parsed like `amount`; empty when no reserve is linked.
+ */
+allocatedAmount: string, treatment: DraftTreatment, };
+export type DraftPayloadV1 = { version: 1 | 2, surface: DraftSurface, mode: DraftMode, transactionId: string | null, baseTransaction: DraftBaseline | null, kind: string, amount: string, date: string, accountId: string, transferAccountId: string, refundOfId: string, tagId: string, payee: string, description: string, quickText: string, parsingLocale: string, currency: string, forecastLinks?: DraftForecastLinks, };
+export type DraftPayloadEnvelope = { "decoding": "supported", payloadVersion: 1 | 2, payload: DraftPayloadV1, } | { "decoding": "unsupported", payloadVersion: number | null, rawPayload: string, } | { "decoding": "invalid", payloadVersion: number | null, rawPayload: string, };
 export type DraftStatus = "active" | "submitted" | "discarded";
-export type DraftRecord = { id: string, revision: number, status: DraftStatus, createdAt: string, updatedAt: string, submittedTransactionId: string | null, } & ({ "decoding": "supported", payloadVersion: 1, payload: DraftPayloadV1, } | { "decoding": "unsupported", payloadVersion: number | null, rawPayload: string, } | { "decoding": "invalid", payloadVersion: number | null, rawPayload: string, });
+export type DraftRecord = { id: string, revision: number, status: DraftStatus, createdAt: string, updatedAt: string, submittedTransactionId: string | null, } & ({ "decoding": "supported", payloadVersion: 1 | 2, payload: DraftPayloadV1, } | { "decoding": "unsupported", payloadVersion: number | null, rawPayload: string, } | { "decoding": "invalid", payloadVersion: number | null, rawPayload: string, });
 export type DraftWrite = { id: string, expectedRevision: number, payload: DraftPayloadV1, };
 export type DraftSubmit = { id: string, expectedRevision: number, transaction: NewTransaction, baseTransaction: DraftBaseline | null, };
 export type DraftSubmitResult = { draftId: string, transactionId: string, revision: number, };
@@ -156,7 +162,16 @@ export type ForecastSnapshot = { asOf: string, context: ForecastContext, state: 
 /**
  * Latest effective receipt among horizon-eligible sources, if any.
  */
-lastReceiptDate: string | null, contentRevision: number, };
+lastReceiptDate: string | null,
+/**
+ * Active drafts with the current baseline of every edited original, so a
+ * scenario can detect a stale edit without a second read.
+ */
+drafts: Array<DraftRecord>, draftBaselines: Array<DraftBaseline>,
+/**
+ * Originals already settling a bill or funding a reserve.
+ */
+linkedTransactionIds: Array<string>, tagBuckets: { [key in string]: string }, accountIds: Array<string>, contentRevision: number, };
 export type DeductionKind = "bill" | "schedule" | "transaction";
 export type ForecastDeduction = { id: string, kind: DeductionKind, date: string, amount: number, bucketId: string | null, treatment: OutflowTreatment, };
 export type DailyCumulative = { date: string, cumulative: number, };

@@ -11,7 +11,7 @@ use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{IsoDate, NewTransaction, Patch, Transaction, TransactionKind, TransactionPatch};
 
-mod amount;
+pub mod amount;
 
 // Distinguish an explicit null from a missing contract field at the IPC boundary.
 fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
@@ -63,10 +63,30 @@ pub enum DraftMode {
     New,
     Edit,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum DraftTreatment {
+    Ordinary,
+    Exceptional,
+}
+/// Version-2 forecast links: chosen deliberately by the user, never inferred.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DraftForecastLinks {
+    #[serde(deserialize_with = "required_nullable")]
+    pub obligation_id: Option<String>,
+    #[serde(deserialize_with = "required_nullable")]
+    pub reserve_id: Option<String>,
+    /// Raw editor input, parsed like `amount`; empty when no reserve is linked.
+    pub allocated_amount: String,
+    pub treatment: DraftTreatment,
+}
+/// Versions 1 and 2 share every field; version 2 adds `forecastLinks`, and a
+/// version-1 payload round-trips without gaining that field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DraftPayloadV1 {
-    #[ts(type = "1")]
+    #[ts(type = "1 | 2")]
     pub version: u8,
     pub surface: DraftSurface,
     pub mode: DraftMode,
@@ -86,6 +106,14 @@ pub struct DraftPayloadV1 {
     pub quick_text: String,
     pub parsing_locale: String,
     pub currency: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub forecast_links: Option<DraftForecastLinks>,
+}
+impl DraftPayloadV1 {
+    fn version_matches_links(&self) -> bool {
+        matches!((self.version, &self.forecast_links), (1, None) | (2, Some(_)))
+    }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "decoding", rename_all = "lowercase", rename_all_fields = "camelCase")]
@@ -93,7 +121,7 @@ pub struct DraftPayloadV1 {
 // payload would change no wire fidelity and only churn every test constructor.
 #[allow(clippy::large_enum_variant)]
 pub enum DraftPayloadEnvelope {
-    Supported { #[ts(type = "1")] payload_version: u8, payload: DraftPayloadV1 },
+    Supported { #[ts(type = "1 | 2")] payload_version: u8, payload: DraftPayloadV1 },
     Unsupported { payload_version: Option<i64>, raw_payload: String },
     Invalid { payload_version: Option<i64>, raw_payload: String },
 }
@@ -104,7 +132,7 @@ pub enum DraftStatus {
     Submitted,
     Discarded,
 }
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftRecord {
     pub id: String,
@@ -154,15 +182,17 @@ fn error(code: ErrorCode) -> DbError { DbError::new(code) }
 fn decode(raw: String) -> DraftPayloadEnvelope {
     let value = serde_json::from_str::<serde_json::Value>(&raw).ok();
     let version = value.as_ref().and_then(|v| v.get("version")).and_then(|v| v.as_i64());
-    if version.is_some_and(|v| v != 1) {
+    if version.is_some_and(|v| v != 1 && v != 2) {
         return DraftPayloadEnvelope::Unsupported { payload_version: version, raw_payload: raw };
     }
     // Nullable contract fields must still be present. Unknown fields are invalid,
     // so newer input cannot silently lose fields through a v1 autosave.
     let complete = value.as_ref().is_some_and(|v| v.get("transactionId").is_some() && v.get("baseTransaction").is_some());
-    if version == Some(1) && complete {
+    if matches!(version, Some(1 | 2)) && complete {
         if let Ok(payload) = serde_json::from_str::<DraftPayloadV1>(&raw) {
-            return DraftPayloadEnvelope::Supported { payload_version: 1, payload };
+            if payload.version_matches_links() {
+                return DraftPayloadEnvelope::Supported { payload_version: payload.version, payload };
+            }
         }
     }
     DraftPayloadEnvelope::Invalid { payload_version: version, raw_payload: raw }
@@ -233,7 +263,7 @@ pub fn release_draft(conn: &Connection, owner: &DraftOwner, id: &str) -> DbResul
 }
 pub fn upsert_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwner, input: DraftWrite) -> DbResult<DraftRecord> {
     OperationId::parse(&input.id).map_err(DbError::new)?;
-    if input.payload.version != 1 || !(0..9_007_199_254_740_991).contains(&input.expected_revision) {
+    if !input.payload.version_matches_links() || !(0..9_007_199_254_740_991).contains(&input.expected_revision) {
         return Err(error(ErrorCode::InvalidInput));
     }
     init_claims(conn)?;
@@ -335,6 +365,9 @@ pub fn submit_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwne
         } else {
             super::transactions::insert_transaction(tx, &input.transaction)?
         };
+        if let Some(links) = &payload.forecast_links {
+            apply_forecast_links(tx, payload, links, original.is_some(), &transaction_id, input.transaction.amount)?;
+        }
         let result = DraftSubmitResult { draft_id: input.id.clone(), transaction_id, revision: record.revision + 1 };
         let result_json = serde_json::to_string(&result).map_err(|_| error(ErrorCode::DatabaseCorrupt))?;
         tx.execute("UPDATE transaction_drafts SET status='submitted',revision=?2,updated_at=?3,submitted_transaction_id=?4,submit_operation_id=?5,submit_result=?6 WHERE id=?1",
@@ -344,6 +377,29 @@ pub fn submit_draft(conn: &mut Connection, op_id: OperationId, owner: &DraftOwne
     })
 }
 
+/// Submission alone applies the saved links, atomically with the ledger write.
+fn apply_forecast_links(
+    tx: &rusqlite::Transaction<'_>, payload: &DraftPayloadV1, links: &DraftForecastLinks, edit: bool, transaction_id: &str, amount: i64,
+) -> DbResult<()> {
+    use crate::database::domains::forecast::{obligations, reserves, AllocateReserveInput, SettleObligationInput};
+    // Re-pointing an existing payment's links needs explicit review, not a draft edit.
+    if edit && (links.obligation_id.is_some() || links.reserve_id.is_some()) {
+        return Err(error(ErrorCode::InvalidInput));
+    }
+    match (&links.obligation_id, &links.reserve_id) {
+        (Some(_), Some(_)) => Err(error(ErrorCode::InvalidInput)),
+        (Some(obligation_id), None) => obligations::settle_obligation_in(tx, &SettleObligationInput {
+            obligation_id: obligation_id.clone(), transaction_id: Some(transaction_id.to_owned()), transaction: None, amount,
+        }).map(|_| ()),
+        (None, Some(reserve_id)) => {
+            let allocated = amount::parse(&links.allocated_amount, &payload.parsing_locale, &payload.currency).ok_or_else(|| error(ErrorCode::InvalidInput))?;
+            reserves::allocate_reserve_in(tx, &AllocateReserveInput {
+                transaction_id: transaction_id.to_owned(), reserve_id: reserve_id.clone(), amount: allocated,
+            })
+        }
+        (None, None) => Ok(()),
+    }
+}
 fn optional_text(value: &str) -> Option<&str> { if value.is_empty() { None } else { Some(value) } }
 fn validate_submit(conn: &Connection, payload: &DraftPayloadV1, input: &NewTransaction) -> DbResult<()> {
     if !matches!(payload.parsing_locale.as_str(), "en" | "vi") ||

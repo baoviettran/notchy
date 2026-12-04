@@ -17,6 +17,8 @@ import { isoToDays } from '$lib/forecast/civil';
 import { nextDueDate } from '$lib/utils/schedule_next_due';
 import { getBalanceAsOf } from './accounts';
 import { loadForecastState } from './forecast';
+import { baseline, listDrafts } from './drafts';
+import type { DraftBaseline } from '$lib/drafts/types';
 
 // Daily frequencies stay far below this; hitting it means the expansion is partial.
 const MAX_SCHEDULED_OCCURRENCES = 366;
@@ -261,6 +263,25 @@ export async function loadForecastSnapshot(db: DatabaseService, asOf: string): P
 				refunds: refunds.get(row.id) ?? []
 			}));
 
+		const drafts = (await listDrafts(tx)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+		const draftBaselines: DraftBaseline[] = [];
+		for (const draft of drafts) {
+			const original = draft.decoding === 'supported' ? draft.payload.transactionId : null;
+			if (original === null) continue;
+			// A deleted original has no baseline; the scenario treats that edit as stale.
+			const current = await baseline(tx, original).catch(() => null);
+			if (current && !draftBaselines.some((b) => JSON.stringify(b) === JSON.stringify(current))) draftBaselines.push(current);
+		}
+		const linkedTransactionIds = (
+			await tx.query<{ transaction_id: string }>(
+				'SELECT transaction_id FROM obligation_settlements UNION SELECT transaction_id FROM reserve_allocations ORDER BY 1'
+			)
+		).map((r) => r.transaction_id);
+		const tagBuckets: Record<string, string> = {};
+		for (const row of await tx.query<{ id: string; type_id: string }>('SELECT id, type_id FROM category_tags WHERE deleted_at IS NULL'))
+			tagBuckets[row.id] = row.type_id;
+		const accountIds = (await tx.query<{ id: string }>('SELECT id FROM accounts WHERE deleted_at IS NULL ORDER BY id')).map((r) => r.id);
+
 		const scheduled = await expandScheduledObligations(tx, through);
 		const unbacked = await unbackedReserveIds(tx, state);
 
@@ -275,6 +296,11 @@ export async function loadForecastSnapshot(db: DatabaseService, asOf: string): P
 			pendingAllocations,
 			unbackedReserveIds: unbacked,
 			lastReceiptDate,
+			drafts,
+			draftBaselines,
+			linkedTransactionIds,
+			tagBuckets,
+			accountIds,
 			contentRevision: state.contentRevision
 		};
 	});

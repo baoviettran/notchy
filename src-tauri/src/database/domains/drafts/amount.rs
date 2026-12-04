@@ -92,7 +92,7 @@ impl Parser<'_> {
         Rational::new(numerator.checked_mul(multiplier)?, denominator)
     }
 }
-pub(super) fn parse(input: &str, locale: &str, currency: &str) -> Option<i64> {
+pub fn parse(input: &str, locale: &str, currency: &str) -> Option<i64> {
     if input.len() > 512 { return None; }
     let normalized = if locale == "vi" {
         strip_grouping(&strip_grouping(input, ',').replace(',', "."), '.')
