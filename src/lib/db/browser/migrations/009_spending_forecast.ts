@@ -127,6 +127,15 @@ export const FORECAST_SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS forecast_exceptional_transactions (
     transaction_id TEXT PRIMARY KEY REFERENCES transactions(id)
 )`,
+	`CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_update AFTER UPDATE OF deleted_at, kind, account_id ON transactions
+BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL
+WHERE received_transaction_id = NEW.id AND (NEW.deleted_at IS NOT NULL OR NEW.kind <> 'income'
+OR NEW.account_id <> (SELECT account_id FROM income_sources WHERE id = income_occurrences.source_id)); END`,
+	`CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_delete BEFORE DELETE ON transactions
+BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL WHERE received_transaction_id = OLD.id; END`,
+	`CREATE TRIGGER IF NOT EXISTS trg_forecast_enrolled_schedule_confirmation AFTER UPDATE OF posts_transaction ON schedules
+WHEN NEW.posts_transaction <> 0 AND EXISTS (SELECT 1 FROM income_sources WHERE schedule_id = NEW.id)
+BEGIN UPDATE schedules SET posts_transaction = 0 WHERE id = NEW.id; END`,
 ];
 
 export const FORECAST_RECEIPTS_TABLE = `CREATE TABLE IF NOT EXISTS forecast_mutation_receipts (

@@ -1,5 +1,6 @@
 use notchy_lib::database::domains::forecast::*;
 use notchy_lib::database::domains::get_balance;
+use notchy_lib::database::types::IsoDate;
 use notchy_lib::database::{
     run_migrations, validate_manifest, ErrorCode, FailurePoint, OperationId, LATEST_SCHEMA_VERSION,
 };
@@ -21,6 +22,7 @@ fn temp_path(tag: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("notchy-forecast-{tag}-{}.sqlite", OperationId::generate().as_str()))
 }
 fn op() -> OperationId { OperationId::generate() }
+fn today() -> IsoDate { IsoDate::parse("2026-10-12").unwrap() }
 fn account(conn: &Connection, id: &str, kind: &str, archived: bool) {
     conn.execute(
         "INSERT INTO accounts (id,name,type,archived,created_at,updated_at) VALUES (?1,?1,?2,?3,'x','x')",
@@ -140,20 +142,20 @@ fn saves_settings_with_savings_opt_in_and_rejects_ineligible_accounts() {
     account(&conn, "saving", "savings", false);
     account(&conn, "old", "checking", true);
     account(&conn, "card", "credit_card", false);
-    let saved = mutate_forecast(&mut conn, op(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["saving", "cash"], "buffer": 300_000 }))).unwrap();
+    let saved = mutate_forecast(&mut conn, op(), &today(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["saving", "cash"], "buffer": 300_000 }))).unwrap();
     let state = load_forecast_state(&conn).unwrap();
     assert_eq!(state.settings.selected_account_ids, vec!["cash".to_string(), "saving".to_string()]);
     assert_eq!(state.settings.buffer, 300_000);
     assert_eq!(state.settings.revision, 1);
     assert_eq!(saved.content_revision, state.content_revision);
     for ids in [json!(["card"]), json!(["old"]), json!(["missing"]), json!(["cash", "cash"])] {
-        let err = mutate_forecast(&mut conn, op(), mutation(state.content_revision, "save-settings", json!({ "selectedAccountIds": ids, "buffer": 0 }))).unwrap_err();
+        let err = mutate_forecast(&mut conn, op(), &today(), mutation(state.content_revision, "save-settings", json!({ "selectedAccountIds": ids, "buffer": 0 }))).unwrap_err();
         assert_eq!(err.code, ErrorCode::InvalidInput, "{ids}");
     }
     for buffer in [-1_i64, 9_007_199_254_740_992] {
-        assert!(mutate_forecast(&mut conn, op(), mutation(state.content_revision, "save-settings", json!({ "selectedAccountIds": [], "buffer": buffer }))).is_err());
+        assert!(mutate_forecast(&mut conn, op(), &today(), mutation(state.content_revision, "save-settings", json!({ "selectedAccountIds": [], "buffer": buffer }))).is_err());
     }
-    let explicit_empty = mutate_forecast(&mut conn, op(), mutation(state.content_revision, "save-settings", json!({ "selectedAccountIds": [], "buffer": 0 }))).unwrap();
+    let explicit_empty = mutate_forecast(&mut conn, op(), &today(), mutation(state.content_revision, "save-settings", json!({ "selectedAccountIds": [], "buffer": 0 }))).unwrap();
     assert!(load_forecast_state(&conn).unwrap().settings.selected_account_ids.is_empty());
     assert!(explicit_empty.content_revision > state.content_revision);
 }
@@ -164,14 +166,14 @@ fn rejects_stale_revisions_and_replays_the_same_operation_once() {
     account(&conn, "cash", "cash", false);
     let id = op();
     let input = mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 1 }));
-    let first = mutate_forecast(&mut conn, id.clone(), input.clone()).unwrap();
-    let replayed = mutate_forecast(&mut conn, id.clone(), input).unwrap();
+    let first = mutate_forecast(&mut conn, id.clone(), &today(), input.clone()).unwrap();
+    let replayed = mutate_forecast(&mut conn, id.clone(), &today(), input).unwrap();
     assert_eq!(replayed, first);
     assert_eq!(load_forecast_state(&conn).unwrap().settings.revision, 1);
     let changed = mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 2 }));
-    assert_eq!(mutate_forecast(&mut conn, id, changed).unwrap_err().code, ErrorCode::OperationIdConflict);
+    assert_eq!(mutate_forecast(&mut conn, id, &today(), changed).unwrap_err().code, ErrorCode::OperationIdConflict);
     let stale = mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 2 }));
-    assert_eq!(mutate_forecast(&mut conn, op(), stale).unwrap_err().code, ErrorCode::ForecastRevisionConflict);
+    assert_eq!(mutate_forecast(&mut conn, op(), &today(), stale).unwrap_err().code, ErrorCode::ForecastRevisionConflict);
 }
 
 #[test]
@@ -204,7 +206,7 @@ fn normalizes_overlapping_coverage_with_incomplete_precedence() {
     reversed.reverse();
     for ranges_in in [inputs, reversed] {
         let mut conn = at(10);
-        mutate_forecast(&mut conn, op(), mutation(0, "save-coverage", json!({ "ranges": ranges_in }))).unwrap();
+        mutate_forecast(&mut conn, op(), &today(), mutation(0, "save-coverage", json!({ "ranges": ranges_in }))).unwrap();
         assert_eq!(ranges(&load_forecast_state(&conn).unwrap()), expected);
     }
 }
@@ -212,10 +214,10 @@ fn normalizes_overlapping_coverage_with_incomplete_precedence() {
 #[test]
 fn rejects_invalid_coverage_ranges_without_writing() {
     let mut conn = at(10);
-    mutate_forecast(&mut conn, op(), mutation(0, "save-coverage", json!({ "ranges": [coverage("2026-01-01", "2026-01-31", true)] }))).unwrap();
+    mutate_forecast(&mut conn, op(), &today(), mutation(0, "save-coverage", json!({ "ranges": [coverage("2026-01-01", "2026-01-31", true)] }))).unwrap();
     let before = load_forecast_state(&conn).unwrap();
     for bad in [coverage("2026-02-10", "2026-02-01", true), coverage("2026-02-30", "2026-03-01", true), coverage("26-1-1", "2026-03-01", true)] {
-        let result = mutate_forecast(&mut conn, op(), mutation(before.content_revision, "save-coverage", json!({ "ranges": [bad] })));
+        let result = mutate_forecast(&mut conn, op(), &today(), mutation(before.content_revision, "save-coverage", json!({ "ranges": [bad] })));
         assert!(result.is_err());
     }
     assert_eq!(ranges(&load_forecast_state(&conn).unwrap()), ranges(&before));
@@ -229,15 +231,15 @@ fn marks_only_live_expenses_exceptional_and_clears_them() {
     income(&conn, "i1", "cash", 1, "2026-10-01");
     let rev = |conn: &Connection| load_forecast_state(conn).unwrap().content_revision;
     let r = rev(&conn);
-    mutate_forecast(&mut conn, op(), mutation(r, "set-exceptional", json!({ "transactionId": "e1", "exceptional": true }))).unwrap();
+    mutate_forecast(&mut conn, op(), &today(), mutation(r, "set-exceptional", json!({ "transactionId": "e1", "exceptional": true }))).unwrap();
     assert_eq!(load_forecast_state(&conn).unwrap().exceptional_transaction_ids, vec!["e1".to_string()]);
     for id in ["i1", "missing"] {
         let r = rev(&conn);
-        let err = mutate_forecast(&mut conn, op(), mutation(r, "set-exceptional", json!({ "transactionId": id, "exceptional": true }))).unwrap_err();
+        let err = mutate_forecast(&mut conn, op(), &today(), mutation(r, "set-exceptional", json!({ "transactionId": id, "exceptional": true }))).unwrap_err();
         assert_eq!(err.code, ErrorCode::InvalidInput, "{id}");
     }
     let r = rev(&conn);
-    mutate_forecast(&mut conn, op(), mutation(r, "set-exceptional", json!({ "transactionId": "e1", "exceptional": false }))).unwrap();
+    mutate_forecast(&mut conn, op(), &today(), mutation(r, "set-exceptional", json!({ "transactionId": "e1", "exceptional": false }))).unwrap();
     assert!(load_forecast_state(&conn).unwrap().exceptional_transaction_ids.is_empty());
 }
 
@@ -249,9 +251,9 @@ fn forecast_writes_advance_backup_content_and_never_touch_the_ledger() {
     let backup_revision = |conn: &Connection| conn.query_row("SELECT content_revision FROM automatic_backup_state", [], |r| r.get::<_, i64>(0)).unwrap();
     let ledger = |conn: &Connection| conn.query_row("SELECT COUNT(*), SUM(amount) FROM transactions", [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).unwrap();
     let (backup_before, ledger_before) = (backup_revision(&conn), ledger(&conn));
-    mutate_forecast(&mut conn, op(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 5 }))).unwrap();
+    mutate_forecast(&mut conn, op(), &today(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 5 }))).unwrap();
     let state = load_forecast_state(&conn).unwrap();
-    mutate_forecast(&mut conn, op(), mutation(state.content_revision, "save-coverage", json!({ "ranges": [coverage("2026-01-01", "2026-01-07", true)] }))).unwrap();
+    mutate_forecast(&mut conn, op(), &today(), mutation(state.content_revision, "save-coverage", json!({ "ranges": [coverage("2026-01-01", "2026-01-07", true)] }))).unwrap();
     assert!(backup_revision(&conn) > backup_before);
     assert_eq!(ledger(&conn), ledger_before);
 }
@@ -263,9 +265,9 @@ fn saved_settings_and_coverage_survive_reopen() {
         let mut conn = Connection::open(&path).unwrap();
         run_migrations(&mut conn, LATEST_SCHEMA_VERSION, FailurePoint::None).unwrap();
         account(&conn, "cash", "cash", false);
-        mutate_forecast(&mut conn, op(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 200_000 }))).unwrap();
+        mutate_forecast(&mut conn, op(), &today(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 200_000 }))).unwrap();
         let rev = load_forecast_state(&conn).unwrap().content_revision;
-        mutate_forecast(&mut conn, op(), mutation(rev, "save-coverage", json!({ "ranges": [coverage("2026-07-06", "2026-09-27", true)] }))).unwrap();
+        mutate_forecast(&mut conn, op(), &today(), mutation(rev, "save-coverage", json!({ "ranges": [coverage("2026-07-06", "2026-09-27", true)] }))).unwrap();
         serde_json::to_value(load_forecast_state(&conn).unwrap()).unwrap()
     };
     let conn = Connection::open(&path).unwrap();
@@ -286,9 +288,9 @@ async fn forecast_inputs_survive_restore_as_new() {
     let expected = {
         let mut conn = Connection::open(&source).unwrap();
         account(&conn, "cash", "cash", false);
-        mutate_forecast(&mut conn, op(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 75_000 }))).unwrap();
+        mutate_forecast(&mut conn, op(), &today(), mutation(0, "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 75_000 }))).unwrap();
         let rev = load_forecast_state(&conn).unwrap().content_revision;
-        mutate_forecast(&mut conn, op(), mutation(rev, "save-coverage", json!({ "ranges": [coverage("2026-09-07", "2026-11-29", true)] }))).unwrap();
+        mutate_forecast(&mut conn, op(), &today(), mutation(rev, "save-coverage", json!({ "ranges": [coverage("2026-09-07", "2026-11-29", true)] }))).unwrap();
         serde_json::to_value(load_forecast_state(&conn).unwrap()).unwrap()
     };
     let export = root.join("portable.sqlite");
@@ -300,4 +302,274 @@ async fn forecast_inputs_survive_restore_as_new() {
     assert_eq!(serde_json::to_value(load_forecast_state(&conn).unwrap()).unwrap(), expected);
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
+}
+
+// ---------------------------------------------------------------------------
+// Task 2: income sources, receipts and the horizon
+// ---------------------------------------------------------------------------
+
+use notchy_lib::database::domains::forecast::income::{nth_occurrence_date, resolve_horizon};
+use notchy_lib::database::types::ScheduleFrequency;
+
+const S10: &str = "01JB0000000000000000000S10";
+const S25: &str = "01JB0000000000000000000S25";
+const END: &str = "01JB0000000000000000000END";
+const INCOME_CASES: &str = include_str!("../../src/tests/fixtures/forecast-income-cases.json");
+
+fn date(value: &str) -> IsoDate { IsoDate::parse(value).unwrap() }
+fn ulid() -> String { op().as_str().to_owned() }
+fn revision(conn: &Connection) -> i64 { load_forecast_state(conn).unwrap().content_revision }
+fn apply(conn: &mut Connection, today_value: &str, kind: &str, payload: serde_json::Value) -> Result<ForecastMutationResult, notchy_lib::database::DbError> {
+    let expected = revision(conn);
+    mutate_forecast(conn, op(), &date(today_value), mutation(expected, kind, payload))
+}
+fn source(id: &str, account_id: &str, anchor: &str) -> serde_json::Value {
+    json!({ "id": id, "name": "Salary", "amount": 10_000_000, "accountId": account_id, "frequency": "monthly",
+            "anchorDate": anchor, "endDate": null, "enabled": true, "fundsSpending": true })
+}
+fn pending(conn: &Connection, source_id: &str) -> Vec<IncomeOccurrence> {
+    load_forecast_state(conn).unwrap().occurrences.into_iter()
+        .filter(|o| o.source_id == source_id && o.status == IncomeOccurrenceStatus::Expected).collect()
+}
+fn income_rows(conn: &Connection) -> i64 {
+    conn.query_row("SELECT COUNT(*) FROM transactions WHERE kind='income'", [], |r| r.get(0)).unwrap()
+}
+fn new_income(account_id: &str, amount: i64, on: &str) -> serde_json::Value {
+    json!({ "kind": "income", "date": on, "amount": amount, "account_id": account_id, "transfer_account_id": null,
+            "refund_of_id": null, "tag_id": null, "payee": "Employer", "description": null })
+}
+fn resolve(occurrence_id: &str, action: &str) -> serde_json::Value {
+    json!({ "occurrenceId": occurrence_id, "action": action, "actualTransaction": null, "transactionId": null, "expectedDate": null })
+}
+fn income_db() -> Connection {
+    let mut conn = at(10);
+    account(&conn, "bank", "checking", false);
+    account(&conn, "cash", "cash", false);
+    account(&conn, "saving", "savings", false);
+    apply(&mut conn, "2026-10-12", "save-settings", json!({ "selectedAccountIds": ["bank", "cash"], "buffer": 0 })).unwrap();
+    conn
+}
+
+#[test]
+fn anchors_recurrence_at_the_original_day() {
+    let cases: serde_json::Value = serde_json::from_str(INCOME_CASES).unwrap();
+    for case in cases["recurrence"].as_array().unwrap() {
+        let frequency: ScheduleFrequency = serde_json::from_value(case["frequency"].clone()).unwrap();
+        let actual = nth_occurrence_date(&date(case["anchor"].as_str().unwrap()), frequency, case["n"].as_u64().unwrap() as u32).unwrap();
+        assert_eq!(actual.as_str(), case["expected"].as_str().unwrap(), "{case}");
+    }
+}
+
+#[test]
+fn resolves_the_shared_horizon_fixture() {
+    let cases: serde_json::Value = serde_json::from_str(INCOME_CASES).unwrap();
+    for case in cases["horizon"].as_array().unwrap() {
+        let sources = case["sources"].as_array().unwrap().iter().map(|s| IncomeSource {
+            id: s["id"].as_str().unwrap().into(), name: "S".into(), amount: 1, account_id: s["accountId"].as_str().unwrap().into(),
+            frequency: ScheduleFrequency::Monthly, anchor_date: "2026-01-01".into(), end_date: None,
+            enabled: s["enabled"].as_bool().unwrap(), funds_spending: s["fundsSpending"].as_bool().unwrap(), schedule_id: None,
+        }).collect();
+        let occurrences = case["occurrences"].as_array().unwrap().iter().enumerate().map(|(index, o)| IncomeOccurrence {
+            id: format!("o{index}"), source_id: o["sourceId"].as_str().unwrap().into(),
+            original_date: o["originalDate"].as_str().unwrap().into(), expected_date: o["expectedDate"].as_str().unwrap().into(),
+            status: serde_json::from_value(o["status"].clone()).unwrap(),
+            received_transaction_id: (o["status"] == "received").then(|| format!("t{index}")),
+        }).collect();
+        let state = ForecastState {
+            settings: ForecastSettings { selected_account_ids: serde_json::from_value(case["selected"].clone()).unwrap(), buffer: 0, revision: 1 },
+            sources, occurrences, obligations: vec![], reserves: vec![], bill_earmarks: vec![], coverage: vec![],
+            exceptional_transaction_ids: vec![], content_revision: 1,
+        };
+        let context = serde_json::to_value(resolve_horizon(&state, &date(case["asOf"].as_str().unwrap()))).unwrap();
+        let expected = &case["expected"];
+        assert_eq!((&context["reason"], &context["horizon"], &context["days"]), (&expected["reason"], &expected["horizon"], &expected["days"]), "{}", case["name"]);
+        assert_eq!(context["asOf"], case["asOf"]);
+    }
+}
+
+#[test]
+fn pauses_forecast_until_due_income_is_resolved() {
+    let mut conn = income_db();
+    apply(&mut conn, "2026-10-12", "save-source", source(S25, "bank", "2026-10-25")).unwrap();
+    let result = ForecastEvaluationProbe { context: resolve_horizon(&load_forecast_state(&conn).unwrap(), &date("2026-10-25")) };
+    assert_eq!(result.context.reason, ForecastReason::ReceiptDue);
+    assert_eq!(result.context.horizon, None);
+    let occurrence = pending(&conn, S25).remove(0);
+    let mut confirm = resolve(&occurrence.id, "received-create");
+    confirm["actualTransaction"] = new_income("bank", 10_000_000, "2026-10-25");
+    let confirmed = apply(&mut conn, "2026-10-25", "resolve-income", confirm).unwrap();
+    assert!(confirmed.transaction_id.is_some());
+    let context = resolve_horizon(&load_forecast_state(&conn).unwrap(), &date("2026-10-25"));
+    assert_eq!((context.reason, context.horizon.as_deref(), context.days), (ForecastReason::Ready, Some("2026-11-25"), 31));
+    assert_eq!(income_rows(&conn), 1);
+}
+struct ForecastEvaluationProbe { context: ForecastContext }
+
+#[test]
+fn confirms_with_the_same_operation_once_after_reopen() {
+    let path = temp_path("confirm-once");
+    let id = op();
+    let (occurrence_id, input) = {
+        let mut conn = Connection::open(&path).unwrap();
+        run_migrations(&mut conn, LATEST_SCHEMA_VERSION, FailurePoint::None).unwrap();
+        account(&conn, "bank", "checking", false);
+        apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-10-10")).unwrap();
+        let occurrence_id = pending(&conn, S10).remove(0).id;
+        let mut confirm = resolve(&occurrence_id, "received-create");
+        confirm["actualTransaction"] = new_income("bank", 9_500_000, "2026-10-11");
+        let input = mutation(revision(&conn), "resolve-income", confirm);
+        mutate_forecast(&mut conn, id.clone(), &today(), input.clone()).unwrap();
+        (occurrence_id, input)
+    };
+    let mut conn = Connection::open(&path).unwrap();
+    let first = load_forecast_state(&conn).unwrap();
+    let replayed = mutate_forecast(&mut conn, id, &today(), input).unwrap();
+    assert_eq!(income_rows(&conn), 1);
+    assert_eq!(replayed.content_revision, first.content_revision);
+    let received = first.occurrences.iter().find(|o| o.id == occurrence_id).unwrap();
+    assert_eq!(received.status, IncomeOccurrenceStatus::Received);
+    assert_eq!(pending(&conn, S10).iter().map(|o| o.original_date.as_str()).collect::<Vec<_>>(), vec!["2026-11-10"]);
+    drop(conn);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn links_only_live_past_income_in_the_stated_account_once() {
+    let mut conn = income_db();
+    apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-10-10")).unwrap();
+    apply(&mut conn, "2026-10-12", "save-source", source(S25, "bank", "2026-09-25")).unwrap();
+    income(&conn, "csv", "bank", 10_000_000, "2026-10-10");
+    income(&conn, "other-account", "cash", 10_000_000, "2026-10-10");
+    income(&conn, "future", "bank", 10_000_000, "2026-10-13");
+    income(&conn, "deleted", "bank", 10_000_000, "2026-10-10");
+    conn.execute("UPDATE transactions SET deleted_at='x' WHERE id='deleted'", []).unwrap();
+    expense(&conn, "spent", "bank", 10_000_000, "2026-10-10");
+    let occurrence = pending(&conn, S10).remove(0).id;
+    for bad in ["other-account", "future", "deleted", "spent", "missing"] {
+        let mut link = resolve(&occurrence, "received-link");
+        link["transactionId"] = json!(bad);
+        assert_eq!(apply(&mut conn, "2026-10-12", "resolve-income", link).unwrap_err().code, ErrorCode::InvalidInput, "{bad}");
+    }
+    let mut link = resolve(&occurrence, "received-link");
+    link["transactionId"] = json!("csv");
+    let linked = apply(&mut conn, "2026-10-12", "resolve-income", link).unwrap();
+    assert_eq!(linked.transaction_id.as_deref(), Some("csv"));
+    let other = pending(&conn, S25).remove(0).id;
+    let mut reuse = resolve(&other, "received-link");
+    reuse["transactionId"] = json!("csv");
+    assert_eq!(apply(&mut conn, "2026-10-12", "resolve-income", reuse).unwrap_err().code, ErrorCode::InvalidInput);
+    let mut future_create = resolve(&other, "received-create");
+    future_create["actualTransaction"] = new_income("bank", 1, "2026-10-13");
+    assert_eq!(apply(&mut conn, "2026-10-12", "resolve-income", future_create).unwrap_err().code, ErrorCode::InvalidInput);
+    let mut wrong_account = resolve(&other, "received-create");
+    wrong_account["actualTransaction"] = new_income("cash", 1, "2026-10-12");
+    assert_eq!(apply(&mut conn, "2026-10-12", "resolve-income", wrong_account).unwrap_err().code, ErrorCode::InvalidInput);
+    let mut twice = resolve(&occurrence, "skip");
+    twice["occurrenceId"] = json!(occurrence);
+    assert_eq!(apply(&mut conn, "2026-10-12", "resolve-income", twice).unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(income_rows(&conn), 4);
+}
+
+#[test]
+fn reschedule_keeps_identity_and_skip_has_no_ledger_effect() {
+    let mut conn = income_db();
+    apply(&mut conn, "2026-10-12", "save-source", source(S25, "bank", "2026-10-25")).unwrap();
+    let occurrence = pending(&conn, S25).remove(0);
+    let mut move_it = resolve(&occurrence.id, "reschedule");
+    move_it["expectedDate"] = json!("2026-10-28");
+    apply(&mut conn, "2026-10-12", "resolve-income", move_it).unwrap();
+    let moved = pending(&conn, S25);
+    assert_eq!(moved.len(), 1);
+    assert_eq!((moved[0].id.as_str(), moved[0].original_date.as_str(), moved[0].expected_date.as_str()), (occurrence.id.as_str(), "2026-10-25", "2026-10-28"));
+    let mut bad_date = resolve(&occurrence.id, "reschedule");
+    bad_date["expectedDate"] = json!("2026-02-30");
+    assert!(apply(&mut conn, "2026-10-12", "resolve-income", bad_date).is_err());
+    apply(&mut conn, "2026-10-12", "resolve-income", resolve(&occurrence.id, "skip")).unwrap();
+    assert_eq!(income_rows(&conn), 0);
+    assert_eq!(pending(&conn, S25).iter().map(|o| o.original_date.as_str()).collect::<Vec<_>>(), vec!["2026-11-25"]);
+}
+
+#[test]
+fn ends_a_source_after_its_end_date_and_disable_removes_eligibility() {
+    let mut conn = income_db();
+    let mut ending = source(END, "bank", "2026-10-25");
+    ending["endDate"] = json!("2026-11-01");
+    apply(&mut conn, "2026-10-12", "save-source", ending.clone()).unwrap();
+    let occurrence = pending(&conn, END).remove(0).id;
+    apply(&mut conn, "2026-10-12", "resolve-income", resolve(&occurrence, "skip")).unwrap();
+    assert!(pending(&conn, END).is_empty());
+    apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-11-10")).unwrap();
+    assert_eq!(resolve_horizon(&load_forecast_state(&conn).unwrap(), &date("2026-10-12")).reason, ForecastReason::Ready);
+    let mut disabled = source(S10, "bank", "2026-11-10");
+    disabled["enabled"] = json!(false);
+    apply(&mut conn, "2026-10-12", "save-source", disabled).unwrap();
+    assert_eq!(resolve_horizon(&load_forecast_state(&conn).unwrap(), &date("2026-10-12")).reason, ForecastReason::NoSource);
+    for bad in [json!({"amount": 0}), json!({"name": ""}), json!({"accountId": "missing"}), json!({"endDate": "2026-01-01"}), json!({"id": "not-a-ulid"})] {
+        let mut input = source(&ulid(), "bank", "2026-11-10");
+        for (key, value) in bad.as_object().unwrap() { input[key] = value.clone(); }
+        assert!(apply(&mut conn, "2026-10-12", "save-source", input).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn editing_a_source_rematerializes_only_its_pending_receipt() {
+    let mut conn = income_db();
+    apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-10-10")).unwrap();
+    let first = pending(&conn, S10).remove(0).id;
+    let mut confirm = resolve(&first, "received-create");
+    confirm["actualTransaction"] = new_income("bank", 1, "2026-10-10");
+    apply(&mut conn, "2026-10-12", "resolve-income", confirm).unwrap();
+    let mut moved = source(S10, "bank", "2026-10-15");
+    moved["amount"] = json!(12_000_000);
+    apply(&mut conn, "2026-10-12", "save-source", moved).unwrap();
+    let state = load_forecast_state(&conn).unwrap();
+    assert_eq!(state.occurrences.iter().filter(|o| o.status == IncomeOccurrenceStatus::Received).count(), 1);
+    assert_eq!(pending(&conn, S10).iter().map(|o| o.original_date.as_str()).collect::<Vec<_>>(), vec!["2026-10-15"]);
+    assert_eq!(state.sources[0].amount, 12_000_000);
+}
+
+#[test]
+fn never_keeps_a_receipt_backed_by_a_deleted_or_changed_transaction() {
+    for change in [
+        "UPDATE transactions SET deleted_at='2026-10-12' WHERE id='csv'",
+        "UPDATE transactions SET kind='expense' WHERE id='csv'",
+        "UPDATE transactions SET account_id='cash' WHERE id='csv'",
+        "DELETE FROM transactions WHERE id='csv'",
+    ] {
+        let mut conn = income_db();
+        conn.execute_batch("PRAGMA foreign_keys=ON").unwrap();
+        apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-10-10")).unwrap();
+        income(&conn, "csv", "bank", 10_000_000, "2026-10-10");
+        let occurrence = pending(&conn, S10).remove(0).id;
+        let mut link = resolve(&occurrence, "received-link");
+        link["transactionId"] = json!("csv");
+        apply(&mut conn, "2026-10-12", "resolve-income", link).unwrap();
+        conn.execute_batch(change).unwrap();
+        let reverted = load_forecast_state(&conn).unwrap().occurrences.into_iter().find(|o| o.id == occurrence).unwrap();
+        assert_eq!((reverted.status, reverted.received_transaction_id), (IncomeOccurrenceStatus::Expected, None), "{change}");
+        assert_eq!(resolve_horizon(&load_forecast_state(&conn).unwrap(), &date("2026-10-12")).reason, ForecastReason::ReceiptDue, "{change}");
+    }
+    let mut conn = income_db();
+    apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-10-10")).unwrap();
+    income(&conn, "csv", "bank", 10_000_000, "2026-10-10");
+    let occurrence = pending(&conn, S10).remove(0).id;
+    let mut link = resolve(&occurrence, "received-link");
+    link["transactionId"] = json!("csv");
+    apply(&mut conn, "2026-10-12", "resolve-income", link).unwrap();
+    conn.execute("UPDATE transactions SET amount=1, payee='edited' WHERE id='csv'", []).unwrap();
+    let kept = load_forecast_state(&conn).unwrap().occurrences.into_iter().find(|o| o.id == occurrence).unwrap();
+    assert_eq!(kept.status, IncomeOccurrenceStatus::Received);
+}
+
+#[test]
+fn rolls_back_a_failed_confirmation_entirely() {
+    let mut conn = income_db();
+    apply(&mut conn, "2026-10-12", "save-source", source(S10, "bank", "2026-10-10")).unwrap();
+    let occurrence = pending(&conn, S10).remove(0).id;
+    conn.execute_batch("CREATE TRIGGER fail_next BEFORE INSERT ON income_occurrences BEGIN SELECT RAISE(ABORT, 'fail next'); END;").unwrap();
+    let mut confirm = resolve(&occurrence, "received-create");
+    confirm["actualTransaction"] = new_income("bank", 1, "2026-10-10");
+    assert!(apply(&mut conn, "2026-10-12", "resolve-income", confirm).is_err());
+    assert_eq!(income_rows(&conn), 0);
+    assert_eq!(pending(&conn, S10).len(), 1);
 }

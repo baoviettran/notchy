@@ -158,7 +158,7 @@ describe('Migration 001 - schema', () => {
 describe('Migration 002 - triggers', () => {
 	it('creates 21 triggers (3 per 7 tables)', async () => {
 		const triggers = await db.query<{ name: string }>(
-			`SELECT name FROM sqlite_master WHERE type='trigger' AND name NOT GLOB 'trg_content_*' AND name NOT GLOB 'trg_transaction_edit_versions_*' AND name NOT GLOB 'trg_forecast_revision_*'`
+			`SELECT name FROM sqlite_master WHERE type='trigger' AND name NOT GLOB 'trg_content_*' AND name NOT GLOB 'trg_transaction_edit_versions_*' AND name NOT GLOB 'trg_forecast_*'`
 		);
 		expect(triggers.length).toBe(21);
 	});

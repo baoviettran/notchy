@@ -1105,6 +1105,11 @@ pub fn validate_manifest(connection: &rusqlite::Connection, version: i64) -> DbR
         }
     }
     if version >= 10 {
+        for trigger in crate::database::migrations::FORECAST_LEDGER_TRIGGERS {
+            if !trigger_exists(connection, trigger)? {
+                return Err(DbError::new(ErrorCode::DatabaseInvalid));
+            }
+        }
         for table in crate::database::migrations::FORECAST_TABLES_V10 {
             for operation in ["insert", "update", "delete"] {
                 let content = trigger_exists(connection, &format!("trg_content_{table}_{operation}"))?;

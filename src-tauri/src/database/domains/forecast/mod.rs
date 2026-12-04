@@ -12,6 +12,7 @@ use crate::database::{DbError, DbResult, ErrorCode, OperationId};
 
 use super::civil_date::{days_to_iso, iso_to_days};
 
+pub mod income;
 pub mod types;
 pub use types::*;
 
@@ -150,6 +151,7 @@ pub fn load_forecast_state(conn: &Connection) -> DbResult<ForecastState> {
 pub fn mutate_forecast(
     conn: &mut Connection,
     op_id: OperationId,
+    today: &IsoDate,
     input: ForecastMutation,
 ) -> DbResult<ForecastMutationResult> {
     if !(0..=MAX_SAFE_INTEGER).contains(&input.expected_revision) {
@@ -159,15 +161,23 @@ pub fn mutate_forecast(
         if content_revision(tx)? != input.expected_revision {
             return Err(DbError::new(ErrorCode::ForecastRevisionConflict));
         }
-        let entity_id = match &input.change {
-            ForecastChange::SaveSettings(settings) => { save_settings(tx, settings)?; None }
-            ForecastChange::SaveCoverage(coverage) => { save_coverage(tx, coverage)?; None }
+        let (entity_id, transaction_id) = match &input.change {
+            ForecastChange::SaveSettings(settings) => { save_settings(tx, settings)?; (None, None) }
+            ForecastChange::SaveCoverage(coverage) => { save_coverage(tx, coverage)?; (None, None) }
             ForecastChange::SetExceptional(exclusion) => {
                 set_exceptional(tx, exclusion)?;
-                Some(exclusion.transaction_id.clone())
+                (Some(exclusion.transaction_id.clone()), None)
+            }
+            ForecastChange::SaveSource(source) => (Some(income::save_source_in(tx, source)?), None),
+            ForecastChange::EnrollSchedule(enroll) => {
+                (Some(income::enroll_income_schedule_in(tx, &enroll.schedule_id, enroll.funds_spending)?), None)
+            }
+            ForecastChange::ResolveIncome(resolution) => {
+                let resolved = income::resolve_income_in(tx, resolution, today)?;
+                (resolved.entity_id, resolved.transaction_id)
             }
         };
-        Ok(ForecastMutationResult { entity_id, transaction_id: None, content_revision: content_revision(tx)? })
+        Ok(ForecastMutationResult { entity_id, transaction_id, content_revision: content_revision(tx)? })
     })
 }
 

@@ -1,0 +1,131 @@
+{
+  "recurrence": [
+    { "anchor": "2026-10-10", "frequency": "monthly", "n": 1, "expected": "2026-11-10" },
+    { "anchor": "2026-01-31", "frequency": "monthly", "n": 1, "expected": "2026-02-28" },
+    { "anchor": "2026-01-31", "frequency": "monthly", "n": 2, "expected": "2026-03-31" },
+    { "anchor": "2026-01-31", "frequency": "monthly", "n": 13, "expected": "2027-02-28" },
+    { "anchor": "2024-01-31", "frequency": "monthly", "n": 1, "expected": "2024-02-29" },
+    { "anchor": "2026-08-31", "frequency": "monthly", "n": 4, "expected": "2026-12-31" },
+    { "anchor": "2026-11-30", "frequency": "monthly", "n": 2, "expected": "2027-01-30" },
+    { "anchor": "2024-02-29", "frequency": "yearly", "n": 1, "expected": "2025-02-28" },
+    { "anchor": "2024-02-29", "frequency": "yearly", "n": 4, "expected": "2028-02-29" },
+    { "anchor": "2026-03-07", "frequency": "weekly", "n": 2, "expected": "2026-03-21" },
+    { "anchor": "2026-10-24", "frequency": "weekly", "n": 1, "expected": "2026-10-31" },
+    { "anchor": "2026-10-24", "frequency": "biweekly", "n": 1, "expected": "2026-11-07" },
+    { "anchor": "2026-12-25", "frequency": "biweekly", "n": 1, "expected": "2027-01-08" }
+  ],
+  "horizon": [
+    {
+      "name": "selects the nearest of day-10 and day-25 sources",
+      "asOf": "2026-10-12",
+      "selected": ["bank"],
+      "sources": [
+        { "id": "s10", "accountId": "bank", "enabled": true, "fundsSpending": true },
+        { "id": "s25", "accountId": "bank", "enabled": true, "fundsSpending": true }
+      ],
+      "occurrences": [
+        { "sourceId": "s10", "originalDate": "2026-10-10", "expectedDate": "2026-10-10", "status": "received" },
+        { "sourceId": "s10", "originalDate": "2026-11-10", "expectedDate": "2026-11-10", "status": "expected" },
+        { "sourceId": "s25", "originalDate": "2026-10-25", "expectedDate": "2026-10-25", "status": "expected" }
+      ],
+      "expected": { "reason": "ready", "horizon": "2026-10-25", "days": 13 }
+    },
+    {
+      "name": "same-date receipts share one horizon",
+      "asOf": "2026-10-12",
+      "selected": ["bank", "cash"],
+      "sources": [
+        { "id": "a", "accountId": "bank", "enabled": true, "fundsSpending": true },
+        { "id": "b", "accountId": "cash", "enabled": true, "fundsSpending": true }
+      ],
+      "occurrences": [
+        { "sourceId": "a", "originalDate": "2026-10-25", "expectedDate": "2026-10-25", "status": "expected" },
+        { "sourceId": "b", "originalDate": "2026-10-25", "expectedDate": "2026-10-25", "status": "expected" }
+      ],
+      "expected": { "reason": "ready", "horizon": "2026-10-25", "days": 13 }
+    },
+    {
+      "name": "a receipt due today pauses the forecast",
+      "asOf": "2026-10-25",
+      "selected": ["bank"],
+      "sources": [{ "id": "s25", "accountId": "bank", "enabled": true, "fundsSpending": true }],
+      "occurrences": [
+        { "sourceId": "s25", "originalDate": "2026-10-25", "expectedDate": "2026-10-25", "status": "expected" }
+      ],
+      "expected": { "reason": "receipt-due", "horizon": null, "days": 0 }
+    },
+    {
+      "name": "an overdue receipt keeps blocking even when a later one exists",
+      "asOf": "2026-10-27",
+      "selected": ["bank"],
+      "sources": [
+        { "id": "s25", "accountId": "bank", "enabled": true, "fundsSpending": true },
+        { "id": "s10", "accountId": "bank", "enabled": true, "fundsSpending": true }
+      ],
+      "occurrences": [
+        { "sourceId": "s25", "originalDate": "2026-10-25", "expectedDate": "2026-10-25", "status": "expected" },
+        { "sourceId": "s10", "originalDate": "2026-11-10", "expectedDate": "2026-11-10", "status": "expected" }
+      ],
+      "expected": { "reason": "receipt-due", "horizon": null, "days": 0 }
+    },
+    {
+      "name": "a rescheduled receipt moves the horizon",
+      "asOf": "2026-10-26",
+      "selected": ["bank"],
+      "sources": [{ "id": "s25", "accountId": "bank", "enabled": true, "fundsSpending": true }],
+      "occurrences": [
+        { "sourceId": "s25", "originalDate": "2026-10-25", "expectedDate": "2026-10-28", "status": "expected" }
+      ],
+      "expected": { "reason": "ready", "horizon": "2026-10-28", "days": 2 }
+    },
+    {
+      "name": "income into unselected savings cannot shorten the horizon",
+      "asOf": "2026-10-12",
+      "selected": ["bank"],
+      "sources": [
+        { "id": "save", "accountId": "saving", "enabled": true, "fundsSpending": true },
+        { "id": "s25", "accountId": "bank", "enabled": true, "fundsSpending": true }
+      ],
+      "occurrences": [
+        { "sourceId": "save", "originalDate": "2026-10-11", "expectedDate": "2026-10-11", "status": "expected" },
+        { "sourceId": "save", "originalDate": "2026-10-15", "expectedDate": "2026-10-15", "status": "expected" },
+        { "sourceId": "s25", "originalDate": "2026-10-25", "expectedDate": "2026-10-25", "status": "expected" }
+      ],
+      "expected": { "reason": "ready", "horizon": "2026-10-25", "days": 13 }
+    },
+    {
+      "name": "fully protected and disabled sources do not qualify",
+      "asOf": "2026-10-12",
+      "selected": ["bank"],
+      "sources": [
+        { "id": "protected", "accountId": "bank", "enabled": true, "fundsSpending": false },
+        { "id": "off", "accountId": "bank", "enabled": false, "fundsSpending": true }
+      ],
+      "occurrences": [
+        { "sourceId": "protected", "originalDate": "2026-10-15", "expectedDate": "2026-10-15", "status": "expected" },
+        { "sourceId": "off", "originalDate": "2026-10-11", "expectedDate": "2026-10-11", "status": "expected" }
+      ],
+      "expected": { "reason": "no-source", "horizon": null, "days": 0 }
+    },
+    {
+      "name": "no source shows setup instead of an invented payday",
+      "asOf": "2026-10-12",
+      "selected": ["bank"],
+      "sources": [],
+      "occurrences": [],
+      "expected": { "reason": "no-source", "horizon": null, "days": 0 }
+    },
+    {
+      "name": "skipped and received receipts never block",
+      "asOf": "2026-10-12",
+      "selected": ["bank"],
+      "sources": [{ "id": "s10", "accountId": "bank", "enabled": true, "fundsSpending": true }],
+      "occurrences": [
+        { "sourceId": "s10", "originalDate": "2026-09-10", "expectedDate": "2026-09-10", "status": "skipped" },
+        { "sourceId": "s10", "originalDate": "2026-10-10", "expectedDate": "2026-10-10", "status": "received" },
+        { "sourceId": "s10", "originalDate": "2026-11-10", "expectedDate": "2026-11-10", "status": "expected" }
+      ],
+      "expected": { "reason": "ready", "horizon": "2026-11-10", "days": 29 }
+    }
+  ]
+}

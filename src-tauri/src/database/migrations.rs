@@ -844,6 +844,12 @@ fn migration_009(transaction: &Transaction<'_>) -> DbResult<()> {
 }
 
 // Migration 10: profile-local forecasting inputs. Ledger rows are never written here.
+/// Ledger-side guards: a receipt never stays backed by a deleted or
+/// re-kinded transaction, and an enrolled schedule never auto-posts again.
+pub(crate) const FORECAST_LEDGER_TRIGGERS: &[&str] = &[
+    "trg_forecast_income_receipt_update", "trg_forecast_income_receipt_delete",
+    "trg_forecast_enrolled_schedule_confirmation",
+];
 pub(crate) const FORECAST_TABLES_V10: &[&str] = &[
     "forecast_settings", "forecast_accounts", "income_sources", "income_occurrences",
     "schedule_occurrence_links", "forecast_obligations", "obligation_settlements",
@@ -960,6 +966,15 @@ pub(crate) const FORECAST_SCHEMA: &[&str] = &[
     r#"CREATE TABLE IF NOT EXISTS forecast_exceptional_transactions (
     transaction_id TEXT PRIMARY KEY REFERENCES transactions(id)
 )"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_update AFTER UPDATE OF deleted_at, kind, account_id ON transactions
+BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL
+WHERE received_transaction_id = NEW.id AND (NEW.deleted_at IS NOT NULL OR NEW.kind <> 'income'
+OR NEW.account_id <> (SELECT account_id FROM income_sources WHERE id = income_occurrences.source_id)); END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_delete BEFORE DELETE ON transactions
+BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL WHERE received_transaction_id = OLD.id; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_enrolled_schedule_confirmation AFTER UPDATE OF posts_transaction ON schedules
+WHEN NEW.posts_transaction <> 0 AND EXISTS (SELECT 1 FROM income_sources WHERE schedule_id = NEW.id)
+BEGIN UPDATE schedules SET posts_transaction = 0 WHERE id = NEW.id; END"#,
 ];
 
 /// Every forecast write advances `forecast_settings.content_revision`, which

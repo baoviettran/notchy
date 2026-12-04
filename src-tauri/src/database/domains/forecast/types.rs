@@ -2,7 +2,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::database::types::ScheduleFrequency;
+use crate::database::types::{NewTransaction, ScheduleFrequency};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -194,16 +194,60 @@ pub struct SetExceptionalInput {
     pub exceptional: bool,
 }
 
-/// Writer variants grow with each domain task; an unknown `kind` fails to decode.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveSourceInput {
+    pub id: String,
+    pub name: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub account_id: String,
+    pub frequency: ScheduleFrequency,
+    pub anchor_date: String,
+    pub end_date: Option<String>,
+    pub enabled: bool,
+    pub funds_spending: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EnrollScheduleInput {
+    pub schedule_id: String,
+    pub funds_spending: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum IncomeAction {
+    ReceivedCreate,
+    ReceivedLink,
+    Reschedule,
+    Skip,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct IncomeResolution {
+    pub occurrence_id: String,
+    pub action: IncomeAction,
+    pub actual_transaction: Option<NewTransaction>,
+    pub transaction_id: Option<String>,
+    pub expected_date: Option<String>,
+}
+
+/// Writer variants grow with each domain task; an unknown `kind` fails to decode.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "payload", rename_all = "kebab-case")]
 pub enum ForecastChange {
     SaveSettings(SaveSettingsInput),
     SaveCoverage(SaveCoverageInput),
     SetExceptional(SetExceptionalInput),
+    SaveSource(SaveSourceInput),
+    EnrollSchedule(EnrollScheduleInput),
+    ResolveIncome(IncomeResolution),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ForecastMutation {
     #[ts(type = "number")]
@@ -220,4 +264,24 @@ pub struct ForecastMutationResult {
     pub transaction_id: Option<String>,
     #[ts(type = "number")]
     pub content_revision: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum ForecastReason {
+    Ready,
+    NoSource,
+    ReceiptDue,
+    HistoryIncomplete,
+    Conflict,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastContext {
+    pub as_of: String,
+    pub horizon: Option<String>,
+    #[ts(type = "number")]
+    pub days: i64,
+    pub reason: ForecastReason,
 }
