@@ -2,11 +2,12 @@ import type { DatabaseService } from '../service';
 import type { DraftBaseline, DraftPayloadEnvelope, DraftPayloadV1, DraftRecord, DraftSubmit, DraftSubmitResult, DraftWrite } from '$lib/drafts/types';
 import type { MutationOptions } from '$lib/native/mutation-intent';
 import { NativeAppError } from '$lib/errors';
-import type { ErrorCode } from '$lib/native/contracts.generated';
+import type { DraftForecastLinks, ErrorCode } from '$lib/native/contracts.generated';
 import { ulid } from '$lib/utils/id';
 import { parseDraftAmount } from '$lib/drafts/amount';
 import { createTransaction, updateTransaction, type Transaction, type NewTransaction } from './transactions';
 import { getCurrency } from './meta';
+import { allocateReserveIn, settleObligationIn } from './forecast';
 
 function fail(code: ErrorCode = 'invalid_input'): never { throw new NativeAppError(code); }
 function object(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -19,6 +20,12 @@ function validBaseline(value: unknown): value is DraftBaseline {
 	return object(t) && exact(t, transactionKeys) && typeof t.kind === 'string' && ['expense', 'income', 'transfer', 'refund', 'adjustment'].includes(t.kind) &&
 		Number.isInteger(t.amount) && ['id', 'date', 'account_id', 'created_at', 'updated_at'].every(k => typeof t[k] === 'string') &&
 		['transfer_account_id', 'transfer_pair_id', 'refund_of_id', 'tag_id', 'payee', 'description'].every(k => t[k] === null || typeof t[k] === 'string');
+}
+function validLinks(value: unknown): value is DraftForecastLinks {
+	if (!object(value) || !exact(value, ['obligationId', 'reserveId', 'allocatedAmount', 'treatment'])) return false;
+	return (value.obligationId === null || typeof value.obligationId === 'string') &&
+		(value.reserveId === null || typeof value.reserveId === 'string') &&
+		typeof value.allocatedAmount === 'string' && (value.treatment === 'ordinary' || value.treatment === 'exceptional');
 }
 export function decodeDraftPayload(rawPayload: string): DraftPayloadEnvelope {
 	let value: unknown;
@@ -46,12 +53,19 @@ export function decodeDraftPayload(rawPayload: string): DraftPayloadEnvelope {
 	})) as unknown;
 	const v = object(lexical) ? lexical.version : null;
 	const payloadVersion = object(value) && typeof value.version === 'number' && object(v) && v.integer === true ? Number(v.numeric) : null;
-	if (payloadVersion !== null && payloadVersion !== 1) return { decoding: 'unsupported', payloadVersion, rawPayload };
-	if (!duplicateFields && integersOnly && object(value) && payloadVersion === 1 && exact(value, ['version', 'surface', 'mode', 'transactionId', 'baseTransaction', ...textKeys]) &&
-		typeof value.surface === 'string' && ['full', 'quick'].includes(value.surface) && typeof value.mode === 'string' && ['new', 'edit'].includes(value.mode) &&
-		(value.transactionId === null || typeof value.transactionId === 'string') &&
-		(value.baseTransaction === null || validBaseline(value.baseTransaction)) && textKeys.every(k => typeof value[k] === 'string')) {
-		return { decoding: 'supported', payloadVersion: 1, payload: value as DraftPayloadV1 };
+	if (payloadVersion !== null && payloadVersion !== 1 && payloadVersion !== 2) return { decoding: 'unsupported', payloadVersion, rawPayload };
+	if (!duplicateFields && integersOnly && object(value)) {
+		// Version 2 adds `forecastLinks`; either side of the version/links pair is a mismatch.
+		const hasLinks = Object.hasOwn(value, 'forecastLinks');
+		const keys = hasLinks ? ['version', 'surface', 'mode', 'transactionId', 'baseTransaction', ...textKeys, 'forecastLinks'] : ['version', 'surface', 'mode', 'transactionId', 'baseTransaction', ...textKeys];
+		const shape = exact(value, keys) &&
+			typeof value.surface === 'string' && ['full', 'quick'].includes(value.surface) && typeof value.mode === 'string' && ['new', 'edit'].includes(value.mode) &&
+			(value.transactionId === null || typeof value.transactionId === 'string') &&
+			(value.baseTransaction === null || validBaseline(value.baseTransaction)) && textKeys.every(k => typeof value[k] === 'string');
+		if (shape) {
+			if (payloadVersion === 1 && !hasLinks) return { decoding: 'supported', payloadVersion: 1, payload: value as DraftPayloadV1 };
+			if (payloadVersion === 2 && hasLinks && validLinks(value.forecastLinks)) return { decoding: 'supported', payloadVersion: 2, payload: value as DraftPayloadV1 };
+		}
 	}
 	return { decoding: 'invalid', payloadVersion, rawPayload };
 }
@@ -123,6 +137,19 @@ async function validate(tx: DatabaseService, payload: DraftPayloadV1, input: Dra
 	else if (input.transfer_account_id || (input.kind !== 'refund' && input.refund_of_id)) fail();
 	if (input.refund_of_id && !(await tx.query("SELECT id FROM transactions WHERE id=? AND kind='expense' AND deleted_at IS NULL", [input.refund_of_id])).length) fail();
 }
+/** Submission alone applies the saved links, atomically with the ledger write. */
+async function applyForecastLinks(tx: DatabaseService, payload: DraftPayloadV1, links: DraftForecastLinks, edit: boolean, transactionId: string, amount: number) {
+	// Re-pointing an existing payment's links needs explicit review, not a draft edit.
+	if (edit && (links.obligationId !== null || links.reserveId !== null)) fail();
+	if (links.obligationId !== null && links.reserveId !== null) fail();
+	if (links.obligationId !== null) {
+		await settleObligationIn(tx, { obligationId: links.obligationId, transactionId, transaction: null, amount });
+	} else if (links.reserveId !== null) {
+		const allocated = parseDraftAmount(links.allocatedAmount, payload.parsingLocale, payload.currency);
+		if (allocated === null) fail();
+		await allocateReserveIn(tx, { transactionId, reserveId: links.reserveId, amount: allocated });
+	}
+}
 export async function submit(db: DatabaseService, owner: string, input: DraftSubmit, options?: MutationOptions): Promise<DraftSubmitResult> {
 	const operationId = operation(options), requestHash = await hash(input);
 	return db.transaction(async tx => {
@@ -151,6 +178,7 @@ export async function submit(db: DatabaseService, owner: string, input: DraftSub
 			if (transaction.account_id !== original.account_id || ((transaction.refund_of_id ?? null) !== original.refund_of_id && transaction.kind !== 'transfer')) fail();
 			await updateTransaction(tx, original.id, transaction); transactionId = original.id;
 		} else transactionId = await createTransaction(tx, transaction);
+		if (p.forecastLinks !== undefined) await applyForecastLinks(tx, p, p.forecastLinks, original !== null, transactionId, input.transaction.amount);
 		const result = { draftId: input.id, transactionId, revision: r.revision + 1 };
 		await tx.execute("UPDATE transaction_drafts SET status='submitted',revision=?,updated_at=?,submitted_transaction_id=?,submit_operation_id=?,submit_result=? WHERE id=?", [result.revision, new Date().toISOString(), transactionId, operationId, JSON.stringify({ requestHash, result }), input.id]);
 		await receipt(tx, operationId, 'submit', requestHash, result); owners(db).delete(input.id); return result;

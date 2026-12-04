@@ -728,7 +728,7 @@ async function saveObligationIn(tx: DatabaseService, input: SaveObligationInput)
 	return input.id;
 }
 
-async function settleObligationIn(tx: DatabaseService, input: SettleObligationInput): Promise<string> {
+export async function settleObligationIn(tx: DatabaseService, input: SettleObligationInput): Promise<string> {
 	const bill = await loadObligation(tx, input.obligationId);
 	if (!bill) fail();
 	const settled = await settledTotal(tx, input.obligationId);
@@ -841,7 +841,7 @@ async function saveReserveIn(tx: DatabaseService, input: SaveReserveInput): Prom
 	return input.id;
 }
 
-async function allocateReserveIn(tx: DatabaseService, input: AllocateReserveInput): Promise<void> {
+export async function allocateReserveIn(tx: DatabaseService, input: AllocateReserveInput): Promise<void> {
 	const [reserve] = await tx.query<{ account_id: string }>('SELECT account_id FROM forecast_reserves WHERE id = ?', [
 		input.reserveId
 	]);
