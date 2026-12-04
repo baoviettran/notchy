@@ -1,0 +1,1353 @@
+{
+  "cases": [
+    {
+      "asOf": "2026-10-12",
+      "name": "settings, coverage and exceptional flags",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 6,
+        "coverage": [
+          {
+            "complete": true,
+            "from": "2026-09-01",
+            "through": "2026-09-19"
+          },
+          {
+            "complete": false,
+            "from": "2026-09-20",
+            "through": "2026-10-05"
+          }
+        ],
+        "exceptionalTransactionIds": [
+          "E1"
+        ],
+        "obligations": [],
+        "occurrences": [],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-coverage",
+          "payload": {
+            "ranges": [
+              {
+                "complete": true,
+                "from": "2026-09-01",
+                "through": "2026-09-30"
+              },
+              {
+                "complete": false,
+                "from": "2026-09-20",
+                "through": "2026-10-05"
+              }
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('E1','expense','2026-10-01',120000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "set-exceptional",
+          "payload": {
+            "exceptional": true,
+            "transactionId": "E1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('I1','income','2026-10-01',120000,'bank','x','x')"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "set-exceptional",
+          "payload": {
+            "exceptional": true,
+            "transactionId": "I1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "forecast_revision_conflict",
+          "expectedRevision": 0,
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 0,
+            "selectedAccountIds": [
+              "bank"
+            ]
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "income confirmation replays once",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 7,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [],
+        "occurrences": [
+          {
+            "expectedDate": "2026-10-10",
+            "id": "$occ:01JB0000000000000000005RC1:2026-10-10",
+            "originalDate": "2026-10-10",
+            "receivedTransactionId": "P1",
+            "sourceId": "01JB0000000000000000005RC1",
+            "status": "received"
+          },
+          {
+            "expectedDate": "2026-11-10",
+            "id": "$occ:01JB0000000000000000005RC1:2026-11-10",
+            "originalDate": "2026-11-10",
+            "receivedTransactionId": null,
+            "sourceId": "01JB0000000000000000005RC1",
+            "status": "expected"
+          }
+        ],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": [
+          {
+            "accountId": "bank",
+            "amount": 2000000,
+            "anchorDate": "2026-10-10",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC1",
+            "name": "Salary",
+            "scheduleId": null
+          }
+        ]
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-source",
+          "payload": {
+            "accountId": "bank",
+            "amount": 2000000,
+            "anchorDate": "2026-10-10",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC1",
+            "name": "Salary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('P1','income','2026-10-10',2000000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "resolve-income",
+          "operationId": "01JB00000000000000000000P1",
+          "payload": {
+            "action": "received-link",
+            "actualTransaction": null,
+            "expectedDate": null,
+            "occurrenceId": "$occ:01JB0000000000000000005RC1:2026-10-10",
+            "transactionId": "P1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "replayOf": 3
+        },
+        {
+          "expect": "operation_id_conflict",
+          "kind": "resolve-income",
+          "operationId": "01JB00000000000000000000P1",
+          "payload": {
+            "action": "skip",
+            "actualTransaction": null,
+            "expectedDate": null,
+            "occurrenceId": "$occ:01JB0000000000000000005RC1:2026-10-10",
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "future-dated income is never inferred as received",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 5,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [],
+        "occurrences": [
+          {
+            "expectedDate": "2026-10-10",
+            "id": "$occ:01JB0000000000000000005RC1:2026-10-10",
+            "originalDate": "2026-10-10",
+            "receivedTransactionId": null,
+            "sourceId": "01JB0000000000000000005RC1",
+            "status": "expected"
+          }
+        ],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": [
+          {
+            "accountId": "bank",
+            "amount": 2000000,
+            "anchorDate": "2026-10-10",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC1",
+            "name": "Salary",
+            "scheduleId": null
+          }
+        ]
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-source",
+          "payload": {
+            "accountId": "bank",
+            "amount": 2000000,
+            "anchorDate": "2026-10-10",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC1",
+            "name": "Salary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('F1','income','2026-10-20',2000000,'bank','x','x')"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "resolve-income",
+          "payload": {
+            "action": "received-link",
+            "actualTransaction": null,
+            "expectedDate": null,
+            "occurrenceId": "$occ:01JB0000000000000000005RC1:2026-10-10",
+            "transactionId": "F1"
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "create, reschedule and skip income",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 12,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [],
+        "occurrences": [
+          {
+            "expectedDate": "2026-09-25",
+            "id": "$occ:01JB0000000000000000005RC1:2026-09-25",
+            "originalDate": "2026-09-25",
+            "receivedTransactionId": "$generated",
+            "sourceId": "01JB0000000000000000005RC1",
+            "status": "received"
+          },
+          {
+            "expectedDate": "2026-10-01",
+            "id": "$occ:01JB0000000000000000005RC2:2026-10-01",
+            "originalDate": "2026-10-01",
+            "receivedTransactionId": null,
+            "sourceId": "01JB0000000000000000005RC2",
+            "status": "skipped"
+          },
+          {
+            "expectedDate": "2026-10-14",
+            "id": "$occ:01JB0000000000000000005RC2:2026-10-08",
+            "originalDate": "2026-10-08",
+            "receivedTransactionId": null,
+            "sourceId": "01JB0000000000000000005RC2",
+            "status": "expected"
+          },
+          {
+            "expectedDate": "2026-10-25",
+            "id": "$occ:01JB0000000000000000005RC1:2026-10-25",
+            "originalDate": "2026-10-25",
+            "receivedTransactionId": null,
+            "sourceId": "01JB0000000000000000005RC1",
+            "status": "expected"
+          }
+        ],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": [
+          {
+            "accountId": "bank",
+            "amount": 700000,
+            "anchorDate": "2026-09-25",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC1",
+            "name": "Salary",
+            "scheduleId": null
+          },
+          {
+            "accountId": "bank",
+            "amount": 300000,
+            "anchorDate": "2026-10-01",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "weekly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC2",
+            "name": "Salary",
+            "scheduleId": null
+          }
+        ]
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-source",
+          "payload": {
+            "accountId": "bank",
+            "amount": 700000,
+            "anchorDate": "2026-09-25",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC1",
+            "name": "Salary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-source",
+          "payload": {
+            "accountId": "bank",
+            "amount": 300000,
+            "anchorDate": "2026-10-01",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "weekly",
+            "fundsSpending": true,
+            "id": "01JB0000000000000000005RC2",
+            "name": "Salary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "resolve-income",
+          "payload": {
+            "action": "received-create",
+            "actualTransaction": {
+              "account_id": "bank",
+              "amount": 700000,
+              "date": "2026-09-26",
+              "description": null,
+              "kind": "income",
+              "payee": "Employer",
+              "refund_of_id": null,
+              "tag_id": null,
+              "transfer_account_id": null
+            },
+            "expectedDate": null,
+            "occurrenceId": "$occ:01JB0000000000000000005RC1:2026-09-25",
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "resolve-income",
+          "payload": {
+            "action": "skip",
+            "actualTransaction": null,
+            "expectedDate": null,
+            "occurrenceId": "$occ:01JB0000000000000000005RC2:2026-10-01",
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "resolve-income",
+          "payload": {
+            "action": "reschedule",
+            "actualTransaction": null,
+            "expectedDate": "2026-10-14",
+            "occurrenceId": "$occ:01JB0000000000000000005RC2:2026-10-08",
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "enrolled schedule stops auto-posting",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 5,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [],
+        "occurrences": [
+          {
+            "expectedDate": "2026-10-15",
+            "id": "$occ:$generated:2026-10-15",
+            "originalDate": "2026-10-15",
+            "receivedTransactionId": null,
+            "sourceId": "$generated",
+            "status": "expected"
+          }
+        ],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": [
+          {
+            "accountId": "bank",
+            "amount": 1500000,
+            "anchorDate": "2026-10-15",
+            "enabled": true,
+            "endDate": null,
+            "frequency": "monthly",
+            "fundsSpending": true,
+            "id": "$generated",
+            "name": "Pay",
+            "scheduleId": "01JB00000000000000000005CH"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO schedules (id,name,kind,amount,account_id,frequency,start_date,next_due_date,created_at,updated_at) VALUES ('01JB00000000000000000005CH','Pay','income',1500000,'bank','monthly','2026-08-15','2026-10-15','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "enroll-schedule",
+          "payload": {
+            "fundsSpending": true,
+            "scheduleId": "01JB00000000000000000005CH"
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "bills settle explicitly and cancel",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 6,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "remainingAmount": 350000,
+            "scheduleOccurrenceId": null,
+            "status": "open",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          }
+        ],
+        "occurrences": [],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-obligation",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "settle-obligation",
+          "payload": {
+            "amount": 150000,
+            "obligationId": "01JB00000000000000000000B1",
+            "transaction": {
+              "account_id": "bank",
+              "amount": 150000,
+              "date": "2026-10-12",
+              "description": null,
+              "kind": "expense",
+              "payee": "ISP",
+              "refund_of_id": null,
+              "tag_id": null,
+              "transfer_account_id": null
+            },
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('C1','expense','2026-10-11',100000,'cash','x','x')"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "settle-obligation",
+          "payload": {
+            "amount": 100000,
+            "obligationId": "01JB00000000000000000000B1",
+            "transaction": null,
+            "transactionId": "C1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('B2','expense','2026-10-13',100000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "settle-obligation",
+          "payload": {
+            "amount": 100000,
+            "obligationId": "01JB00000000000000000000B1",
+            "transaction": null,
+            "transactionId": "B2"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "save-obligation",
+          "payload": {
+            "accountId": "bank",
+            "amount": 200000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "settle-obligation",
+          "payload": {
+            "amount": 300000,
+            "obligationId": "01JB00000000000000000000B1",
+            "transaction": {
+              "account_id": "bank",
+              "amount": 300000,
+              "date": "2026-10-12",
+              "description": null,
+              "kind": "expense",
+              "payee": "ISP",
+              "refund_of_id": null,
+              "tag_id": null,
+              "transfer_account_id": null
+            },
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "bill cancellation stops committing cash",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 5,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "remainingAmount": 500000,
+            "scheduleOccurrenceId": null,
+            "status": "cancelled",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          }
+        ],
+        "occurrences": [],
+        "reserves": [],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-obligation",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "cancel-obligation",
+          "payload": {
+            "id": "01JB00000000000000000000B1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "cancel-obligation",
+          "payload": {
+            "id": "01JB00000000000000000000B1"
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "reserves, earmarks and hold consumption",
+      "state": {
+        "billEarmarks": [
+          {
+            "amount": 300000,
+            "consumedAmount": 100000,
+            "heldAmount": 200000,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5",
+            "revision": 1,
+            "status": "active"
+          }
+        ],
+        "contentRevision": 9,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "remainingAmount": 400000,
+            "scheduleOccurrenceId": null,
+            "status": "open",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          }
+        ],
+        "occurrences": [],
+        "reserves": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs",
+            "remainingAmount": 350000,
+            "revision": 1
+          }
+        ],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('P1','income','2026-10-10',3000000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-reserve",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-obligation",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "set-bill-earmark",
+          "payload": {
+            "amount": 300000,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "settle-obligation",
+          "payload": {
+            "amount": 100000,
+            "obligationId": "01JB00000000000000000000B1",
+            "transaction": {
+              "account_id": "bank",
+              "amount": 100000,
+              "date": "2026-10-12",
+              "description": null,
+              "kind": "expense",
+              "payee": "ISP",
+              "refund_of_id": null,
+              "tag_id": null,
+              "transfer_account_id": null
+            },
+            "transactionId": null
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('D1','expense','2026-10-12',50000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "allocate-reserve",
+          "payload": {
+            "amount": 50000,
+            "reserveId": "01JB0000000000000000000RE5",
+            "transactionId": "D1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "allocate-reserve",
+          "payload": {
+            "amount": 50000,
+            "reserveId": "01JB0000000000000000000RE5",
+            "transactionId": "D1"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "save-reserve",
+          "payload": {
+            "accountId": "saving",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs"
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "released earmarks return to the reserve",
+      "state": {
+        "billEarmarks": [
+          {
+            "amount": 300000,
+            "consumedAmount": 0,
+            "heldAmount": 0,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5",
+            "revision": 2,
+            "status": "released"
+          }
+        ],
+        "contentRevision": 7,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "remainingAmount": 500000,
+            "scheduleOccurrenceId": null,
+            "status": "open",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          }
+        ],
+        "occurrences": [],
+        "reserves": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs",
+            "remainingAmount": 500000,
+            "revision": 1
+          }
+        ],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-reserve",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-obligation",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "set-bill-earmark",
+          "payload": {
+            "amount": 600000,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "set-bill-earmark",
+          "payload": {
+            "amount": 300000,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "release-bill-earmark",
+          "payload": {
+            "id": "01JB000000000000000000H01D"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "invalid_input",
+          "kind": "release-bill-earmark",
+          "payload": {
+            "id": "01JB000000000000000000H01D"
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "links follow refunds, deletes and edits",
+      "state": {
+        "billEarmarks": [
+          {
+            "amount": 300000,
+            "consumedAmount": 200000,
+            "heldAmount": 100000,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5",
+            "revision": 1,
+            "status": "active"
+          }
+        ],
+        "contentRevision": 13,
+        "coverage": [],
+        "exceptionalTransactionIds": [
+          "Z"
+        ],
+        "obligations": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "remainingAmount": 300000,
+            "scheduleOccurrenceId": null,
+            "status": "open",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          }
+        ],
+        "occurrences": [],
+        "reserves": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs",
+            "remainingAmount": 250000,
+            "revision": 1
+          }
+        ],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-reserve",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-obligation",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "dueDate": "2026-10-20",
+            "id": "01JB00000000000000000000B1",
+            "kind": "expense",
+            "name": "Internet",
+            "transferAccountId": null,
+            "treatment": "ordinary"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "set-bill-earmark",
+          "payload": {
+            "amount": 300000,
+            "id": "01JB000000000000000000H01D",
+            "obligationId": "01JB00000000000000000000B1",
+            "reserveId": "01JB0000000000000000000RE5"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('PAY','expense','2026-10-11',300000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "settle-obligation",
+          "payload": {
+            "amount": 300000,
+            "obligationId": "01JB00000000000000000000B1",
+            "transaction": null,
+            "transactionId": "PAY"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,refund_of_id,created_at,updated_at) VALUES ('R1','refund','2026-10-12',100000,'bank','PAY','x','x')"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('Q','expense','2026-10-11',80000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "allocate-reserve",
+          "payload": {
+            "amount": 80000,
+            "reserveId": "01JB0000000000000000000RE5",
+            "transactionId": "Q"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "UPDATE transactions SET amount = 50000 WHERE id = 'Q'"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('W','expense','2026-10-11',10000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "allocate-reserve",
+          "payload": {
+            "amount": 10000,
+            "reserveId": "01JB0000000000000000000RE5",
+            "transactionId": "W"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "UPDATE transactions SET account_id = 'cash' WHERE id = 'W'"
+        },
+        {
+          "sql": "INSERT INTO transactions (id,kind,date,amount,account_id,created_at,updated_at) VALUES ('Z','expense','2026-10-11',10000,'bank','x','x')"
+        },
+        {
+          "expect": "ok",
+          "kind": "set-exceptional",
+          "payload": {
+            "exceptional": true,
+            "transactionId": "Z"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "sql": "UPDATE transactions SET deleted_at = 'x' WHERE id = 'Z'"
+        },
+        {
+          "sql": "DELETE FROM transactions WHERE id = 'W'"
+        }
+      ]
+    },
+    {
+      "asOf": "2026-10-12",
+      "name": "deselecting a backing account is refused",
+      "state": {
+        "billEarmarks": [],
+        "contentRevision": 4,
+        "coverage": [],
+        "exceptionalTransactionIds": [],
+        "obligations": [],
+        "occurrences": [],
+        "reserves": [
+          {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs",
+            "remainingAmount": 500000,
+            "revision": 1
+          }
+        ],
+        "settings": {
+          "buffer": 50000,
+          "revision": 1,
+          "selectedAccountIds": [
+            "bank",
+            "cash"
+          ]
+        },
+        "sources": []
+      },
+      "steps": [
+        {
+          "expect": "ok",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 50000,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "ok",
+          "kind": "save-reserve",
+          "payload": {
+            "accountId": "bank",
+            "amount": 500000,
+            "bucketId": null,
+            "id": "01JB0000000000000000000RE5",
+            "name": "Repairs"
+          },
+          "today": "2026-10-12"
+        },
+        {
+          "expect": "forecast_backing_conflict",
+          "kind": "save-settings",
+          "payload": {
+            "buffer": 0,
+            "selectedAccountIds": [
+              "cash"
+            ]
+          },
+          "today": "2026-10-12"
+        }
+      ]
+    }
+  ],
+  "seed": [
+    "INSERT INTO accounts (id,name,type,archived,created_at,updated_at) VALUES ('bank','bank','checking',0,'x','x')",
+    "INSERT INTO accounts (id,name,type,archived,created_at,updated_at) VALUES ('cash','cash','cash',0,'x','x')",
+    "INSERT INTO accounts (id,name,type,archived,created_at,updated_at) VALUES ('saving','saving','savings',0,'x','x')"
+  ],
+  "version": 1
+}

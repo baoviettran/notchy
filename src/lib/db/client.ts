@@ -1,4 +1,5 @@
 import type { MutationOptions } from '$lib/native/mutation-intent';
+import type { ForecastMutation, ForecastMutationResult, ForecastState } from '$lib/forecast/types';
 import type { DraftBaseline, DraftRecord, DraftSubmit, DraftSubmitResult, DraftWrite } from '$lib/drafts/types';
 /**
  * AppDatabase — domain port interface.
@@ -284,8 +285,14 @@ export interface DraftOps {
 	submit(input: DraftSubmit, options?: MutationOptions): Promise<DraftSubmitResult>;
 }
 
+export interface ForecastOps {
+	read(): Promise<ForecastState>;
+	mutate(input: ForecastMutation, options?: MutationOptions): Promise<ForecastMutationResult>;
+}
+
 export interface AppDatabase {
 	readonly drafts: DraftOps;
+	readonly forecast: ForecastOps;
 	readonly accounts: AccountOps;
 	readonly transactions: TransactionOps;
 	readonly categories: CategoryOps;

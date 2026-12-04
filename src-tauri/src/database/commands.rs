@@ -6,6 +6,7 @@ use tauri::State;
 
 use crate::database::domains;
 use crate::database::domains::drafts::*;
+use crate::database::domains::forecast::*;
 use crate::database::automatic_backup::AutomaticBackupStatus;
 use crate::database::error::{DbError, ErrorCode, MetaKey};
 use crate::profiles::coordinator::ProfileCoordinator;
@@ -1240,6 +1241,38 @@ pub fn generate_bindings() -> String {
     push_decl(&mut out, DraftSubmit::decl(&cfg));
     push_decl(&mut out, DraftSubmitResult::decl(&cfg));
 
+    push_decl(&mut out, ForecastSettings::decl(&cfg));
+    push_decl(&mut out, IncomeSource::decl(&cfg));
+    push_decl(&mut out, IncomeOccurrenceStatus::decl(&cfg));
+    push_decl(&mut out, IncomeOccurrence::decl(&cfg));
+    push_decl(&mut out, ObligationKind::decl(&cfg));
+    push_decl(&mut out, ObligationTreatment::decl(&cfg));
+    push_decl(&mut out, ObligationStatus::decl(&cfg));
+    push_decl(&mut out, ForecastObligation::decl(&cfg));
+    push_decl(&mut out, ForecastReserve::decl(&cfg));
+    push_decl(&mut out, ForecastCoverage::decl(&cfg));
+    push_decl(&mut out, ReserveAllocation::decl(&cfg));
+    push_decl(&mut out, EarmarkStatus::decl(&cfg));
+    push_decl(&mut out, BillEarmark::decl(&cfg));
+    push_decl(&mut out, ObligationSettlement::decl(&cfg));
+    push_decl(&mut out, ForecastState::decl(&cfg));
+    push_decl(&mut out, SaveSettingsInput::decl(&cfg));
+    push_decl(&mut out, SaveCoverageInput::decl(&cfg));
+    push_decl(&mut out, SetExceptionalInput::decl(&cfg));
+    push_decl(&mut out, SaveSourceInput::decl(&cfg));
+    push_decl(&mut out, EnrollScheduleInput::decl(&cfg));
+    push_decl(&mut out, IncomeAction::decl(&cfg));
+    push_decl(&mut out, IncomeResolution::decl(&cfg));
+    push_decl(&mut out, SaveObligationInput::decl(&cfg));
+    push_decl(&mut out, SettleObligationInput::decl(&cfg));
+    push_decl(&mut out, EntityIdInput::decl(&cfg));
+    push_decl(&mut out, SaveReserveInput::decl(&cfg));
+    push_decl(&mut out, AllocateReserveInput::decl(&cfg));
+    push_decl(&mut out, SaveBillEarmarkInput::decl(&cfg));
+    push_decl(&mut out, ForecastChange::decl(&cfg));
+    push_decl(&mut out, ForecastMutation::decl(&cfg));
+    push_decl(&mut out, ForecastMutationResult::decl(&cfg));
+
 
     push_decl(&mut out, Bucket::decl(&cfg));
     push_decl(&mut out, Tag::decl(&cfg));
@@ -1305,6 +1338,29 @@ fn push_error_code_values(out: &mut String) {
         out.push_str("',\n");
     }
     out.push_str("] as const satisfies readonly ErrorCode[];\n");
+}
+
+// Spending forecast: native derives "today" so a caller cannot backdate confirmations.
+#[tauri::command]
+pub async fn forecast_read(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+) -> Result<ForecastState, DbError> {
+    coordinator.with_session(&session, move |state| {
+        let today = IsoDate::parse(domains::civil_date::today_iso()).map_err(DbError::new)?;
+        domains::forecast::load_forecast_state(state.connection()?, &today)
+    }).await
+}
+#[tauri::command]
+pub async fn forecast_mutate(
+    coordinator: State<'_, Arc<ProfileCoordinator>>,
+    session: ProfileSession,
+    input: ForecastMutation, operation_id: OperationId,
+) -> Result<ForecastMutationResult, DbError> {
+    coordinator.with_session(&session, move |state| {
+        let today = IsoDate::parse(domains::civil_date::today_iso()).map_err(DbError::new)?;
+        domains::forecast::mutate_forecast(state.connection_mut()?, operation_id, &today, input)
+    }).await
 }
 
 #[tauri::command]

@@ -6,7 +6,8 @@
  * the same ULID for idempotency.
  */
 import { NativeDraftOps } from './drafts';
-import type { DraftOps } from '../client';
+import type { DraftOps, ForecastOps } from '../client';
+import { NativeForecastOps } from './forecast';
 import type { MutationOptions } from '$lib/native/mutation-intent';
 import { invoke } from '$lib/native/invoke';
 import type {
@@ -529,6 +530,7 @@ export class NativeDatabaseClient implements AppDatabase {
 	readonly backup: BackupOps;
 	readonly schedules: ScheduleOps;
 	readonly drafts: DraftOps;
+	readonly forecast: ForecastOps;
 
 	constructor(invoker: SessionInvoker = invoke) {
 		this.accounts = new NativeAccountOps(invoker);
@@ -543,6 +545,7 @@ export class NativeDatabaseClient implements AppDatabase {
 		this.reports = new NativeReportOps(invoker);
 		this.backup = new NativeBackupOps(invoker);
 		this.drafts = new NativeDraftOps(invoker);
+		this.forecast = new NativeForecastOps(invoker);
 		this.schedules = new NativeScheduleOps(invoker);
 	}
 }
