@@ -14,6 +14,7 @@ use super::civil_date::{days_to_iso, iso_to_days};
 
 pub mod income;
 pub mod obligations;
+pub mod reserves;
 pub mod types;
 pub use types::*;
 
@@ -57,7 +58,7 @@ fn content_revision(conn: &Connection) -> DbResult<i64> {
         .map_err(map_sqlite_error)
 }
 
-fn load_settings(conn: &Connection) -> DbResult<ForecastSettings> {
+pub(crate) fn load_settings(conn: &Connection) -> DbResult<ForecastSettings> {
     let (buffer, configured, revision): (i64, bool, i64) = conn
         .query_row("SELECT buffer, accounts_configured, revision FROM forecast_settings WHERE id = 1", [], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
@@ -204,6 +205,16 @@ pub fn mutate_forecast(
                 (Some(settlement.obligation_id.clone()), Some(obligations::settle_obligation_in(tx, settlement)?))
             }
             ForecastChange::CancelObligation(bill) => { obligations::cancel_obligation_in(tx, &bill.id)?; (Some(bill.id.clone()), None) }
+            ForecastChange::SaveReserve(reserve) => (Some(reserves::save_reserve_in(tx, reserve)?), None),
+            ForecastChange::AllocateReserve(allocation) => {
+                reserves::allocate_reserve_in(tx, allocation)?;
+                (Some(allocation.reserve_id.clone()), Some(allocation.transaction_id.clone()))
+            }
+            ForecastChange::SetBillEarmark(earmark) => (Some(reserves::set_bill_earmark_in(tx, earmark)?), None),
+            ForecastChange::ReleaseBillEarmark(earmark) => {
+                reserves::release_bill_earmark_in(tx, &earmark.id)?;
+                (Some(earmark.id.clone()), None)
+            }
         };
         Ok(ForecastMutationResult { entity_id, transaction_id, content_revision: content_revision(tx)? })
     })

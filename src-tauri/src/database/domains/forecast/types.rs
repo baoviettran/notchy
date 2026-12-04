@@ -266,6 +266,36 @@ pub struct EntityIdInput {
     pub id: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveReserveInput {
+    pub id: String,
+    pub name: String,
+    pub account_id: String,
+    pub bucket_id: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AllocateReserveInput {
+    pub transaction_id: String,
+    pub reserve_id: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveBillEarmarkInput {
+    pub id: String,
+    pub reserve_id: String,
+    pub obligation_id: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
 /// One schedule occurrence expected before the horizon; never persisted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -300,6 +330,10 @@ pub enum ForecastChange {
     SaveObligation(SaveObligationInput),
     SettleObligation(SettleObligationInput),
     CancelObligation(EntityIdInput),
+    SaveReserve(SaveReserveInput),
+    AllocateReserve(AllocateReserveInput),
+    SetBillEarmark(SaveBillEarmarkInput),
+    ReleaseBillEarmark(EntityIdInput),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

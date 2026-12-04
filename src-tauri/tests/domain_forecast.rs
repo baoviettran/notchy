@@ -771,3 +771,152 @@ fn posting_records_stable_schedule_occurrence_links() {
     let expansion = expand_scheduled_obligations(&conn, &date("2026-10-12"), &date("2026-11-05")).unwrap();
     assert_eq!(expansion.items.iter().map(|o| o.original_date.as_str()).collect::<Vec<_>>(), vec!["2026-11-05"]);
 }
+
+// ---------------------------------------------------------------------------
+// Task 4: named reserves and bill earmarks
+// ---------------------------------------------------------------------------
+
+use notchy_lib::database::domains::forecast::reserves::protected_reserves;
+
+const RESERVE: &str = "01JB000000000000000000RES1";
+const HOLD: &str = "01JB000000000000000000HMD1";
+const HOLD2: &str = "01JB000000000000000000HMD2";
+
+fn reserve(id: &str, amount: i64) -> serde_json::Value {
+    json!({ "id": id, "name": "Repairs", "accountId": "bank", "bucketId": null, "amount": amount })
+}
+fn earmark(id: &str, obligation_id: &str, amount: i64) -> serde_json::Value {
+    json!({ "id": id, "reserveId": RESERVE, "obligationId": obligation_id, "amount": amount })
+}
+/// B − C − R through `horizon` (buffer 0); Task 7 owns the full evaluator.
+fn protected_available(conn: &Connection, as_of: &str, horizon: &str) -> (i64, i64) {
+    let state = load_forecast_state(conn, &date(as_of)).unwrap();
+    let r = protected_reserves(&state, &date(horizon));
+    (available(conn, as_of, horizon) - r, r)
+}
+fn reserve_db() -> Connection {
+    let mut conn = income_db();
+    income(&conn, "pay", "bank", 3_000_000, "2026-10-10");
+    apply(&mut conn, "2026-10-12", "save-reserve", reserve(RESERVE, 500_000)).unwrap();
+    apply(&mut conn, "2026-10-12", "save-obligation", bill(BILL, 500_000, "2026-10-20")).unwrap();
+    conn
+}
+fn held(conn: &Connection, as_of: &str, id: &str) -> BillEarmark {
+    load_forecast_state(conn, &date(as_of)).unwrap().bill_earmarks.into_iter().find(|e| e.id == id).unwrap()
+}
+fn reserve_state(conn: &Connection, as_of: &str) -> ForecastReserve {
+    load_forecast_state(conn, &date(as_of)).unwrap().reserves.into_iter().find(|r| r.id == RESERVE).unwrap()
+}
+
+#[test]
+fn consumes_cash_and_earmark_once_per_payment() {
+    let mut conn = reserve_db();
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 300_000)).unwrap();
+    let (available_before_payment, horizon_reserve) = protected_available(&conn, "2026-10-12", "2026-10-25");
+    assert_eq!(horizon_reserve, 200_000);
+    assert_eq!(available_before_payment, 3_000_000 - 500_000 - 200_000);
+    apply(&mut conn, "2026-10-12", "settle-obligation", settle_new(BILL, 100_000, new_expense("bank", 100_000, "2026-10-12"))).unwrap();
+    let (available_after_payment, horizon_reserve) = protected_available(&conn, "2026-10-12", "2026-10-25");
+    assert_eq!(available_after_payment, available_before_payment);
+    assert_eq!(horizon_reserve, 200_000);
+    assert_eq!(reserve_state(&conn, "2026-10-12").remaining_amount, 400_000);
+    let hold = held(&conn, "2026-10-12", HOLD);
+    assert_eq!((hold.held_amount, hold.consumed_amount), (200_000, 100_000));
+}
+
+#[test]
+fn keeps_later_bill_holds_protected_and_returns_cancelled_holds() {
+    let mut conn = reserve_db();
+    apply(&mut conn, "2026-10-12", "save-obligation", bill(BILL2, 200_000, "2026-11-20")).unwrap();
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD2, BILL2, 200_000)).unwrap();
+    assert_eq!(protected_available(&conn, "2026-10-12", "2026-10-25").1, 500_000);
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 300_000)).unwrap();
+    assert_eq!(protected_available(&conn, "2026-10-12", "2026-10-25").1, 200_000);
+    apply(&mut conn, "2026-10-12", "settle-obligation", settle_new(BILL, 100_000, new_expense("bank", 100_000, "2026-10-12"))).unwrap();
+    apply(&mut conn, "2026-10-12", "cancel-obligation", json!({ "id": BILL })).unwrap();
+    let released = held(&conn, "2026-10-12", HOLD);
+    assert_eq!((released.status, released.held_amount, released.consumed_amount), (EarmarkStatus::Released, 0, 100_000));
+    assert_eq!(protected_available(&conn, "2026-10-12", "2026-10-25").1, 400_000);
+}
+
+#[test]
+fn recognizes_future_dated_reserve_consumption_on_its_effective_date() {
+    let mut conn = reserve_db();
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 300_000)).unwrap();
+    apply(&mut conn, "2026-10-12", "settle-obligation", settle_new(BILL, 300_000, new_expense("bank", 300_000, "2026-10-15"))).unwrap();
+    let before = held(&conn, "2026-10-12", HOLD);
+    assert_eq!((before.held_amount, before.consumed_amount), (300_000, 0));
+    assert_eq!(protected_available(&conn, "2026-10-12", "2026-10-25").0, 3_000_000 - 500_000 - 200_000);
+    let after = held(&conn, "2026-10-15", HOLD);
+    assert_eq!((after.held_amount, after.consumed_amount), (0, 300_000));
+    assert_eq!(protected_available(&conn, "2026-10-15", "2026-10-25").0, 3_000_000 - 500_000 - 200_000);
+}
+
+#[test]
+fn refuses_over_allocation_and_double_ownership() {
+    let mut conn = reserve_db();
+    apply(&mut conn, "2026-10-12", "save-obligation", bill(BILL2, 300_000, "2026-10-22")).unwrap();
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 300_000)).unwrap();
+    assert_eq!(apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD2, BILL2, 300_000)).unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD2, BILL, 100_000)).unwrap_err().code, ErrorCode::InvalidInput);
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD2, BILL2, 200_000)).unwrap();
+    expense(&conn, "direct", "bank", 50_000, "2026-10-12");
+    let direct = json!({ "transactionId": "direct", "reserveId": RESERVE, "amount": 50_000 });
+    assert_eq!(apply(&mut conn, "2026-10-12", "allocate-reserve", direct).unwrap_err().code, ErrorCode::InvalidInput);
+    apply(&mut conn, "2026-10-12", "release-bill-earmark", json!({ "id": HOLD2 })).unwrap();
+    let direct = json!({ "transactionId": "direct", "reserveId": RESERVE, "amount": 50_000 });
+    apply(&mut conn, "2026-10-12", "allocate-reserve", direct.clone()).unwrap();
+    assert_eq!(reserve_state(&conn, "2026-10-12").remaining_amount, 450_000);
+    assert_eq!(apply(&mut conn, "2026-10-12", "allocate-reserve", direct).unwrap_err().code, ErrorCode::InvalidInput);
+    expense(&conn, "cash-spend", "cash", 10, "2026-10-12");
+    income(&conn, "refund-ish", "bank", 10, "2026-10-12");
+    for (transaction, amount) in [("cash-spend", 10), ("refund-ish", 10), ("missing", 10)] {
+        let input = json!({ "transactionId": transaction, "reserveId": RESERVE, "amount": amount });
+        assert_eq!(apply(&mut conn, "2026-10-12", "allocate-reserve", input).unwrap_err().code, ErrorCode::InvalidInput, "{transaction}");
+    }
+    assert!(apply(&mut conn, "2026-10-12", "release-bill-earmark", json!({ "id": HOLD2 })).is_err());
+}
+
+#[test]
+fn earmark_amount_tracks_consumption_and_funding_reserve_is_fixed_after_use() {
+    let mut conn = reserve_db();
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 300_000)).unwrap();
+    apply(&mut conn, "2026-10-12", "settle-obligation", settle_new(BILL, 200_000, new_expense("bank", 200_000, "2026-10-12"))).unwrap();
+    assert!(apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 199_999)).is_err());
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 250_000)).unwrap();
+    assert_eq!(held(&conn, "2026-10-12", HOLD).held_amount, 50_000);
+    let other = "01JB000000000000000000RES2";
+    apply(&mut conn, "2026-10-12", "save-reserve", reserve(other, 100_000)).unwrap();
+    let mut moved = earmark(HOLD, BILL, 250_000);
+    moved["reserveId"] = json!(other);
+    assert!(apply(&mut conn, "2026-10-12", "set-bill-earmark", moved).is_err());
+    assert!(apply(&mut conn, "2026-10-12", "save-reserve", reserve(RESERVE, 249_999)).is_err());
+}
+
+#[test]
+fn replays_set_and_release_once() {
+    let mut conn = reserve_db();
+    let set_id = op();
+    let set = mutation(revision(&conn), "set-bill-earmark", earmark(HOLD, BILL, 300_000));
+    let first = mutate_forecast(&mut conn, set_id.clone(), &today(), set.clone()).unwrap();
+    assert_eq!(mutate_forecast(&mut conn, set_id, &today(), set).unwrap(), first);
+    let release_id = op();
+    let release = mutation(revision(&conn), "release-bill-earmark", json!({ "id": HOLD }));
+    let released = mutate_forecast(&mut conn, release_id.clone(), &today(), release.clone()).unwrap();
+    assert_eq!(mutate_forecast(&mut conn, release_id, &today(), release).unwrap(), released);
+    assert_eq!(held(&conn, "2026-10-12", HOLD).status, EarmarkStatus::Released);
+}
+
+#[test]
+fn reserves_must_be_backed_by_selected_cash() {
+    let mut conn = income_db();
+    let mut savings_backed = reserve(&ulid(), 100);
+    savings_backed["accountId"] = json!("saving");
+    assert_eq!(apply(&mut conn, "2026-10-12", "save-reserve", savings_backed).unwrap_err().code, ErrorCode::InvalidInput);
+    let mut bucket = reserve(&ulid(), 100);
+    bucket["bucketId"] = json!("bucket_essentials");
+    apply(&mut conn, "2026-10-12", "save-reserve", bucket).unwrap();
+    let mut missing_bucket = reserve(&ulid(), 100);
+    missing_bucket["bucketId"] = json!("missing");
+    assert!(apply(&mut conn, "2026-10-12", "save-reserve", missing_bucket).is_err());
+}

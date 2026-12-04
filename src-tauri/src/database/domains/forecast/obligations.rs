@@ -163,6 +163,7 @@ pub(crate) fn settle_obligation_in(tx: &Transaction<'_>, input: &SettleObligatio
         params![transaction_id, input.obligation_id, input.amount, now_iso_utc()],
     )
     .map_err(map_sqlite_error)?;
+    super::reserves::consume_hold_in(tx, &input.obligation_id, &transaction_id, input.amount)?;
     Ok(transaction_id)
 }
 
@@ -176,6 +177,8 @@ pub(crate) fn cancel_obligation_in(tx: &Transaction<'_>, id: &str) -> DbResult<(
         params![id, now_iso_utc()],
     )
     .map_err(map_sqlite_error)?;
+    // The unconsumed hold returns to general reserve protection.
+    super::reserves::release_obligation_holds_in(tx, id)?;
     Ok(())
 }
 
