@@ -21,7 +21,7 @@
 - Throwaway prototypes, generated code, configuration files
 
 ## Key convention
-- `src/lib/db/migrations/index.ts` — migration registry; append new migrations here.
+- `src/lib/db/browser/migrations/index.ts` — browser migration registry; append new migrations here. (`src/lib/db/migrations/` is a legacy tree that stops at 006.) Native migrations live in `src-tauri/src/database/migrations.rs`.
 
 ## i18n Workflow (Paraglide JS)
 - **Source strings** live in `messages/en.json` and `messages/vi.json` — flat underscore keys (e.g. `forms_amount_placeholder`). **No dotted IDs** (Paraglide 1.11.8 rejects them).
