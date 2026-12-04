@@ -77,7 +77,8 @@ pub(crate) fn load_settings(conn: &Connection) -> DbResult<ForecastSettings> {
     Ok(ForecastSettings { selected_account_ids, buffer, revision })
 }
 
-/// State as of `as_of`: a linked payment dated later is pending, not paid.
+/// State as of `as_of`: a linked payment dated later is pending, not paid, and
+/// linked refunds give back attribution up to what the payment consumed.
 pub fn load_forecast_state(conn: &Connection, as_of: &IsoDate) -> DbResult<ForecastState> {
     let sources = rows(
         conn,
@@ -101,7 +102,7 @@ pub fn load_forecast_state(conn: &Connection, as_of: &IsoDate) -> DbResult<Forec
     let obligations = dated_rows(
         conn,
         "SELECT o.id, o.name, o.kind, o.account_id, o.transfer_account_id, o.amount,
-                MAX(o.amount - COALESCE((SELECT SUM(s.amount) FROM obligation_settlements s
+                MAX(o.amount - COALESCE((SELECT SUM(MAX(s.amount - COALESCE((SELECT SUM(r.amount) FROM transactions r WHERE r.refund_of_id = t.id AND r.kind = 'refund' AND r.deleted_at IS NULL AND r.date <= ?1), 0), 0)) FROM obligation_settlements s
                     JOIN transactions t ON t.id = s.transaction_id AND t.deleted_at IS NULL AND t.date <= ?1
                     WHERE s.obligation_id = o.id), 0), 0),
                 o.due_date, o.bucket_id, o.treatment, o.status, o.schedule_occurrence_id
@@ -124,7 +125,7 @@ pub fn load_forecast_state(conn: &Connection, as_of: &IsoDate) -> DbResult<Forec
     let reserves = dated_rows(
         conn,
         "SELECT v.id, v.name, v.account_id, v.bucket_id, v.amount,
-                MAX(v.amount - COALESCE((SELECT SUM(a.amount) FROM reserve_allocations a
+                MAX(v.amount - COALESCE((SELECT SUM(MAX(a.amount - COALESCE((SELECT SUM(r.amount) FROM transactions r WHERE r.refund_of_id = t.id AND r.kind = 'refund' AND r.deleted_at IS NULL AND r.date <= ?1), 0), 0)) FROM reserve_allocations a
                     JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL AND t.date <= ?1
                     WHERE a.reserve_id = v.id), 0), 0),
                 v.revision
@@ -138,7 +139,7 @@ pub fn load_forecast_state(conn: &Connection, as_of: &IsoDate) -> DbResult<Forec
     let bill_earmarks = dated_rows(
         conn,
         "SELECT e.id, e.reserve_id, e.obligation_id, e.amount,
-                COALESCE((SELECT SUM(a.amount) FROM reserve_allocations a
+                COALESCE((SELECT SUM(MAX(a.amount - COALESCE((SELECT SUM(r.amount) FROM transactions r WHERE r.refund_of_id = t.id AND r.kind = 'refund' AND r.deleted_at IS NULL AND r.date <= ?1), 0), 0)) FROM reserve_allocations a
                     JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL AND t.date <= ?1
                     WHERE a.earmark_id = e.id), 0),
                 e.status, e.revision
@@ -241,6 +242,10 @@ fn save_settings(conn: &Connection, input: &SaveSettingsInput) -> DbResult<()> {
         if eligible.is_none() {
             return Err(invalid());
         }
+    }
+    let backing: Vec<String> = rows(conn, "SELECT DISTINCT account_id FROM forecast_reserves", |r| r.get(0))?;
+    if backing.iter().any(|account| !input.selected_account_ids.contains(account)) {
+        return Err(DbError::new(ErrorCode::ForecastBackingConflict));
     }
     conn.execute("DELETE FROM forecast_accounts", []).map_err(map_sqlite_error)?;
     for id in &input.selected_account_ids {

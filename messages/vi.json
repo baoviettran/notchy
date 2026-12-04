@@ -745,6 +745,7 @@
   "errors_draft_terminal": "Bản nháp này đã được ghi nhận hoặc hủy",
   "errors_draft_unsupported": "Bản nháp có định dạng không hợp lệ hoặc chưa được hỗ trợ. Hãy xuất hoặc bỏ bản nháp",
   "errors_forecast_revision_conflict": "Cài đặt dự báo đã thay đổi ở nơi khác. Hãy tải lại trước khi lưu",
+  "errors_forecast_backing_conflict": "Tài khoản này đang giữ một quỹ dự phòng. Hãy chuyển quỹ sang tài khoản khác đã chọn trước",
   "nav_drafts": "Bản nháp",
   "drafts_page_desc": "Những mục bạn đã bắt đầu nhưng chưa ghi nhận vào sổ.",
   "drafts_empty": "Không có gì đang chờ — mọi mục đã được ghi nhận.",

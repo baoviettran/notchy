@@ -37,7 +37,7 @@ pub fn protected_reserves(state: &ForecastState, horizon: &IsoDate) -> i64 {
 fn live_sum(tx: &Transaction<'_>, column: &str, id: &str) -> DbResult<i64> {
     tx.query_row(
         &format!(
-            "SELECT COALESCE(SUM(a.amount), 0) FROM reserve_allocations a
+            "SELECT COALESCE(SUM(MAX(a.amount - COALESCE((SELECT SUM(r.amount) FROM transactions r WHERE r.refund_of_id = t.id AND r.kind = 'refund' AND r.deleted_at IS NULL), 0), 0)), 0) FROM reserve_allocations a
              JOIN transactions t ON t.id = a.transaction_id AND t.deleted_at IS NULL WHERE a.{column} = ?1"
         ),
         [id],
@@ -242,4 +242,22 @@ pub(crate) fn release_obligation_holds_in(tx: &Transaction<'_>, obligation_id: &
     )
     .map_err(map_sqlite_error)?;
     Ok(())
+}
+
+/// Reserves whose backing account is no longer selected, live and active;
+/// the evaluator reports these as a conflict instead of counting them.
+pub fn unbacked_reserve_ids(conn: &rusqlite::Connection, state: &ForecastState) -> DbResult<Vec<String>> {
+    let mut ids = Vec::new();
+    for reserve in &state.reserves {
+        let active = conn
+            .query_row("SELECT 1 FROM accounts WHERE id = ?1 AND deleted_at IS NULL AND archived = 0", [&reserve.account_id], |_| Ok(()))
+            .optional()
+            .map_err(map_sqlite_error)?
+            .is_some();
+        if !active || !state.settings.selected_account_ids.contains(&reserve.account_id) {
+            ids.push(reserve.id.clone());
+        }
+    }
+    ids.sort();
+    Ok(ids)
 }

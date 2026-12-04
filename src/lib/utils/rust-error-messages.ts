@@ -57,4 +57,5 @@ export const RUST_ERROR_MESSAGES: Record<ErrorCode, (params: ErrorParams) => str
 	draft_terminal: () => m.errors_draft_terminal(),
 	draft_unsupported: () => m.errors_draft_unsupported(),
 	forecast_revision_conflict: () => m.errors_forecast_revision_conflict(),
+	forecast_backing_conflict: () => m.errors_forecast_backing_conflict(),
 };

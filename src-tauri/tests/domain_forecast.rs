@@ -920,3 +920,124 @@ fn reserves_must_be_backed_by_selected_cash() {
     missing_bucket["bucketId"] = json!("missing");
     assert!(apply(&mut conn, "2026-10-12", "save-reserve", missing_bucket).is_err());
 }
+
+// ---------------------------------------------------------------------------
+// Task 5: links stay consistent on every transaction write path
+// ---------------------------------------------------------------------------
+
+use notchy_lib::database::domains::forecast::reserves::unbacked_reserve_ids;
+use notchy_lib::database::domains::{delete_transaction, delete_transactions, restore_transaction, set_account_many, update_transaction};
+use notchy_lib::database::types::{Patch, TransactionPatch};
+
+fn refund(conn: &Connection, id: &str, of: &str, amount: i64, on: &str) {
+    conn.execute(
+        "INSERT INTO transactions (id,kind,date,amount,account_id,refund_of_id,created_at,updated_at) VALUES (?1,'refund',?2,?3,'bank',?4,'x','x')",
+        rusqlite::params![id, on, amount, of],
+    ).unwrap();
+}
+fn amount_patch(amount: i64) -> TransactionPatch {
+    TransactionPatch { kind: None, date: None, amount: Some(amount), transfer_account_id: None, tag_id: Patch::Omitted, payee: Patch::Omitted, description: Patch::Omitted }
+}
+/// Reserve 500k with a 300k hold on a 500k bill, paid 300k by transaction "P".
+fn paid_with_hold() -> (Connection, ForecastReserve) {
+    let mut conn = reserve_db();
+    apply(&mut conn, "2026-10-12", "set-bill-earmark", earmark(HOLD, BILL, 300_000)).unwrap();
+    let reserve_before_payment = reserve_state(&conn, "2026-10-12");
+    expense(&conn, "P", "bank", 300_000, "2026-10-11");
+    apply(&mut conn, "2026-10-12", "settle-obligation", settle_link(BILL, 300_000, "P")).unwrap();
+    (conn, reserve_before_payment)
+}
+
+#[test]
+fn restores_exact_attribution_on_linked_refund() {
+    let (conn, reserve_before_payment) = paid_with_hold();
+    assert_eq!(reserve_state(&conn, "2026-10-12").remaining_amount, 200_000);
+    refund(&conn, "R1", "P", 100_000, "2026-10-12");
+    let partial = held(&conn, "2026-10-12", HOLD);
+    assert_eq!((partial.held_amount, partial.consumed_amount), (100_000, 200_000));
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 300_000);
+    refund(&conn, "R2", "P", 250_000, "2026-10-12");
+    let reserve_after_refund = reserve_state(&conn, "2026-10-12");
+    assert_eq!(reserve_after_refund.remaining_amount, reserve_before_payment.remaining_amount);
+    assert_eq!(held(&conn, "2026-10-12", HOLD).held_amount, 300_000);
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 500_000);
+    assert_eq!(reserve_state(&conn, "2026-10-11").remaining_amount, 200_000);
+}
+
+#[test]
+fn refunds_after_cancellation_return_to_the_original_reserve() {
+    let (mut conn, reserve_before_payment) = paid_with_hold();
+    apply(&mut conn, "2026-10-12", "cancel-obligation", json!({ "id": BILL })).unwrap();
+    assert_eq!(held(&conn, "2026-10-12", HOLD).held_amount, 0);
+    refund(&conn, "R1", "P", 300_000, "2026-10-12");
+    let hold = held(&conn, "2026-10-12", HOLD);
+    assert_eq!((hold.status, hold.held_amount, hold.consumed_amount), (EarmarkStatus::Released, 0, 0));
+    assert_eq!(reserve_state(&conn, "2026-10-12").remaining_amount, reserve_before_payment.remaining_amount);
+    assert_eq!(protected_available(&conn, "2026-10-12", "2026-10-25").1, 500_000);
+}
+
+#[test]
+fn deleting_and_restoring_a_payment_reverses_and_reapplies_attribution() {
+    let (mut conn, reserve_before_payment) = paid_with_hold();
+    delete_transaction(&mut conn, op(), "P").unwrap();
+    assert_eq!(reserve_state(&conn, "2026-10-12").remaining_amount, reserve_before_payment.remaining_amount);
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 500_000);
+    assert_eq!(held(&conn, "2026-10-12", HOLD).held_amount, 300_000);
+    restore_transaction(&mut conn, op(), "P").unwrap();
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 200_000);
+    assert_eq!(held(&conn, "2026-10-12", HOLD).held_amount, 0);
+    delete_transactions(&mut conn, op(), vec!["P".into()]).unwrap();
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 500_000);
+}
+
+#[test]
+fn editing_a_payment_clamps_or_drops_incompatible_attribution() {
+    let (mut conn, reserve_before_payment) = paid_with_hold();
+    update_transaction(&mut conn, op(), "P", amount_patch(200_000)).unwrap();
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 300_000);
+    assert_eq!(held(&conn, "2026-10-12", HOLD).consumed_amount, 200_000);
+    set_account_many(&mut conn, op(), vec!["P".into()], "cash".into()).unwrap();
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 500_000);
+    assert_eq!(reserve_state(&conn, "2026-10-12").remaining_amount, reserve_before_payment.remaining_amount);
+    let links: i64 = conn.query_row("SELECT (SELECT COUNT(*) FROM obligation_settlements) + (SELECT COUNT(*) FROM reserve_allocations)", [], |r| r.get(0)).unwrap();
+    assert_eq!(links, 0);
+}
+
+#[test]
+fn changing_kind_drops_exceptional_exclusion_and_hard_delete_cleans_links() {
+    let (mut conn, _) = paid_with_hold();
+    apply(&mut conn, "2026-10-12", "set-exceptional", json!({ "transactionId": "P", "exceptional": true })).unwrap();
+    let patch = TransactionPatch { kind: Some(notchy_lib::database::types::TransactionKind::Adjustment), ..amount_patch(300_000) };
+    update_transaction(&mut conn, op(), "P", patch).unwrap();
+    let state = load_forecast_state(&conn, &today()).unwrap();
+    assert!(state.exceptional_transaction_ids.is_empty());
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 500_000);
+    expense(&conn, "Q", "bank", 100_000, "2026-10-11");
+    apply(&mut conn, "2026-10-12", "settle-obligation", settle_link(BILL, 100_000, "Q")).unwrap();
+    conn.execute_batch("PRAGMA foreign_keys=ON; DELETE FROM transactions WHERE id='Q';").unwrap();
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 500_000);
+}
+
+#[test]
+fn rolls_back_the_ledger_edit_when_link_reconciliation_fails() {
+    let (mut conn, _) = paid_with_hold();
+    conn.execute_batch("CREATE TRIGGER fail_reconcile BEFORE DELETE ON obligation_settlements BEGIN SELECT RAISE(ABORT, 'fail'); END;").unwrap();
+    assert!(set_account_many(&mut conn, op(), vec!["P".into()], "cash".into()).is_err());
+    let account: String = conn.query_row("SELECT account_id FROM transactions WHERE id='P'", [], |r| r.get(0)).unwrap();
+    assert_eq!(account, "bank");
+    assert_eq!(obligation(&conn, "2026-10-12", BILL).remaining_amount, 200_000);
+}
+
+#[test]
+fn deselecting_or_archiving_a_backing_account_is_explicit() {
+    let mut conn = reserve_db();
+    let err = apply(&mut conn, "2026-10-12", "save-settings", json!({ "selectedAccountIds": ["cash"], "buffer": 0 })).unwrap_err();
+    assert_eq!(err.code, ErrorCode::ForecastBackingConflict);
+    assert!(unbacked_reserve_ids(&conn, &load_forecast_state(&conn, &today()).unwrap()).unwrap().is_empty());
+    conn.execute("UPDATE accounts SET archived=1 WHERE id='bank'", []).unwrap();
+    assert_eq!(unbacked_reserve_ids(&conn, &load_forecast_state(&conn, &today()).unwrap()).unwrap(), vec![RESERVE.to_string()]);
+    let mut moved = reserve(RESERVE, 500_000);
+    moved["accountId"] = json!("cash");
+    apply(&mut conn, "2026-10-12", "save-reserve", moved).unwrap();
+    assert!(unbacked_reserve_ids(&conn, &load_forecast_state(&conn, &today()).unwrap()).unwrap().is_empty());
+}

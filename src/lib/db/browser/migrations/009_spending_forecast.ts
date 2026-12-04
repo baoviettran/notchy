@@ -133,6 +133,29 @@ WHERE received_transaction_id = NEW.id AND (NEW.deleted_at IS NOT NULL OR NEW.ki
 OR NEW.account_id <> (SELECT account_id FROM income_sources WHERE id = income_occurrences.source_id)); END`,
 	`CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_delete BEFORE DELETE ON transactions
 BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL WHERE received_transaction_id = OLD.id; END`,
+	`CREATE TRIGGER IF NOT EXISTS trg_forecast_links_retarget AFTER UPDATE OF kind, account_id, transfer_account_id ON transactions
+BEGIN
+DELETE FROM obligation_settlements WHERE transaction_id = NEW.id AND NOT EXISTS (
+SELECT 1 FROM forecast_obligations o WHERE o.id = obligation_settlements.obligation_id AND o.account_id = NEW.account_id
+AND ((o.kind = 'expense' AND NEW.kind = 'expense' AND NEW.transfer_account_id IS NULL)
+OR (o.kind = 'transfer' AND NEW.kind = 'transfer' AND NEW.transfer_account_id = o.transfer_account_id)));
+DELETE FROM reserve_allocations WHERE transaction_id = NEW.id AND NOT EXISTS (
+SELECT 1 FROM forecast_reserves v WHERE v.id = reserve_allocations.reserve_id AND v.account_id = NEW.account_id
+AND NEW.kind IN ('expense', 'transfer'));
+DELETE FROM forecast_exceptional_transactions WHERE transaction_id = NEW.id AND NEW.kind <> 'expense';
+END`,
+	`CREATE TRIGGER IF NOT EXISTS trg_forecast_links_amount AFTER UPDATE OF amount ON transactions
+BEGIN
+UPDATE obligation_settlements SET amount = NEW.amount WHERE transaction_id = NEW.id AND amount > NEW.amount;
+UPDATE reserve_allocations SET amount = NEW.amount WHERE transaction_id = NEW.id AND amount > NEW.amount;
+END`,
+	`CREATE TRIGGER IF NOT EXISTS trg_forecast_links_delete BEFORE DELETE ON transactions
+BEGIN
+DELETE FROM obligation_settlements WHERE transaction_id = OLD.id;
+DELETE FROM reserve_allocations WHERE transaction_id = OLD.id;
+DELETE FROM forecast_exceptional_transactions WHERE transaction_id = OLD.id;
+DELETE FROM schedule_occurrence_links WHERE transaction_id = OLD.id;
+END`,
 	`CREATE TRIGGER IF NOT EXISTS trg_forecast_enrolled_schedule_confirmation AFTER UPDATE OF posts_transaction ON schedules
 WHEN NEW.posts_transaction <> 0 AND EXISTS (SELECT 1 FROM income_sources WHERE schedule_id = NEW.id)
 BEGIN UPDATE schedules SET posts_transaction = 0 WHERE id = NEW.id; END`,

@@ -54,7 +54,7 @@ fn load(tx: &Transaction<'_>, id: &str) -> DbResult<Option<StoredObligation>> {
 /// pending for the forecast but already committed against the bill.
 fn settled_total(tx: &Transaction<'_>, obligation_id: &str) -> DbResult<i64> {
     tx.query_row(
-        "SELECT COALESCE(SUM(s.amount), 0) FROM obligation_settlements s
+        "SELECT COALESCE(SUM(MAX(s.amount - COALESCE((SELECT SUM(r.amount) FROM transactions r WHERE r.refund_of_id = t.id AND r.kind = 'refund' AND r.deleted_at IS NULL), 0), 0)), 0) FROM obligation_settlements s
          JOIN transactions t ON t.id = s.transaction_id AND t.deleted_at IS NULL
          WHERE s.obligation_id = ?1",
         [obligation_id],
