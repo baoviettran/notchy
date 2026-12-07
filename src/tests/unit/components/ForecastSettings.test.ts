@@ -69,6 +69,19 @@ describe('ForecastSettings', () => {
 		expect(payload.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 	});
 
+	it('shows the next pending receipt, not the anchor, once a receipt is confirmed', async () => {
+		const state = baseState();
+		state.occurrences = [
+			{ ...state.occurrences[0], status: 'received', receivedTransactionId: 'IMPORTED1' },
+			{ id: 'OCC2', sourceId: '01JB000000000000000000SRC1', originalDate: '2026-11-19', expectedDate: '2026-11-21', status: 'expected', receivedTransactionId: null }
+		];
+		mocks.state = state;
+		render(ForecastSettings, { incomeCandidates });
+		const row = screen.getByText('Salary').closest('li')!;
+		expect(row.textContent).toContain('11/21/2026');
+		expect(row.textContent).not.toContain('10/19/2026');
+	});
+
 	it('optionally enrolls an income schedule as a source', async () => {
 		render(ForecastSettings, { incomeCandidates });
 		await fireEvent.click(screen.getByRole('button', { name: 'Use schedule Freelance' }));

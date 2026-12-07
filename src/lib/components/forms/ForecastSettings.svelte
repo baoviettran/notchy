@@ -21,6 +21,16 @@
 	const forecastState = $derived(forecast.state);
 	const sources = $derived(forecastState?.sources ?? []);
 	const occurrences = $derived(forecastState?.occurrences ?? []);
+	// The anchor only seeds the recurrence; after a confirmation the next receipt is a later occurrence.
+	const nextExpected = $derived.by(() => {
+		const next = new Map<string, string>();
+		for (const o of occurrences) {
+			if (o.status !== 'expected') continue;
+			const current = next.get(o.sourceId);
+			if (!current || o.expectedDate < current) next.set(o.sourceId, o.expectedDate);
+		}
+		return next;
+	});
 	const obligations = $derived(forecastState?.obligations ?? []);
 	const reserves = $derived(forecastState?.reserves ?? []);
 	const billEarmarks = $derived(forecastState?.billEarmarks ?? []);
@@ -493,7 +503,7 @@
 					<div class="min-w-0">
 						<p class="text-ledger font-medium">{source.name}</p>
 						<p class="text-dim">
-							{money(source.amount)} · {m.forecast_setup_next_payment({ date: date(source.anchorDate) })}
+							{money(source.amount)} · {m.forecast_setup_next_payment({ date: date(nextExpected.get(source.id) ?? source.anchorDate) })}
 						</p>
 					</div>
 					<button
