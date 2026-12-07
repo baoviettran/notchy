@@ -367,5 +367,5 @@ export async function getNetWorthSeries(
 		points.push({ month, netWorth });
 	}
 
-	return points;
+	return points.reverse();
 }

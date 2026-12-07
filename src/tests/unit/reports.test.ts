@@ -92,7 +92,7 @@ describe('getNetWorthSeries', () => {
 		return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-15`;
 	}
 
-	it('returns cumulative net worth over N months (most recent first)', async () => {
+	it('returns cumulative net worth over N months (oldest first, like native)', async () => {
 		const now = new Date();
 		const twoMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 2, 15);
 		const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, 15);
@@ -108,11 +108,10 @@ describe('getNetWorthSeries', () => {
 
 		const series = await reports.getNetWorthSeries(db, 3);
 		expect(series).toHaveLength(3);
-		// Most recent first
-		expect(series[0].month).toBe(fmtMonth(now));
-		expect(series[2].month).toBe(fmtMonth(twoMonthsAgo));
+		expect(series[0].month).toBe(fmtMonth(twoMonthsAgo));
+		expect(series[2].month).toBe(fmtMonth(now));
 		// Cumulative: latest month should have all income
-		expect(series[0].netWorth).toBe(8000000);
+		expect(series[2].netWorth).toBe(8000000);
 	});
 
 	it('transfer between own accounts is flat (net-neutral)', async () => {
@@ -232,7 +231,7 @@ describe('getCategoryTrend', () => {
 		return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 	}
 
-	it('returns per-month expense sum for one tag (most recent first)', async () => {
+	it('returns per-month expense sum for one tag (oldest first, like native)', async () => {
 		const tagId = await catRepo.createTag(db, 'Food', 'bucket_essentials');
 		const now = new Date();
 		const currentMonth = fmtMonth(now);
