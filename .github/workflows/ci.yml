@@ -52,6 +52,10 @@ jobs:
       - name: Roadmap traces are current
         run: pnpm test:roadmap
 
+      # Includes the check that every file declaring the app version agrees.
+      - name: Release tooling
+        run: pnpm test:release-tooling
+
       - name: Coverage gate (touched files)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
