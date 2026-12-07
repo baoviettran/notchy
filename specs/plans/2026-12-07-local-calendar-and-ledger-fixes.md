@@ -205,23 +205,23 @@ git commit -m "fix(goals): compute goal pace from civil dates on both adapters"
 **Interfaces:**
 - Consumes: `localMonthKey()` (Task 1); `db.reports.getOverview(month: string): Promise<OverviewReport>` (`net_cash_flow` field).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Seed (real test DB via the store's test client) 501 expense rows of 1 000 and one income of 2 000 000 in the current local month, plus a refund of 500: `await transactions.loadMonthFlow(); expect(transactions.monthFlow).toBe(2_000_000 - 501_000 + 500)`.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm vitest run src/tests/unit/transactions-store.test.ts`
 Expected: FAIL — value reflects only 500 rows and ignores the refund.
 
-- [ ] **Step 3: Implement**: `this.monthFlow = (await db.reports.getOverview(localMonthKey())).net_cash_flow`, keeping the epoch guard and the `catch → null`.
+- [x] **Step 3: Implement**: `this.monthFlow = (await db.reports.getOverview(localMonthKey())).net_cash_flow`, keeping the epoch guard and the `catch → null`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `pnpm test && pnpm check`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/stores/transactions.svelte.ts src/lib/logic/tx-transform.ts src/tests/unit

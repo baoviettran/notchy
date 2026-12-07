@@ -22,6 +22,8 @@ vi.mock('$lib/utils/errors', () => ({
 import { getDb } from '$lib/db';
 import { transactions } from '$lib/stores/transactions.svelte';
 import { toast } from '$lib/stores/toast.svelte';
+import { todayIso } from '$lib/utils/date';
+import { makeTestClient } from './helpers/test-database-client';
 
 describe('TransactionsStore.load merge behavior', () => {
 	beforeEach(() => {
@@ -110,5 +112,27 @@ describe('TransactionsStore.delete', () => {
 		// The restore toast must also use paraglide
 		const secondCall = showSpy.mock.calls[1];
 		expect(secondCall[0]).toBe('RESTORED_I18N');
+	});
+});
+
+describe('TransactionsStore.loadMonthFlow', () => {
+	it('derives the flow from the overview aggregate, uncapped and net of refunds', async () => {
+		const { db, client } = await makeTestClient();
+		(getDb as ReturnType<typeof vi.fn>).mockReturnValue(client);
+		const accountId = await client.accounts.create({ name: 'Main', type: 'checking', currency: 'VND' });
+		const today = todayIso();
+		const insert = (id: string, kind: string, amount: number) =>
+			db.execute(
+				`INSERT INTO transactions (id, kind, date, amount, account_id, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				[id, kind, today, amount, accountId, today, today]
+			);
+		for (let i = 0; i < 501; i++) await insert(`exp${i}`, 'expense', 1_000);
+		await insert('inc', 'income', 2_000_000);
+		await insert('ref', 'refund', 500);
+
+		await transactions.loadMonthFlow();
+
+		expect(transactions.monthFlow).toBe(2_000_000 - 501_000 + 500);
 	});
 });
