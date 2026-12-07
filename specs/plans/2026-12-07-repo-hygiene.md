@@ -31,15 +31,15 @@
 **Files:**
 - Modify: `.gitignore`
 
-- [ ] **Step 1: Add** `/*.csv` under a `# Personal exports (root only)` comment.
+- [x] **Step 1: Add** `/*.csv` under a `# Personal exports (root only)` comment.
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 Run: `git check-ignore -v transactions.csv accounts.csv` → both reported by `.gitignore`.
 Run: `git ls-files '*.csv'` → the same list as before the change (tracked fixtures unaffected).
 Run: `git status --short` → the seven root CSVs no longer listed as untracked.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add .gitignore
