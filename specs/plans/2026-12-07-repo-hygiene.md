@@ -76,23 +76,23 @@ git commit -m "chore(deps): pin tauri-plugin-log to its stable release line"
 - Produces: `export type MutuallyAssignable<A, B>` and one `export const <camelName>IsRustShaped: MutuallyAssignable<Hand, Generated> = true;` per pair. Pairs: every type exported from `src/lib/native/contracts.generated.ts` whose name is also exported by `$lib/db/client` (or the browser repo modules it re-exports), e.g. `Transaction`, `Account`, `AccountWithBalance`, `Goal`, `GoalWithProgress`, `Bucket`, `Tag`, `BudgetSummary`, `ToBudgetBreakdown`, `OverviewReport`, `TrendPoint`, `CompareRow`, `CategoryTrendPoint`, `StackedCategoryPoint`, `YearOverYearPoint`, `NetWorthPoint`, `DebtAccount`, `Reconciliation`, `ReconcileResult`, `CategorizeRule`, `Schedule`.
 - Known exclusions go in `export const DTO_GUARD_EXCLUSIONS: Record<string, string>` (name → one-line reason), e.g. types that only exist on the generated side.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `native-dto-guards.test.ts` reads `contracts.generated.ts` and `dto-guards.ts` as text. For each `export type (\w+)` in the generated file that is also exported from `$lib/db/client` (check via `import * as client` key list is impossible for types — instead parse `src/lib/db/client.ts` and the repo files it re-exports for `export (interface|type) Name`), assert `dto-guards.ts` contains `${lowerFirst(Name)}IsRustShaped` or `DTO_GUARD_EXCLUSIONS` has `Name`.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `pnpm vitest run src/tests/unit/native-dto-guards.test.ts`
 Expected: FAIL — module missing; then, once created empty, lists every unguarded name.
 
-- [ ] **Step 3: Implement** the guards. When `pnpm check` reports a pair as not mutually assignable, that is a real drift: fix the hand-written type to match the generated one (Rust canonical) unless the difference is intentional, in which case add it to `DTO_GUARD_EXCLUSIONS` with the reason.
+- [x] **Step 3: Implement** the guards. When `pnpm check` reports a pair as not mutually assignable, that is a real drift: fix the hand-written type to match the generated one (Rust canonical) unless the difference is intentional, in which case add it to `DTO_GUARD_EXCLUSIONS` with the reason.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `pnpm check && pnpm test`
 Expected: 0 errors; guard test PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/db/native src/lib/db src/tests/unit/native-dto-guards.test.ts
