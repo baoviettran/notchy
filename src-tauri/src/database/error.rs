@@ -33,6 +33,8 @@ pub enum ErrorCode {
     InvalidUlid,
     InvalidDate,
     InvalidInput,
+    BucketHasTags,
+    BucketHasTransactions,
     AccountDeleteLinkedGoals,
     RecoveryRequired,
     ProfileNotFound,
@@ -52,7 +54,7 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every variant, for parity tests that must read the union at runtime.
-    pub const ALL: [ErrorCode; 31] = [
+    pub const ALL: [ErrorCode; 33] = [
         ErrorCode::DatabaseBusy,
         ErrorCode::DatabaseLocked,
         ErrorCode::DatabaseNotReady,
@@ -69,6 +71,8 @@ impl ErrorCode {
         ErrorCode::InvalidUlid,
         ErrorCode::InvalidDate,
         ErrorCode::InvalidInput,
+        ErrorCode::BucketHasTags,
+        ErrorCode::BucketHasTransactions,
         ErrorCode::AccountDeleteLinkedGoals,
         ErrorCode::RecoveryRequired,
         ErrorCode::ProfileNotFound,
@@ -107,6 +111,8 @@ impl ErrorCode {
             ErrorCode::InvalidUlid => "invalid_ulid",
             ErrorCode::InvalidDate => "invalid_date",
             ErrorCode::InvalidInput => "invalid_input",
+            ErrorCode::BucketHasTags => "bucket_has_tags",
+            ErrorCode::BucketHasTransactions => "bucket_has_transactions",
             ErrorCode::AccountDeleteLinkedGoals => "account_delete_linked_goals",
             ErrorCode::RecoveryRequired => "recovery_required",
             ErrorCode::ProfileNotFound => "profile_not_found",

@@ -152,20 +152,20 @@ git commit -m "fix(categories): replay a committed tag delete instead of rejecti
 - Modify: `src/lib/utils/rust-error-messages.ts` (map to `m.errors_bucket_has_tags()` / `m.errors_bucket_has_transactions()`)
 - Test: `src-tauri/tests/domain_categories_budgets.rs`, `src/tests/unit/rust-error-parity.test.ts` (existing exhaustiveness test turns red until the map is updated)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Rust: bucket with a live tag → `delete_bucket` error code `BucketHasTags`; bucket whose tags are deleted but a live transaction still references one → `BucketHasTransactions`.
 
-- [ ] **Step 2: Run to verify failure** — Rust returns `InvalidInput`.
+- [x] **Step 2: Run to verify failure** — Rust returns `InvalidInput`.
 
-- [ ] **Step 3: Implement**, regenerate contracts, add message mapping.
+- [x] **Step 3: Implement**, regenerate contracts, add message mapping.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml && pnpm check:db-contracts && pnpm test && pnpm check`
 Expected: all PASS; contracts reported current.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/src/database src/lib/native/contracts.generated.ts src/lib/utils/rust-error-messages.ts src-tauri/tests

@@ -100,7 +100,33 @@ fn delete_bucket_with_tags_rejected() {
     let bucket_id = create_test_bucket(&mut db, "Bucket");
     create_test_tag(&mut db, "Tag", &bucket_id);
     let result = categories::delete_bucket(&mut db, op(), &bucket_id);
-    assert!(result.is_err());
+    assert_eq!(result.unwrap_err().code, ErrorCode::BucketHasTags);
+}
+
+#[test]
+fn delete_bucket_with_live_transactions_rejected() {
+    let mut db = fresh_db("bucket_delete_txns");
+    let bucket_id = create_test_bucket(&mut db, "Bucket");
+    let tag_id = create_test_tag(&mut db, "Tag", &bucket_id);
+    db.execute(
+        "INSERT INTO accounts (id, name, type, currency, created_at, updated_at)
+         VALUES ('acc_1', 'Cash', 'cash', 'VND', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO transactions (id, kind, date, amount, account_id, tag_id, created_at, updated_at)
+         VALUES ('txn_1', 'expense', '2026-01-01', 100, 'acc_1', ?1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        [&tag_id],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE category_tags SET deleted_at = '2026-01-02T00:00:00.000Z' WHERE id = ?1",
+        [&tag_id],
+    )
+    .unwrap();
+    let result = categories::delete_bucket(&mut db, op(), &bucket_id);
+    assert_eq!(result.unwrap_err().code, ErrorCode::BucketHasTransactions);
 }
 
 #[test]

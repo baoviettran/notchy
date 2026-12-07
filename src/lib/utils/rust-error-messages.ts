@@ -33,6 +33,8 @@ export const RUST_ERROR_MESSAGES: Record<ErrorCode, (params: ErrorParams) => str
 	invalid_ulid: generic,
 	invalid_date: generic,
 	invalid_input: generic,
+	bucket_has_tags: () => m.errors_bucket_has_tags(),
+	bucket_has_transactions: () => m.errors_bucket_has_transactions(),
 	// The browser switch already formats this message; the two are kept as
 	// parallel entries rather than sharing a helper because the browser path is
 	// intentionally untouched in this phase. Collapse them if a third caller

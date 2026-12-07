@@ -161,7 +161,7 @@ pub fn delete_bucket(
             )
             .map_err(map_sqlite_error)?;
         if tag_count > 0 {
-            return Err(DbError::new(ErrorCode::InvalidInput));
+            return Err(DbError::new(ErrorCode::BucketHasTags));
         }
 
         // Check for active transactions referencing tags in this bucket.
@@ -175,7 +175,7 @@ pub fn delete_bucket(
             )
             .map_err(map_sqlite_error)?;
         if txn_count > 0 {
-            return Err(DbError::new(ErrorCode::InvalidInput));
+            return Err(DbError::new(ErrorCode::BucketHasTransactions));
         }
 
         let now = now_iso_utc();
