@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { createFocusTrap } from '$lib/utils/focusTrap';
+	import { todayIso } from '$lib/utils/date';
 	import * as m from '$lib/paraglide/messages';
 	import { languageTag } from '$lib/paraglide/runtime';
 
@@ -67,7 +68,7 @@
 		return y === viewYear && m - 1 === viewMonth ? d : null;
 	});
 
-	const today = $derived(new Date().toISOString().split('T')[0]);
+	const today = $derived(todayIso());
 
 	function isToday(day: number): boolean {
 		return `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}` === today;

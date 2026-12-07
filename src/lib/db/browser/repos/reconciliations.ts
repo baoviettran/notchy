@@ -1,6 +1,7 @@
 import type { DatabaseService } from '../service';
 import { ulid } from '../../../utils/id';
 import { getBalance } from './accounts';
+import { todayIso } from '../../../utils/date';
 
 export interface Reconciliation {
 	id: string;
@@ -38,7 +39,7 @@ export async function reconcile(
 	const expectedBalance = await getBalance(db, accountId);
 	const discrepancy = actualBalance - expectedBalance;
 	const now = new Date().toISOString();
-	const today = now.split('T')[0];
+	const today = todayIso();
 
 	// The adjustment and the reconciliation record are one logical operation.
 	// Wrap both in a single transaction so a failure recording the audit row

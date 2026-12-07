@@ -1,17 +1,30 @@
 /**
  * Characterization tests for src/lib/logic/tx-transform.ts.
  *
- * Extracted from stores/transactions.svelte.ts loadMonthFlow: the UTC month
+ * Extracted from stores/transactions.svelte.ts loadMonthFlow: the local month
  * bounding-date math and the income/expense flow sum. These were inline in a
  * $state() rune, unmeasured by Istanbul; the day-boundary branches (31-day
  * months, Feb, leap-year Feb, year rollover) are exactly the kind the global
  * 62% branch number was hiding.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { monthDateRange, flowSum } from '$lib/logic/tx-transform';
 
+// The window follows the user's local calendar month, so pin a +07:00 zone to
+// make the UTC/local distinction observable on any machine.
+const previousTz = process.env.TZ;
+
+beforeAll(() => {
+	process.env.TZ = 'Asia/Ho_Chi_Minh';
+});
+
+afterAll(() => {
+	if (previousTz === undefined) delete process.env.TZ;
+	else process.env.TZ = previousTz;
+});
+
 describe('monthDateRange', () => {
-	it('returns the UTC month bounds for a mid-month date', () => {
+	it('returns the local month bounds for a mid-month date', () => {
 		expect(monthDateRange(new Date('2026-08-15T12:00:00Z'))).toEqual({
 			dateFrom: '2026-08-01',
 			dateTo: '2026-08-31',
@@ -53,12 +66,21 @@ describe('monthDateRange', () => {
 		});
 	});
 
-	it('uses UTC components, not the local wall clock', () => {
-		// 01 Mar 02:00 +08:00 is 28 Feb 18:00 UTC — the month key is February.
-		// A locale-aware implementation would read March and return the wrong range.
+	it('uses the local month across a UTC month boundary', () => {
+		// 30 Nov 17:30 UTC is already 1 Dec 00:30 local (+07:00) — the local
+		// month is December, and that is the window the user is looking at.
+		expect(monthDateRange(new Date('2026-11-30T17:30:00Z'))).toEqual({
+			dateFrom: '2026-12-01',
+			dateTo: '2026-12-31',
+		});
+	});
+
+	it('uses local components, not the UTC wall clock', () => {
+		// 01 Mar 02:00 +08:00 is 28 Feb 18:00 UTC, but 01 Mar 01:00 in the
+		// +07:00 test zone — the month key is March.
 		expect(monthDateRange(new Date('2026-03-01T02:00:00+08:00'))).toEqual({
-			dateFrom: '2026-02-01',
-			dateTo: '2026-02-28',
+			dateFrom: '2026-03-01',
+			dateTo: '2026-03-31',
 		});
 	});
 });

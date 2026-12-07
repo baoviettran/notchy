@@ -117,6 +117,28 @@ describe('DatePicker', () => {
 		expect(screen.queryByRole('dialog', { name: 'Date picker' })).not.toBeInTheDocument();
 	});
 
+	it('marks today by the local calendar day, not the UTC day', async () => {
+		const previousTz = process.env.TZ;
+		process.env.TZ = 'Asia/Ho_Chi_Minh';
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-06T17:30:00Z')); // 00:30 on 7 Dec local
+		try {
+			render(DatePickerBindProbe, { label: 'Target date' });
+			await fireEvent.click(screen.getByLabelText('Target date'));
+
+			const markers = screen
+				.getAllByRole('gridcell')
+				.map((c) => c.querySelector('button[aria-current="date"]'))
+				.filter((b) => b !== null);
+			expect(markers).toHaveLength(1);
+			expect(markers[0]?.textContent?.trim()).toBe('7');
+		} finally {
+			vi.useRealTimers();
+			if (previousTz === undefined) delete process.env.TZ;
+			else process.env.TZ = previousTz;
+		}
+	});
+
 	it('clears an existing value via the Clear action', async () => {
 		render(DatePickerBindProbe, { label: 'Target date', initial: '2026-07-15' });
 		await fireEvent.click(screen.getByLabelText('Target date'));

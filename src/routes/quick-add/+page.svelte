@@ -16,6 +16,7 @@
 	import { parseQuickInput } from '$lib/utils/quick_parse';
 	import type { Locale } from '$lib/utils/number_parse';
 	import { formatCurrency, formatCurrencyCompact } from '$lib/utils/currency';
+	import { todayIso } from '$lib/utils/date';
 	import { AppError } from '$lib/errors';
 	import { mapError } from '$lib/utils/errors';
 	import { savePauseMs } from '$lib/utils/motion';
@@ -53,7 +54,7 @@
 	let lastQuickText: string | null = null;
 
 	function today(): string {
-		return new Date().toISOString().slice(0, 10);
+		return todayIso();
 	}
 
 	function blankPayload(): DraftPayloadV1 {

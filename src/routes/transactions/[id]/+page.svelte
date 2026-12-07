@@ -14,7 +14,7 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { formatCurrency } from '$lib/utils/currency';
-	import { formatDateRelative } from '$lib/utils/date';
+	import { formatDateRelative, todayIso } from '$lib/utils/date';
 	import { labelFor } from '$lib/utils/tx-kind';
 	import type { Transaction } from '$lib/db/repos/transactions';
 	import * as m from '$lib/paraglide/messages';
@@ -30,7 +30,7 @@
 	let showDeleteConfirm = $state(false);
 
 	const txId = $derived($page.params.id);
-	const today = new Date().toISOString().split('T')[0];
+	const today = todayIso();
 
 	async function load() {
 		errorMsg = null;

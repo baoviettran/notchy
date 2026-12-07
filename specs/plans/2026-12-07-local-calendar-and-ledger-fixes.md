@@ -42,7 +42,7 @@
 **Interfaces:**
 - Produces: `todayIso(at?: Date): string` — local `YYYY-MM-DD`; `monthDateRange(now: Date)` — local month bounds. `localMonthKey(at?: Date): string` (`YYYY-MM`, local) added to `date.ts` for Task 5.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `today-iso.test.ts`, with `process.env.TZ = 'Asia/Ho_Chi_Minh'`:
 ```ts
@@ -54,21 +54,21 @@ Replace the existing UTC expectations (`2026-10-03T23:30:00Z` → now `'2026-10-
 
 Add `src/tests/unit/no-utc-today.test.ts`: reads every `src/**/*.{ts,svelte}` outside `src/tests` and `src/lib/paraglide`, and asserts none matches `/new Date\(\)\.toISOString\(\)\.(split\('T'\)\[0\]|slice\(0, ?10\))/`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm vitest run src/tests/unit/schedules/today-iso.test.ts src/tests/unit/logic/tx-transform.test.ts src/tests/unit/components/DatePicker.test.ts src/tests/unit/no-utc-today.test.ts`
 Expected: FAIL — UTC dates (`2026-12-06`), `localMonthKey` not exported, guard lists the call sites.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `todayIso` returns `localDateKey(at)`; update its doc comment to say local. `monthDateRange` uses `getFullYear/getMonth` and `new Date(year, month + 1, 0).getDate()`; update the file header comment. Replace every listed call site with `todayIso()` imported from `$lib/utils/date`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm test && pnpm check`
 Expected: all green, 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib src/routes src/tests/unit

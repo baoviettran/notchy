@@ -21,6 +21,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { mapError } from '$lib/utils/errors';
 	import { profileDraft, isDraftsFrozen } from '$lib/profiles/drafts.svelte';
+	import { todayIso } from '$lib/utils/date';
 
 	let showAction = $state(false);
 	let actionType = $state<'payment' | 'writeoff'>('payment');
@@ -63,7 +64,7 @@
 				// Payment is a transfer from fromAccount to the debt account
 				await transactions.create({
 					kind: 'transfer',
-					date: new Date().toISOString().split('T')[0],
+					date: todayIso(),
 					amount: parsed,
 					account_id: activeDebt.type === 'loan_from_person' ? fromAccount : activeDebt.id,
 					transfer_account_id: activeDebt.type === 'loan_from_person' ? activeDebt.id : fromAccount

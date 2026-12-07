@@ -2,6 +2,7 @@ import type { DatabaseService } from '../service';
 import { ulid } from '../../../utils/id';
 import { getBalance } from './accounts';
 import { AppError } from '../../../errors';
+import { todayIso } from '../../../utils/date';
 
 export interface DebtAccount {
 	id: string;
@@ -62,7 +63,7 @@ export async function writeOff(
 	if (acc.length === 0) throw new AppError('account_not_found');
 
 	const now = new Date().toISOString();
-	const today = now.split('T')[0];
+	const today = todayIso();
 	const id = ulid();
 
 	// loan_to_person write-off = expense (we lose money)

@@ -40,10 +40,10 @@ export function formatMonthShort(ym: string, locale: Locale): string {
 	}).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-/** Today as `YYYY-MM-DD` in UTC. Takes its instant as an argument so callers
- *  (and tests) own the clock; the posting engine never reads it itself. */
+/** Today as a local `YYYY-MM-DD` key. Takes its instant as an argument so
+ *  callers (and tests) own the clock; the posting engine never reads it itself. */
 export function todayIso(at: Date = new Date()): string {
-	return at.toISOString().slice(0, 10);
+	return localDateKey(at);
 }
 
 /**
@@ -56,6 +56,11 @@ function localDateKey(d: Date): string {
 	const m = String(d.getMonth() + 1).padStart(2, '0');
 	const day = String(d.getDate()).padStart(2, '0');
 	return `${y}-${m}-${day}`;
+}
+
+/** The local calendar month of `at` as a `YYYY-MM` key (budgets, forecasts). */
+export function localMonthKey(at: Date = new Date()): string {
+	return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /**

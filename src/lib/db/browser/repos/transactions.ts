@@ -2,6 +2,7 @@ import type { DatabaseService } from '../service';
 import { ulid } from '../../../utils/id';
 import { stripControlChars } from '../../../utils/sanitize';
 import { AppError } from '../../../errors';
+import { todayIso } from '../../../utils/date';
 
 export type TransactionKind = 'expense' | 'income' | 'transfer' | 'refund' | 'adjustment';
 
@@ -313,7 +314,7 @@ export async function duplicateTransaction(db: DatabaseService, id: string): Pro
 
 	return createTransaction(db, {
 		kind: existing.kind,
-		date: new Date().toISOString().split('T')[0],
+		date: todayIso(),
 		amount: existing.amount,
 		account_id: existing.account_id,
 		transfer_account_id: existing.transfer_account_id ?? undefined,

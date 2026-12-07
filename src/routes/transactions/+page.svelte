@@ -8,7 +8,7 @@
 	import { getDb } from '$lib/db';
 	import { formatCurrency } from '$lib/utils/currency';
 	import Money from '$lib/components/reports/Money.svelte';
-	import { formatDateRelative } from '$lib/utils/date';
+	import { formatDateRelative, todayIso } from '$lib/utils/date';
 	import { labelFor } from '$lib/utils/tx-kind';
 	import * as m from '$lib/paraglide/messages';
 	import EmptyState from '$lib/components/primitives/EmptyState.svelte';
@@ -65,7 +65,7 @@
 	let highlightedId = $state<string | null>(null);
 	let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
-	const today = new Date().toISOString().split('T')[0];
+	const today = todayIso();
 
 	// The store holds PAGE_SIZE+1 rows so we can detect a next page; the visible
 	// list is the first PAGE_SIZE. Never mutate `transactions.items` — it's a

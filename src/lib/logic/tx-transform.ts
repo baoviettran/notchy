@@ -1,7 +1,7 @@
 /**
  * Pure transaction transforms, extracted from stores/transactions.svelte.ts.
  *
- * `monthDateRange` computes the UTC bounding dates of a month (the query
+ * `monthDateRange` computes the local bounding dates of a month (the query
  * window for the dashboard's monthly-flow figure); `flowSum` totals
  * income-minus-expense while ignoring transfer/reconciliation rows. Both were
  * inline inside a $state() rune where Istanbul could not measure them; the
@@ -15,15 +15,15 @@ export interface FlowItem {
 }
 
 /**
- * First and last day of the UTC month containing `now`, as YYYY-MM-DD.
- * Uses UTC components so the window is stable regardless of the device timezone.
+ * First and last day of the local month containing `now`, as YYYY-MM-DD.
+ * Uses local components so the window matches the calendar the user is reading.
  */
 export function monthDateRange(now: Date): { dateFrom: string; dateTo: string } {
-	const year = now.getUTCFullYear();
-	const month = now.getUTCMonth();
+	const year = now.getFullYear();
+	const month = now.getMonth();
 	const dateFrom = `${year}-${String(month + 1).padStart(2, '0')}-01`;
 	// Day 0 of the next month is the last day of this one.
-	const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+	const lastDay = new Date(year, month + 1, 0).getDate();
 	const dateTo = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 	return { dateFrom, dateTo };
 }
