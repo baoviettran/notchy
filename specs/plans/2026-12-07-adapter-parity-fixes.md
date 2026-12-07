@@ -124,19 +124,19 @@ git commit -m "fix(search): normalise desktop search text to NFC like the web bu
 - Modify: `src-tauri/src/database/domains/categories.rs:329-` (`delete_tag`)
 - Test: `src-tauri/tests/command_idempotency.rs` (or `domain_categories_budgets.rs` if that is where `run_idempotent` replays are tested for categories)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create tag T; `delete_tag(conn, op, T, "uncategorise")` → Ok; again with the **same** `op` → Ok (replay). Same for the merge option. A **new** op on the deleted tag → `InvalidInput`. A system tag → `InvalidInput`.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Expected: the same-op replay returns `InvalidInput`.
 
-- [ ] **Step 3: Implement**: move the existence and `is_system` checks inside each `run_idempotent` closure (using `tx`), so a stored receipt is returned before validation.
+- [x] **Step 3: Implement**: move the existence and `is_system` checks inside each `run_idempotent` closure (using `tx`), so a stored receipt is returned before validation.
 
-- [ ] **Step 4: Run tests** — PASS.
+- [x] **Step 4: Run tests** — PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/src/database/domains/categories.rs src-tauri/tests
