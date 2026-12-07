@@ -124,7 +124,7 @@ git commit -m "fix(dates): derive native today and report months from the local 
 - Modify: `src/lib/utils/date.ts:9-41` (`formatDate`, `formatMonth`, `formatMonthShort`)
 - Test: `src/tests/unit/date.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 With `process.env.TZ = 'America/Los_Angeles'`:
 ```ts
@@ -133,21 +133,21 @@ expect(formatMonth('2026-01', 'en')).toBe('January 2026');
 expect(formatMonthShort('2026-01', 'en')).toBe('Jan 2026');
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm vitest run src/tests/unit/date.test.ts`
 Expected: FAIL — `31/12/2025`, `December 2025`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Add `timeZone: 'UTC'` to all three `Intl.DateTimeFormat` option objects; `formatDate` builds its instant with `Date.UTC(y, m - 1, d)` from the split string.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `pnpm test`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/utils/date.ts src/tests/unit/date.test.ts

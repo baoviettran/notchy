@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { formatDate, formatDateRelative, formatMonth } from '$lib/utils/date';
+import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
+import { formatDate, formatDateRelative, formatMonth, formatMonthShort } from '$lib/utils/date';
 import { setLanguageTag } from '$lib/paraglide/runtime';
 
 afterEach(() => setLanguageTag('en'));
@@ -77,5 +77,28 @@ describe('formatMonth', () => {
 
 	it('localizes a YYYY-MM key to a long month + year in vi', () => {
 		expect(formatMonth('2026-08', 'vi')).toBe('tháng 8 năm 2026');
+	});
+});
+
+describe('date-only display in a negative-offset zone', () => {
+	const previousTz = process.env.TZ;
+	beforeAll(() => {
+		process.env.TZ = 'America/Los_Angeles';
+	});
+	afterAll(() => {
+		if (previousTz === undefined) delete process.env.TZ;
+		else process.env.TZ = previousTz;
+	});
+
+	it('formatDate keeps the civil date', () => {
+		expect(formatDate('2026-01-01', 'vi')).toBe('01/01/2026');
+	});
+
+	it('formatMonth keeps the civil month', () => {
+		expect(formatMonth('2026-01', 'en')).toBe('January 2026');
+	});
+
+	it('formatMonthShort keeps the civil month', () => {
+		expect(formatMonthShort('2026-01', 'en')).toBe('Jan 2026');
 	});
 });

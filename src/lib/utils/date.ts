@@ -8,11 +8,13 @@ import * as m from '$lib/paraglide/messages';
  */
 export function formatDate(isoDate: string, locale: Locale): string {
 	const localeTag = locale === 'vi' ? 'vi-VN' : 'en-US';
+	const [year, month, day] = isoDate.slice(0, 10).split('-').map(Number);
 	return new Intl.DateTimeFormat(localeTag, {
 		year: 'numeric',
 		month: '2-digit',
-		day: '2-digit'
-	}).format(new Date(isoDate));
+		day: '2-digit',
+		timeZone: 'UTC'
+	}).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 /**
@@ -24,7 +26,8 @@ export function formatMonth(ym: string, locale: Locale): string {
 	const [year, month] = ym.split('-').map(Number);
 	return new Intl.DateTimeFormat(localeTag, {
 		month: 'long',
-		year: 'numeric'
+		year: 'numeric',
+		timeZone: 'UTC'
 	}).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
@@ -36,7 +39,8 @@ export function formatMonthShort(ym: string, locale: Locale): string {
 	const [year, month] = ym.split('-').map(Number);
 	return new Intl.DateTimeFormat(localeTag, {
 		month: 'short',
-		year: 'numeric'
+		year: 'numeric',
+		timeZone: 'UTC'
 	}).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
