@@ -1,5 +1,6 @@
 import type { DatabaseService } from '$lib/db';
-import { FORECAST_TABLES } from '$lib/db/browser/migrations/009_spending_forecast';
+// Relative: Playwright loads this module in plain Node, where the $lib alias does not resolve.
+import { FORECAST_TABLES } from '../db/browser/migrations/009_spending_forecast';
 
 export type SchemaPolicy = { exact: number } | { min: number; max: number };
 
