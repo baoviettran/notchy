@@ -107,6 +107,7 @@ interface OutflowRow {
 	kind: string;
 	type_id: string | null;
 	obligation_id: string | null;
+	settled_amount: number | null;
 	schedule_occurrence_id: string | null;
 	exceptional: number;
 }
@@ -162,7 +163,7 @@ export async function loadForecastSnapshot(db: DatabaseService, asOf: string): P
 
 		const outflowRows = await tx.query<OutflowRow>(
 			`SELECT t.id, t.date, t.account_id, t.transfer_account_id, t.amount, t.kind, g.type_id,
-			        s.obligation_id,
+			        s.obligation_id, s.amount AS settled_amount,
 			        CASE WHEN l.schedule_id IS NULL THEN NULL ELSE l.schedule_id || ':' || l.original_date END AS schedule_occurrence_id,
 			        EXISTS (SELECT 1 FROM forecast_exceptional_transactions x WHERE x.transaction_id = t.id) AS exceptional
 			 FROM transactions t
@@ -193,6 +194,7 @@ export async function loadForecastSnapshot(db: DatabaseService, asOf: string): P
 					bucketId: row.type_id,
 					treatment,
 					obligationId: row.obligation_id,
+					settledAmount: row.settled_amount,
 					scheduleOccurrenceId: row.schedule_occurrence_id
 				};
 			});

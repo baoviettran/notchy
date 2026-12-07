@@ -112,4 +112,27 @@ describe('browser draft forecast links', () => {
 		expect(await transactionCount()).toBe(before);
 		expect(await client.drafts.get(overflowId)).toMatchObject({ status: 'active' });
 	});
+
+	it('settles only what the bill still needs when the payment is larger', async () => {
+		await forecastReady();
+		const id = ulid();
+		await client.drafts.upsert({ id, expectedRevision: 0, payload: { ...payload(), amount: '120k', version: 2, forecastLinks: links(BILL, null, '') } });
+		const input = submitInput(id);
+		input.transaction.amount = 120_000;
+		const paid = await client.drafts.submit(input);
+		expect(await db.query('SELECT amount FROM obligation_settlements WHERE transaction_id=?', [paid.transactionId]))
+			.toEqual([{ amount: 100_000 }]);
+	});
+
+	it('records an expense submitted as exceptional', async () => {
+		await forecastReady();
+		const id = ulid();
+		await client.drafts.upsert({
+			id, expectedRevision: 0,
+			payload: { ...payload(), version: 2, forecastLinks: { ...links(null, null, ''), treatment: 'exceptional' } }
+		});
+		const paid = await client.drafts.submit(submitInput(id));
+		expect(await db.query('SELECT transaction_id FROM forecast_exceptional_transactions'))
+			.toEqual([{ transaction_id: paid.transactionId }]);
+	});
 });

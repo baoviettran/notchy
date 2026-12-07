@@ -135,6 +135,24 @@ fn reserves_linked_bill_payments_once() {
 }
 
 #[test]
+fn deducts_the_surplus_of_a_payment_larger_than_its_bill_share() {
+    let mut conn = ready(0);
+    tx(&conn, "pay", "income", "bank", 5_000_000, "2026-10-01");
+    bill(&mut conn, BILL, 300_000, "2026-10-20");
+    tx(&conn, "rent-and-fee", "expense", "bank", 1_000_000, "2026-10-15");
+    apply(&mut conn, "settle-obligation", json!({ "obligationId": BILL, "transactionId": "rent-and-fee", "transaction": null, "amount": 300_000 }));
+    bill(&mut conn, BILL2, 2_000_000, "2026-11-05");
+    tx(&conn, "early-plus", "expense", "bank", 800_000, "2026-10-18");
+    apply(&mut conn, "settle-obligation", json!({ "obligationId": BILL2, "transactionId": "early-plus", "transaction": null, "amount": 500_000 }));
+    let result = evaluate("bill payments larger than their share", &conn, "2026-10-12");
+    assert_eq!(deduction(&result, &format!("bill:{BILL}")), Some(300_000));
+    assert_eq!(deduction(&result, "transaction:rent-and-fee"), Some(700_000));
+    assert_eq!(deduction(&result, &format!("bill:{BILL2}")), Some(500_000));
+    assert_eq!(deduction(&result, "transaction:early-plus"), Some(300_000));
+    assert_eq!(result.available, Some(3_200_000));
+}
+
+#[test]
 fn only_transfers_leaving_selected_cash_are_outflows() {
     let conn = ready(0);
     tx(&conn, "pay", "income", "bank", 5_000_000, "2026-10-01");

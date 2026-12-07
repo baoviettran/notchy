@@ -400,6 +400,9 @@ pub struct KnownFutureOutflow {
     pub bucket_id: Option<String>,
     pub treatment: OutflowTreatment,
     pub obligation_id: Option<String>,
+    /// The part of `amount` attributed to `obligation_id`; a payment may exceed its bill.
+    #[ts(type = "number | null")]
+    pub settled_amount: Option<i64>,
     pub schedule_occurrence_id: Option<String>,
 }
 

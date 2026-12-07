@@ -113,6 +113,12 @@ pub(crate) fn save_obligation_in(tx: &Transaction<'_>, input: &SaveObligationInp
     Ok(input.id.clone())
 }
 
+/// What the bill can still take before it is fully settled.
+pub(crate) fn remaining_in(tx: &Transaction<'_>, obligation_id: &str) -> DbResult<i64> {
+    let bill = load(tx, obligation_id)?.ok_or_else(invalid)?;
+    Ok(bill.amount - settled_total(tx, obligation_id)?)
+}
+
 /// Attribute (part of) a payment to a bill. Returns the paying transaction.
 pub(crate) fn settle_obligation_in(tx: &Transaction<'_>, input: &SettleObligationInput) -> DbResult<String> {
     let bill = load(tx, &input.obligation_id)?.ok_or_else(invalid)?;

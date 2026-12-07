@@ -116,7 +116,7 @@ function effect(snapshot: ForecastSnapshot, id: string, payload: DraftPayloadV1,
 			outflow,
 			phase,
 			bucketId: kind === 'expense' ? bucketOf(snapshot, payload.tagId) : null,
-			exceptional: links !== null && links.treatment === 'exceptional',
+			exceptional: kind === 'expense' && links !== null && links.treatment === 'exceptional',
 			obligationId,
 			reserve
 		}
@@ -175,6 +175,9 @@ function apply(snapshot: ForecastSnapshot, draftId: string, change: Replacement)
 	}
 	const transactionId = `draft:${draftId}`;
 	const treatment: OutflowTreatment = change.exceptional ? 'exceptional' : change.bucketId !== null ? 'ordinary' : 'unclassified';
+	// Submit settles at most what the bill still needs.
+	const bill = change.obligationId !== null ? snapshot.state.obligations.find((o) => o.id === change.obligationId) : undefined;
+	const settledAmount = change.obligationId !== null ? Math.min(change.amount, bill?.remainingAmount ?? 0) : null;
 	const outflow: KnownFutureOutflow = {
 		transactionId,
 		effectiveDate: change.date,
@@ -184,6 +187,7 @@ function apply(snapshot: ForecastSnapshot, draftId: string, change: Replacement)
 		bucketId: change.bucketId,
 		treatment,
 		obligationId: change.obligationId,
+		settledAmount,
 		scheduleOccurrenceId: null
 	};
 	snapshot.futureOutflows.push(outflow);

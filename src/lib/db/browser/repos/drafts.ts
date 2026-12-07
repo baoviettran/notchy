@@ -7,7 +7,7 @@ import { ulid } from '$lib/utils/id';
 import { parseDraftAmount } from '$lib/drafts/amount';
 import { createTransaction, updateTransaction, type Transaction, type NewTransaction } from './transactions';
 import { getCurrency } from './meta';
-import { allocateReserveIn, settleObligationIn } from './forecast';
+import { allocateReserveIn, obligationRemainingIn, settleObligationIn } from './forecast';
 
 function fail(code: ErrorCode = 'invalid_input'): never { throw new NativeAppError(code); }
 function object(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -142,8 +142,13 @@ async function applyForecastLinks(tx: DatabaseService, payload: DraftPayloadV1, 
 	// Re-pointing an existing payment's links needs explicit review, not a draft edit.
 	if (edit && (links.obligationId !== null || links.reserveId !== null)) fail();
 	if (links.obligationId !== null && links.reserveId !== null) fail();
+	if (links.treatment === 'exceptional' && payload.kind === 'expense') {
+		await tx.execute('INSERT OR IGNORE INTO forecast_exceptional_transactions (transaction_id) VALUES (?)', [transactionId]);
+	}
 	if (links.obligationId !== null) {
-		await settleObligationIn(tx, { obligationId: links.obligationId, transactionId, transaction: null, amount });
+		// A payment may include more than the bill (a late fee); only the bill's share is attributed.
+		const share = Math.min(amount, await obligationRemainingIn(tx, links.obligationId));
+		await settleObligationIn(tx, { obligationId: links.obligationId, transactionId, transaction: null, amount: share });
 	} else if (links.reserveId !== null) {
 		const allocated = parseDraftAmount(links.allocatedAmount, payload.parsingLocale, payload.currency);
 		if (allocated === null) fail();

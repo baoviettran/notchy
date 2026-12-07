@@ -153,7 +153,11 @@ export type ForecastContext = { asOf: string, horizon: string | null, days: numb
 export type ScheduledObligation = { scheduleId: string, originalDate: string, kind: ObligationKind, accountId: string, transferAccountId: string | null, amount: number, bucketId: string | null, };
 export type ScheduledExpansion = { items: Array<ScheduledObligation>, incomplete: boolean, };
 export type OutflowTreatment = "ordinary" | "exceptional" | "scheduled" | "unclassified";
-export type KnownFutureOutflow = { transactionId: string, effectiveDate: string, accountId: string, transferAccountId: string | null, amount: number, bucketId: string | null, treatment: OutflowTreatment, obligationId: string | null, scheduleOccurrenceId: string | null, };
+export type KnownFutureOutflow = { transactionId: string, effectiveDate: string, accountId: string, transferAccountId: string | null, amount: number, bucketId: string | null, treatment: OutflowTreatment, obligationId: string | null,
+/**
+ * The part of `amount` attributed to `obligation_id`; a payment may exceed its bill.
+ */
+settledAmount: number | null, scheduleOccurrenceId: string | null, };
 export type HistoryRefund = { date: string, amount: number, };
 export type HistoryExpense = { transactionId: string, date: string, amount: number, bucketId: string | null, refunds: Array<HistoryRefund>, };
 export type PendingAllocation = { transactionId: string, reserveId: string, earmarkId: string | null, effectiveDate: string, amount: number, };

@@ -386,10 +386,16 @@ fn apply_forecast_links(
     if edit && (links.obligation_id.is_some() || links.reserve_id.is_some()) {
         return Err(error(ErrorCode::InvalidInput));
     }
+    if links.treatment == DraftTreatment::Exceptional && payload.kind == "expense" {
+        tx.execute("INSERT OR IGNORE INTO forecast_exceptional_transactions (transaction_id) VALUES (?1)", [transaction_id])
+            .map_err(map_sqlite_error)?;
+    }
     match (&links.obligation_id, &links.reserve_id) {
         (Some(_), Some(_)) => Err(error(ErrorCode::InvalidInput)),
+        // A payment may include more than the bill (a late fee); only the bill's share is attributed.
         (Some(obligation_id), None) => obligations::settle_obligation_in(tx, &SettleObligationInput {
-            obligation_id: obligation_id.clone(), transaction_id: Some(transaction_id.to_owned()), transaction: None, amount,
+            obligation_id: obligation_id.clone(), transaction_id: Some(transaction_id.to_owned()), transaction: None,
+            amount: amount.min(obligations::remaining_in(tx, obligation_id)?),
         }).map(|_| ()),
         (None, Some(reserve_id)) => {
             let allocated = amount::parse(&links.allocated_amount, &payload.parsing_locale, &payload.currency).ok_or_else(|| error(ErrorCode::InvalidInput))?;

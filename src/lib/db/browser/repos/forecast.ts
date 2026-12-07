@@ -728,6 +728,13 @@ async function saveObligationIn(tx: DatabaseService, input: SaveObligationInput)
 	return input.id;
 }
 
+/** What the bill can still take before it is fully settled. */
+export async function obligationRemainingIn(tx: DatabaseService, obligationId: string): Promise<number> {
+	const bill = await loadObligation(tx, obligationId);
+	if (!bill) fail();
+	return bill.amount - (await settledTotal(tx, obligationId));
+}
+
 export async function settleObligationIn(tx: DatabaseService, input: SettleObligationInput): Promise<string> {
 	const bill = await loadObligation(tx, input.obligationId);
 	if (!bill) fail();

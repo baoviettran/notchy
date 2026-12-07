@@ -233,7 +233,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J00CWG63YDE7MXMYW31",
+              "id": "01M97S08PN80C3TZ7VR0CXM5G7",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -833,7 +833,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-19",
-              "id": "01M90Z3JAY5R6CNM84Z6HXAYTA",
+              "id": "01M97S092JSQD82WC9FZRSQ76C",
               "originalDate": "2026-10-19",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -1426,7 +1426,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-19",
-              "id": "01M90Z3JBR7VN7FCPAG3HQQSB0",
+              "id": "01M97S093JKY8VEG49Y70820EY",
               "originalDate": "2026-10-19",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -1995,7 +1995,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-19",
-              "id": "01M90Z3JA3VZYZAD8QKK88AED7",
+              "id": "01M97S091PJAAMF4ZR6GGDARVY",
               "originalDate": "2026-10-19",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -2040,6 +2040,345 @@
           "food": "bucket_essentials",
           "fun": "bucket_learning",
           "save": "bucket_saving",
+          "tag_gift": "bucket_adjustments",
+          "tag_initial_balance": "bucket_adjustments",
+          "tag_loss": "bucket_adjustments",
+          "tag_reconciliation": "bucket_adjustments"
+        },
+        "unbackedReserveIds": []
+      }
+    },
+    {
+      "name": "bill payments larger than their share",
+      "result": {
+        "available": 3200000,
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "baselineInterval": null,
+        "bucketBreakdown": [],
+        "buffer": 0,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "history-incomplete"
+        },
+        "medianWeeklyTwice": null,
+        "notices": [],
+        "obligations": [
+          {
+            "amount": 700000,
+            "bucketId": null,
+            "date": "2026-10-15",
+            "id": "transaction:rent-and-fee",
+            "kind": "transaction",
+            "treatment": "unclassified"
+          },
+          {
+            "amount": 500000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-18",
+            "id": "bill:01JB000000000000000000B222",
+            "kind": "bill",
+            "treatment": "ordinary"
+          },
+          {
+            "amount": 300000,
+            "bucketId": null,
+            "date": "2026-10-18",
+            "id": "transaction:early-plus",
+            "kind": "transaction",
+            "treatment": "unclassified"
+          },
+          {
+            "amount": 300000,
+            "bucketId": "bucket_essentials",
+            "date": "2026-10-20",
+            "id": "bill:01JB000000000000000000B111",
+            "kind": "bill",
+            "treatment": "ordinary"
+          }
+        ],
+        "predictedAdditional": null,
+        "predictedRemainder": null,
+        "protectedReserves": 0,
+        "sampleWeeks": 0,
+        "timeline": {
+          "dailyCumulative": [
+            {
+              "cumulative": 0,
+              "date": "2026-09-12"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-13"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-14"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-15"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-16"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-17"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-18"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-19"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-20"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-21"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-22"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-23"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-24"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-25"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-26"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-27"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-28"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-29"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-09-30"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-01"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-02"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-03"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-04"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-05"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-06"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-07"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-08"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-09"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-10"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-11"
+            },
+            {
+              "cumulative": 0,
+              "date": "2026-10-12"
+            }
+          ],
+          "intervalSpendToDate": 0,
+          "intervalStart": "2026-09-12",
+          "predictedAdditional": null,
+          "projectedEndpoint": null,
+          "provisional": true,
+          "reference": 3200000
+        }
+      },
+      "snapshot": {
+        "accountIds": [
+          "bank",
+          "cash",
+          "saving"
+        ],
+        "asOf": "2026-10-12",
+        "balances": [
+          {
+            "accountId": "bank",
+            "amount": 5000000
+          },
+          {
+            "accountId": "cash",
+            "amount": 0
+          }
+        ],
+        "contentRevision": 9,
+        "context": {
+          "asOf": "2026-10-12",
+          "days": 13,
+          "horizon": "2026-10-25",
+          "reason": "ready"
+        },
+        "draftBaselines": [],
+        "drafts": [],
+        "futureOutflows": [
+          {
+            "accountId": "bank",
+            "amount": 1000000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-15",
+            "obligationId": "01JB000000000000000000B111",
+            "scheduleOccurrenceId": null,
+            "settledAmount": 300000,
+            "transactionId": "rent-and-fee",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          },
+          {
+            "accountId": "bank",
+            "amount": 800000,
+            "bucketId": null,
+            "effectiveDate": "2026-10-18",
+            "obligationId": "01JB000000000000000000B222",
+            "scheduleOccurrenceId": null,
+            "settledAmount": 500000,
+            "transactionId": "early-plus",
+            "transferAccountId": null,
+            "treatment": "unclassified"
+          }
+        ],
+        "history": [],
+        "lastReceiptDate": null,
+        "linkedTransactionIds": [
+          "early-plus",
+          "rent-and-fee"
+        ],
+        "pendingAllocations": [],
+        "scheduled": {
+          "incomplete": false,
+          "items": []
+        },
+        "state": {
+          "billEarmarks": [],
+          "contentRevision": 9,
+          "coverage": [],
+          "exceptionalTransactionIds": [],
+          "obligations": [
+            {
+              "accountId": "bank",
+              "amount": 300000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-10-20",
+              "id": "01JB000000000000000000B111",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 300000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            },
+            {
+              "accountId": "bank",
+              "amount": 2000000,
+              "bucketId": "bucket_essentials",
+              "dueDate": "2026-11-05",
+              "id": "01JB000000000000000000B222",
+              "kind": "expense",
+              "name": "Rent",
+              "remainingAmount": 2000000,
+              "scheduleOccurrenceId": null,
+              "status": "open",
+              "transferAccountId": null,
+              "treatment": "ordinary"
+            }
+          ],
+          "occurrences": [
+            {
+              "expectedDate": "2026-10-25",
+              "id": "01M97S08R740R8D93BT44V5TVE",
+              "originalDate": "2026-10-25",
+              "receivedTransactionId": null,
+              "sourceId": "01JB000000000000000000SRC1",
+              "status": "expected"
+            }
+          ],
+          "reserves": [],
+          "settings": {
+            "buffer": 0,
+            "revision": 1,
+            "selectedAccountIds": [
+              "bank",
+              "cash"
+            ]
+          },
+          "sources": [
+            {
+              "accountId": "bank",
+              "amount": 9000000,
+              "anchorDate": "2026-10-25",
+              "enabled": true,
+              "endDate": null,
+              "frequency": "monthly",
+              "fundsSpending": true,
+              "id": "01JB000000000000000000SRC1",
+              "name": "Salary",
+              "scheduleId": null
+            }
+          ]
+        },
+        "tagBuckets": {
           "tag_gift": "bucket_adjustments",
           "tag_initial_balance": "bucket_adjustments",
           "tag_loss": "bucket_adjustments",
@@ -2263,7 +2602,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3J27C62YZT028GVA3TS2",
+              "id": "01M97S08STXXYNQD4Y5ABZNZC0",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -2864,7 +3203,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3J30VRA63KWHPX5PKC2Q",
+              "id": "01M97S08TJ7ZY2SFVH8SJNG60S",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -3115,6 +3454,7 @@
             "effectiveDate": "2026-10-14",
             "obligationId": null,
             "scheduleOccurrenceId": null,
+            "settledAmount": null,
             "transactionId": "plumber",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -3147,7 +3487,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3HZ6CFPMF8P4EF80BR7N",
+              "id": "01M97S08NTC3DVVH2XP8V3VFCN",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -3416,7 +3756,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3HZ6CFPMF8P4EF80BR7N",
+              "id": "01M97S08NTC3DVVH2XP8V3VFCN",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -3674,6 +4014,7 @@
             "effectiveDate": "2026-10-15",
             "obligationId": null,
             "scheduleOccurrenceId": null,
+            "settledAmount": null,
             "transactionId": "to-saving",
             "transferAccountId": "saving",
             "treatment": "unclassified"
@@ -3696,7 +4037,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J5FWPV74HK48C6A28TD",
+              "id": "01M97S08X33EG3QC08K066DCVY",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4224,7 +4565,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3JF2H9R6SNSE4BEEJXSB",
+              "id": "01M97S097287FAYRCMS7FQVN6W",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4514,7 +4855,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3JCKW5H0Q7X969GTG5NW",
+              "id": "01M97S094DTPWRT7A8MNRT3DM7",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4735,7 +5076,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-09-25",
-              "id": "01M90Z3J3X4XZVD81N8R2WTYPR",
+              "id": "01M97S08VF0AHVWWYNR1AC6JZB",
               "originalDate": "2026-09-25",
               "receivedTransactionId": "sal",
               "sourceId": "01JB000000000000000000SRC1",
@@ -4743,7 +5084,7 @@
             },
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J3ZVXBR5TDGBR89DKDR",
+              "id": "01M97S08VG63P9XTSFJQ250VVS",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -4999,6 +5340,7 @@
             "effectiveDate": "2026-10-16",
             "obligationId": "01JB000000000000000000B111",
             "scheduleOccurrenceId": null,
+            "settledAmount": 300000,
             "transactionId": "part2",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -5010,6 +5352,7 @@
             "effectiveDate": "2026-10-18",
             "obligationId": "01JB000000000000000000B222",
             "scheduleOccurrenceId": null,
+            "settledAmount": 500000,
             "transactionId": "early",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -5073,7 +5416,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3JDCNNKYMY8EN6VBTNTG",
+              "id": "01M97S0957FE3964840ESHY5HB",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -5329,6 +5672,7 @@
             "effectiveDate": "2026-10-14",
             "obligationId": "01JB000000000000000000B111",
             "scheduleOccurrenceId": null,
+            "settledAmount": 300000,
             "transactionId": "part1",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -5340,6 +5684,7 @@
             "effectiveDate": "2026-10-16",
             "obligationId": "01JB000000000000000000B111",
             "scheduleOccurrenceId": null,
+            "settledAmount": 300000,
             "transactionId": "part2",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -5351,6 +5696,7 @@
             "effectiveDate": "2026-10-18",
             "obligationId": "01JB000000000000000000B222",
             "scheduleOccurrenceId": null,
+            "settledAmount": 500000,
             "transactionId": "early",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -5406,7 +5752,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3JDCNNKYMY8EN6VBTNTG",
+              "id": "01M97S0957FE3964840ESHY5HB",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -5972,7 +6318,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3J725ANMA4C8WQ4PQ430",
+              "id": "01M97S08YNSD2KRQ8GN8APWVDE",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -6232,7 +6578,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J7V8HVBR090HH2QRY8N",
+              "id": "01M97S08ZFA1D80S5QQD2YMB83",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -6766,7 +7112,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J8JNDBJ379YMQVKDSCE",
+              "id": "01M97S0906FYMBCKTFHXMNBTA3",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -7015,7 +7361,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J8JNDBJ379YMQVKDSCE",
+              "id": "01M97S0906FYMBCKTFHXMNBTA3",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -7147,7 +7493,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-10",
-              "id": "01M90Z3J6ARDZ1R28WPAQYGG0Y",
+              "id": "01M97S08XX30DX86XAZ4A2S076",
               "originalDate": "2026-10-10",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -7730,7 +8076,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3JE8NWENKR5TQ36PK5EY",
+              "id": "01M97S0967N7JKYV4PCJCBP8RW",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8289,7 +8635,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3JFXXXF40VYFMSQ73761",
+              "id": "01M97S097XF310XR77FYBT5112",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8685,7 +9031,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3JGPS8NJG8JSX3R4TEMC",
+              "id": "01M97S098RABKDB12CBWKNJ4TV",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -8945,7 +9291,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J0R6GXQA9K22C2TMYGY",
+              "id": "01M97S08QEFFEXNRS5APZPP5ND",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -9193,6 +9539,7 @@
             "effectiveDate": "2026-10-13",
             "obligationId": null,
             "scheduleOccurrenceId": null,
+            "settledAmount": null,
             "transactionId": "laptop",
             "transferAccountId": null,
             "treatment": "unclassified"
@@ -9215,7 +9562,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J0R6GXQA9K22C2TMYGY",
+              "id": "01M97S08QEFFEXNRS5APZPP5ND",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -9323,7 +9670,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3JHEDMJRFFXNC90NEZMC",
+              "id": "01M97S099JQ1HBANPJMQ4V04TT",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -9620,7 +9967,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-25",
-              "id": "01M90Z3J1GTJN5J44102KX44FD",
+              "id": "01M97S08S2Y4B5F9J1SGWQPTPG",
               "originalDate": "2026-10-25",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",
@@ -10256,7 +10603,7 @@
           "occurrences": [
             {
               "expectedDate": "2026-10-22",
-              "id": "01M90Z3J4PZB0CRQ82R189NNK1",
+              "id": "01M97S08W87BVVW6KZM49QQ0SS",
               "originalDate": "2026-10-22",
               "receivedTransactionId": null,
               "sourceId": "01JB000000000000000000SRC1",

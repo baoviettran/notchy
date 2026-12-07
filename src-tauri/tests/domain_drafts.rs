@@ -660,3 +660,31 @@ fn submit_applies_saved_links_atomically() {
     assert_eq!(transaction_count(&conn), before);
     assert_eq!(get_draft(&conn, &draft.id).unwrap().unwrap().status, DraftStatus::Active);
 }
+
+#[test]
+fn submit_settles_only_what_the_bill_still_needs() {
+    let mut conn = fixture();
+    let (mut draft, mut input) = forecast_ready(&mut conn);
+    draft.payload.version = 2;
+    draft.payload.amount = "120k".into();
+    input.transaction.amount = 120_000;
+    draft.payload.forecast_links = Some(forecast_links(Some("01JB000000000000000000B111"), None, ""));
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let paid = submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    let settled: i64 = conn.query_row("SELECT amount FROM obligation_settlements WHERE transaction_id=?1", [&paid.transaction_id], |r| r.get(0)).unwrap();
+    assert_eq!(settled, 100_000);
+}
+
+#[test]
+fn submit_records_an_exceptional_expense() {
+    let mut conn = fixture();
+    let (mut draft, input) = forecast_ready(&mut conn);
+    draft.payload.version = 2;
+    let mut links = forecast_links(None, None, "");
+    links.treatment = DraftTreatment::Exceptional;
+    draft.payload.forecast_links = Some(links);
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let paid = submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    let marked: i64 = conn.query_row("SELECT COUNT(*) FROM forecast_exceptional_transactions WHERE transaction_id=?1", [&paid.transaction_id], |r| r.get(0)).unwrap();
+    assert_eq!(marked, 1);
+}

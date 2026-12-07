@@ -44,10 +44,10 @@ pub fn load_forecast_snapshot(conn: &Connection, as_of: &IsoDate) -> DbResult<Fo
         balances.push(AccountBalance { account_id: account_id.clone(), amount: account_balance_as_of(&tx, account_id, as_of.as_str())? });
     }
 
-    type OutflowRow = (String, String, String, Option<String>, i64, String, Option<String>, Option<String>, Option<String>, bool);
+    type OutflowRow = (String, String, String, Option<String>, i64, String, Option<String>, Option<String>, Option<i64>, Option<String>, bool);
     let rows: Vec<OutflowRow> = query(
         &tx,
-        "SELECT t.id, t.date, t.account_id, t.transfer_account_id, t.amount, t.kind, g.type_id, s.obligation_id,
+        "SELECT t.id, t.date, t.account_id, t.transfer_account_id, t.amount, t.kind, g.type_id, s.obligation_id, s.amount,
                 CASE WHEN l.schedule_id IS NULL THEN NULL ELSE l.schedule_id || ':' || l.original_date END,
                 EXISTS (SELECT 1 FROM forecast_exceptional_transactions x WHERE x.transaction_id = t.id)
          FROM transactions t
@@ -57,11 +57,11 @@ pub fn load_forecast_snapshot(conn: &Connection, as_of: &IsoDate) -> DbResult<Fo
          WHERE t.deleted_at IS NULL AND t.kind IN ('expense', 'transfer') AND t.date > ?1 AND t.date <= ?2
          ORDER BY t.date, t.id",
         params![as_of.as_str(), through.as_str()],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?)),
     )?;
     let future_outflows = rows.into_iter()
         .filter(|row| is_selected(&row.2) && row.3.as_deref().map_or(true, |to| !is_selected(to)))
-        .map(|(transaction_id, effective_date, account_id, transfer_account_id, amount, kind, bucket_id, obligation_id, schedule_occurrence_id, exceptional)| {
+        .map(|(transaction_id, effective_date, account_id, transfer_account_id, amount, kind, bucket_id, obligation_id, settled_amount, schedule_occurrence_id, exceptional)| {
             let treatment = if exceptional {
                 OutflowTreatment::Exceptional
             } else if schedule_occurrence_id.is_some() {
@@ -71,7 +71,7 @@ pub fn load_forecast_snapshot(conn: &Connection, as_of: &IsoDate) -> DbResult<Fo
             } else {
                 OutflowTreatment::Unclassified
             };
-            KnownFutureOutflow { transaction_id, effective_date, account_id, transfer_account_id, amount, bucket_id, treatment, obligation_id, schedule_occurrence_id }
+            KnownFutureOutflow { transaction_id, effective_date, account_id, transfer_account_id, amount, bucket_id, treatment, obligation_id, settled_amount, schedule_occurrence_id }
         })
         .collect();
 

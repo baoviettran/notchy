@@ -16,6 +16,8 @@ export function safe(value: bigint): number {
 const byDateThenId = (a: { date: string; id: string }, b: { date: string; id: string }) =>
 	a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
+const settledPart = (outflow: KnownFutureOutflow) => Math.min(outflow.settledAmount ?? outflow.amount, outflow.amount);
+
 export function collectDeductions(snapshot: ForecastSnapshot): ForecastDeduction[] {
 	const through = snapshot.context.horizon ?? snapshot.asOf;
 	const selected = new Set(snapshot.balances.map((b) => b.accountId));
@@ -31,7 +33,7 @@ export function collectDeductions(snapshot: ForecastSnapshot): ForecastDeduction
 			[amount, date] = [bill.remainingAmount, bill.dueDate];
 		} else {
 			const payments: KnownFutureOutflow[] = snapshot.futureOutflows.filter((f) => f.obligationId === bill.id);
-			const paid = payments.reduce((sum, f) => sum + f.amount, 0);
+			const paid = payments.reduce((sum, f) => sum + settledPart(f), 0);
 			[amount, date] = [Math.min(paid, bill.remainingAmount), payments[0]?.effectiveDate ?? bill.dueDate];
 		}
 		if (amount > 0) deductions.push({ id: `bill:${bill.id}`, kind: 'bill', date, amount, bucketId: bill.bucketId, treatment });
@@ -41,8 +43,11 @@ export function collectDeductions(snapshot: ForecastSnapshot): ForecastDeduction
 		deductions.push({ id: `schedule:${item.scheduleId}:${item.originalDate}`, kind: 'schedule', date: item.originalDate, amount: item.amount, bucketId: item.bucketId, treatment: 'scheduled' });
 	}
 	for (const outflow of snapshot.futureOutflows) {
-		if (outflow.obligationId !== null && coveredBills.has(outflow.obligationId)) continue;
-		deductions.push({ id: `transaction:${outflow.transactionId}`, kind: 'transaction', date: outflow.effectiveDate, amount: outflow.amount, bucketId: outflow.bucketId, treatment: outflow.treatment });
+		// A covered bill already counts the settled part; only the surplus is new.
+		const covered = outflow.obligationId !== null && coveredBills.has(outflow.obligationId);
+		const amount = covered ? outflow.amount - settledPart(outflow) : outflow.amount;
+		if (amount <= 0) continue;
+		deductions.push({ id: `transaction:${outflow.transactionId}`, kind: 'transaction', date: outflow.effectiveDate, amount, bucketId: outflow.bucketId, treatment: outflow.treatment });
 	}
 	return deductions.sort(byDateThenId);
 }

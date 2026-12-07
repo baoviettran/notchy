@@ -108,7 +108,7 @@ fn effect(snapshot: &ForecastSnapshot, id: &str, payload: &DraftPayloadV1, selec
         original,
         replacement: Some(Replacement {
             account_id: payload.account_id.clone(), transfer_account_id: destination, date: payload.date.clone(), amount,
-            outflow, phase, bucket_id, exceptional: links.is_some_and(|l| l.treatment == DraftTreatment::Exceptional),
+            outflow, phase, bucket_id, exceptional: kind == TransactionKind::Expense && links.is_some_and(|l| l.treatment == DraftTreatment::Exceptional),
             obligation_id, reserve,
         }),
     })
@@ -183,10 +183,14 @@ fn apply(snapshot: &mut ForecastSnapshot, draft_id: &str, change: &Replacement) 
             } else {
                 OutflowTreatment::Unclassified
             };
+            // Submit settles at most what the bill still needs.
+            let settled_amount = change.obligation_id.as_ref().map(|bill_id| {
+                snapshot.state.obligations.iter().find(|o| o.id == *bill_id).map_or(0, |bill| change.amount.min(bill.remaining_amount))
+            });
             snapshot.future_outflows.push(KnownFutureOutflow {
                 transaction_id: transaction_id.clone(), effective_date: change.date.clone(), account_id: change.account_id.clone(),
                 transfer_account_id: change.transfer_account_id.clone(), amount: change.amount, bucket_id: change.bucket_id.clone(),
-                treatment, obligation_id: change.obligation_id.clone(), schedule_occurrence_id: None,
+                treatment, obligation_id: change.obligation_id.clone(), settled_amount, schedule_occurrence_id: None,
             });
             let hold = change.obligation_id.as_ref().and_then(|bill_id| {
                 snapshot.state.bill_earmarks.iter().find(|e| e.obligation_id == *bill_id && e.status == EarmarkStatus::Active)

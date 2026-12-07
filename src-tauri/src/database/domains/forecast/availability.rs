@@ -21,6 +21,10 @@ fn day(value: &str) -> DbResult<i64> {
     Ok(iso_to_days(&IsoDate::parse(value).map_err(DbError::new)?))
 }
 
+fn settled_part(outflow: &KnownFutureOutflow) -> i64 {
+    outflow.settled_amount.unwrap_or(outflow.amount).min(outflow.amount)
+}
+
 /// Every C component, consolidated by stable id so a linked payment, its bill
 /// and a schedule occurrence never count twice.
 pub fn collect_deductions(snapshot: &ForecastSnapshot) -> Vec<ForecastDeduction> {
@@ -48,7 +52,7 @@ pub fn collect_deductions(snapshot: &ForecastSnapshot) -> Vec<ForecastDeduction>
             let payments: Vec<&KnownFutureOutflow> = snapshot.future_outflows.iter()
                 .filter(|f| f.obligation_id.as_deref() == Some(bill.id.as_str()))
                 .collect();
-            let paid: i64 = payments.iter().map(|f| f.amount).sum();
+            let paid: i64 = payments.iter().map(|f| settled_part(f)).sum();
             (paid.min(bill.remaining_amount), payments.first().map_or_else(|| bill.due_date.clone(), |f| f.effective_date.clone()))
         };
         if amount > 0 {
@@ -64,12 +68,18 @@ pub fn collect_deductions(snapshot: &ForecastSnapshot) -> Vec<ForecastDeduction>
         }
     }
     for outflow in &snapshot.future_outflows {
-        if outflow.obligation_id.as_deref().is_some_and(|id| covered_bills.contains(id)) {
+        // A covered bill already counts the settled part; only the surplus is new.
+        let amount = if outflow.obligation_id.as_deref().is_some_and(|id| covered_bills.contains(id)) {
+            outflow.amount - settled_part(outflow)
+        } else {
+            outflow.amount
+        };
+        if amount <= 0 {
             continue;
         }
         deductions.push(ForecastDeduction {
             id: format!("transaction:{}", outflow.transaction_id), kind: DeductionKind::Transaction,
-            date: outflow.effective_date.clone(), amount: outflow.amount, bucket_id: outflow.bucket_id.clone(), treatment: outflow.treatment,
+            date: outflow.effective_date.clone(), amount, bucket_id: outflow.bucket_id.clone(), treatment: outflow.treatment,
         });
     }
     deductions.sort_by(|a, b| (&a.date, &a.id).cmp(&(&b.date, &b.id)));
