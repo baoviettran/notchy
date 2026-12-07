@@ -446,7 +446,7 @@
 	<header class="top">
 		<span class="mark" class:animate-flash={justSaved} aria-hidden="true">▮</span>
 		<span class="profile-name" title={profileName}>{profileName}</span>
-		<span class="esc" role="img" aria-label="Escape key">ESC</span>
+		<span class="esc" role="img" aria-label={m.quick_add_escape_key_label()}>ESC</span>
 	</header>
 
 	<input

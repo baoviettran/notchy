@@ -310,23 +310,23 @@ git commit -m "fix(transactions): keep a cleared suggested tag cleared"
 - New keys: `datepicker_format_hint` (en `mm/dd/yyyy`, vi `dd/mm/yyyy`); `quick_add_escape_key_label` (en `Escape key`, vi `Phím Escape`).
 - Weekday headers: `$derived` list of 7 `Intl.DateTimeFormat(localeTag, { weekday: 'narrow', timeZone: 'UTC' })` names for 2024-01-01 (a Monday) … 2024-01-07.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 DatePicker with `settings.locale = 'vi'`: first header is `T2`-style vi narrow name (assert equals `new Intl.DateTimeFormat('vi-VN', { weekday: 'narrow', timeZone: 'UTC' }).format(Date.UTC(2024,0,1))`) and hint text `dd/mm/yyyy`; with `en`: hint `mm/dd/yyyy`. QuickAddPage with vi: `getByRole('img', { name: 'Phím Escape' })`.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `pnpm vitest run src/tests/unit/components/DatePicker.test.ts src/tests/unit/components/QuickAddPage.test.ts`
 Expected: FAIL — `Mo`, `dd/mm/yyyy` under en, `Escape key` under vi.
 
-- [ ] **Step 3: Implement**; add keys to both catalogs; run the Paraglide compile command.
+- [x] **Step 3: Implement**; add keys to both catalogs; run the Paraglide compile command.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `pnpm test && pnpm check`
 Expected: PASS, i18n parity test green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/components/primitives/DatePicker.svelte src/routes/quick-add/+page.svelte messages src/tests/unit/components

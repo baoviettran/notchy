@@ -151,7 +151,23 @@ describe('DatePicker', () => {
 		render(DatePickerBindProbe, { label: 'Target date', initial: '2026-07-15' });
 		// en-US → mm/dd/yyyy.
 		expect(screen.getByText('07/15/2026')).toBeInTheDocument();
+		expect(screen.queryByText('mm/dd/yyyy')).not.toBeInTheDocument();
+	});
+
+	it('shows the en format hint under en', () => {
+		render(DatePickerBindProbe, { label: 'Target date' });
+		expect(screen.getByText('mm/dd/yyyy')).toBeInTheDocument();
 		expect(screen.queryByText('dd/mm/yyyy')).not.toBeInTheDocument();
+	});
+
+	it('localises the format hint and weekday headers under vi', async () => {
+		lang.tag = 'vi';
+		render(DatePickerBindProbe, { label: 'Ngày' });
+		expect(screen.getByText('dd/mm/yyyy')).toBeInTheDocument();
+		await fireEvent.click(screen.getByLabelText('Ngày'));
+		const monday = new Intl.DateTimeFormat('vi-VN', { weekday: 'narrow', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1));
+		expect(screen.queryByText('Mo')).not.toBeInTheDocument();
+		expect(screen.getAllByText(monday).length).toBeGreaterThan(0);
 	});
 
 	it('disabled field neither formats nor opens', async () => {

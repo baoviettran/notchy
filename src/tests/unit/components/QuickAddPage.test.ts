@@ -338,6 +338,19 @@ describe('quick add durable drafts', () => {
 });
 
 
+describe('quick add escape hint', () => {
+	it('localises the Escape key label under vi', async () => {
+		const { setLanguageTag } = await import('$lib/paraglide/runtime');
+		setLanguageTag('vi');
+		try {
+			render(QuickAddPage);
+			expect(screen.getByRole('img', { name: 'Phím Escape' })).toBeInTheDocument();
+		} finally {
+			setLanguageTag('en');
+		}
+	});
+});
+
 describe('quick add hide handoff', () => {
 	beforeEach(() => { handoff.flush.mockReset(); });
 

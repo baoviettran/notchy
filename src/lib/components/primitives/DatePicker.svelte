@@ -35,7 +35,11 @@
 
 	initFromValue();
 
-	const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+	const WEEKDAYS = $derived.by(() => {
+		const fmt = new Intl.DateTimeFormat(languageTag() === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'narrow', timeZone: 'UTC' });
+		// 2024-01-01 is a Monday; the grid is Monday-first.
+		return Array.from({ length: 7 }, (_, i) => fmt.format(Date.UTC(2024, 0, 1 + i)));
+	});
 	const MONTHS = $derived.by(() => {
 		const loc = languageTag();
 		return Array.from({ length: 12 }, (_, i) =>
@@ -241,7 +245,7 @@
 		{#if displayValue}
 			{displayValue}
 		{:else}
-			<span class="text-dim">dd/mm/yyyy</span>
+			<span class="text-dim">{m.datepicker_format_hint()}</span>
 		{/if}
 		<span class="float-right text-dim text-sm">▾</span>
 	</button>

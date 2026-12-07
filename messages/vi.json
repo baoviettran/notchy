@@ -860,5 +860,7 @@
   "forecast_setup_coverage_range": "{from} – {through}",
   "forecast_setup_coverage_incomplete": "chưa đầy đủ",
   "forecast_setup_exceptional_count": "{count} giao dịch ngoại lệ",
-  "forecast_setup_include_again": "Tính lại"
+  "forecast_setup_include_again": "Tính lại",
+  "datepicker_format_hint": "dd/mm/yyyy",
+  "quick_add_escape_key_label": "Phím Escape"
 }
