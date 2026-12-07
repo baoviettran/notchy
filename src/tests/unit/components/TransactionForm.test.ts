@@ -483,6 +483,42 @@ describe('durable drafts on the capture form', () => {
 			await waitFor(() => expect(screen.getByLabelText('Forecast link')).toHaveValue(`bill:${BILL}`));
 		});
 
+		it('does keep a resumed draft\'s links when forecast state cannot be read', async () => {
+			const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+			accounts.items = [{ id: accountId, name: 'Cash', balance: 0 }] as unknown as AccountWithBalance[];
+			await seedBill(accountId);
+			const id = ulid();
+			const forecastLinks = { obligationId: BILL, reserveId: null, allocatedAmount: '', treatment: 'ordinary' } as const;
+			await client().drafts.upsert({ id, expectedRevision: 0, payload: payloadFixture({ accountId, version: 2, forecastLinks }) });
+			vi.spyOn(client().forecast, 'read').mockRejectedValue(new Error('offline'));
+			render(TransactionForm, { draftId: id });
+			await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('25k'));
+			await new Promise((r) => setTimeout(r, 50));
+			await fireEvent.input(screen.getByLabelText('Payee'), { target: { value: 'Landlord' } });
+			await waitFor(async () => {
+				const record = await client().drafts.get(id);
+				expect(record).toMatchObject({ payload: { payee: 'Landlord', version: 2, forecastLinks } });
+			});
+		});
+
+		it('does not send an exceptional treatment once the kind is no longer an expense', async () => {
+			const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+			const savings = await client().accounts.create({ name: 'Savings', type: 'savings', currency: 'VND' });
+			accounts.items = [{ id: accountId, name: 'Cash', balance: 0 }, { id: savings, name: 'Savings', balance: 0 }] as unknown as AccountWithBalance[];
+			await seedBill(accountId);
+			render(TransactionForm, { mode: 'full' });
+			await waitFor(() => expect(screen.getByLabelText('Forecast link')).toBeInTheDocument());
+			await fireEvent.input(screen.getByLabelText('Amount'), { target: { value: '400000' } });
+			await fireEvent.click(screen.getByRole('checkbox'));
+			await fireEvent.click(screen.getByRole('button', { name: /more/i }));
+			await fireEvent.click(screen.getByRole('button', { name: /transfer/i }));
+			await fireEvent.input(screen.getByLabelText('Payee'), { target: { value: 'Move' } });
+			await waitFor(async () => {
+				const [active] = (await client().drafts.list()).filter((d) => d.decoding === 'supported');
+				expect(active.payload).toMatchObject({ kind: 'transfer', payee: 'Move', version: 1 });
+			});
+		});
+
 		it('hides forecast links while editing a posted transaction', async () => {
 			const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
 			await seedBill(accountId);

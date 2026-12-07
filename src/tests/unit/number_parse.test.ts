@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseAmount } from '$lib/utils/number_parse';
+import { amountToInput, parseAmount } from '$lib/utils/number_parse';
 
 describe('parseAmount', () => {
 	describe('basic numbers', () => {
@@ -140,5 +140,21 @@ describe('vi separator conventions', () => {
 
 	it('keeps short dot-decimals — "100.7" rounds to 101', () => {
 		expect(parseAmount('100.7', 'vi')).toBe(101);
+	});
+});
+
+describe('amountToInput', () => {
+	it('returns editable text that parseAmount reads back to the same stored amount', () => {
+		for (const [amount, currency] of [[300_050, 'USD'], [5_000, 'USD'], [7, 'USD'], [9_000_000, 'VND']] as const) {
+			for (const locale of ['en', 'vi'] as const) {
+				expect(parseAmount(amountToInput(amount, currency), locale, currency)).toBe(amount);
+			}
+		}
+	});
+
+	it('drops a zero fraction', () => {
+		expect(amountToInput(5_000, 'USD')).toBe('50');
+		expect(amountToInput(300_050, 'USD')).toBe('3000.50');
+		expect(amountToInput(0, 'USD')).toBe('0');
 	});
 });

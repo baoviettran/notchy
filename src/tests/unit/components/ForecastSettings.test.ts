@@ -12,7 +12,13 @@ vi.mock('$lib/stores/forecast.svelte', () => ({
 	}
 }));
 vi.mock('$lib/stores/accounts.svelte', () => ({
-	accounts: { items: [{ id: 'bank', name: 'Bank' }, { id: 'cash', name: 'Cash' }, { id: 'card', name: 'Card' }], load: vi.fn() }
+	accounts: {
+		items: [
+			{ id: 'bank', name: 'Bank', type: 'checking', archived: 0 }, { id: 'cash', name: 'Cash', type: 'cash', archived: 0 },
+			{ id: 'card', name: 'Card', type: 'credit_card', archived: 0 }, { id: 'old', name: 'Old savings', type: 'savings', archived: 1 }
+		],
+		load: vi.fn()
+	}
 }));
 vi.mock('$lib/stores/categories.svelte', () => ({
 	categories: { buckets: [{ id: 'bucket_essentials', name: 'Essentials' }], tags: [], load: vi.fn() },
@@ -21,7 +27,8 @@ vi.mock('$lib/stores/categories.svelte', () => ({
 vi.mock('$lib/stores/schedules.svelte', () => ({
 	schedules: { items: [{ id: 'SCHED1', kind: 'income', amount: 3_000_000, payee: 'Freelance', account_id: 'bank' }], load: vi.fn() }
 }));
-vi.mock('$lib/stores/settings.svelte', () => ({ settings: { locale: 'en', currency: 'VND' } }));
+const settingsState = vi.hoisted(() => ({ locale: 'en', currency: 'VND' }));
+vi.mock('$lib/stores/settings.svelte', () => ({ settings: settingsState }));
 vi.mock('$lib/stores/toast.svelte', () => ({ toast: { show: vi.fn() } }));
 
 import ForecastSettings from '$lib/components/forms/ForecastSettings.svelte';
@@ -38,6 +45,7 @@ const incomeCandidates = vi.fn();
 describe('ForecastSettings', () => {
 	beforeEach(() => {
 		mocks.state = baseState();
+		settingsState.currency = 'VND';
 		mocks.mutate.mockReset().mockResolvedValue(undefined);
 		incomeCandidates.mockReset().mockResolvedValue([
 			{ id: 'IMPORTED1', kind: 'income', date: '2026-10-19', amount: 9_000_000, account_id: 'bank', payee: 'ACME payroll' }
@@ -50,6 +58,38 @@ describe('ForecastSettings', () => {
 		await fireEvent.input(screen.getByLabelText('Buffer'), { target: { value: '200000' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
 		expect(mocks.mutate).toHaveBeenCalledWith({ kind: 'save-settings', payload: { selectedAccountIds: ['bank', 'cash'], buffer: 200_000 } });
+	});
+
+	it('offers only accounts the forecast can spend from', () => {
+		render(ForecastSettings, { incomeCandidates });
+		expect(screen.getByRole('checkbox', { name: 'Cash' })).toBeTruthy();
+		expect(screen.queryByRole('checkbox', { name: 'Card' })).toBeNull();
+		expect(screen.queryByRole('checkbox', { name: 'Old savings' })).toBeNull();
+	});
+
+	it('reads and shows the buffer in currency units like every other amount', async () => {
+		settingsState.currency = 'USD';
+		const state = baseState();
+		state.settings.buffer = 5_000;
+		mocks.state = state;
+		render(ForecastSettings, { incomeCandidates });
+		expect(screen.getByLabelText('Buffer')).toHaveValue('50');
+		await fireEvent.input(screen.getByLabelText('Buffer'), { target: { value: '12.5' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+		expect(mocks.mutate).toHaveBeenCalledWith({ kind: 'save-settings', payload: { selectedAccountIds: ['bank'], buffer: 1_250 } });
+	});
+
+	it('keeps an income amount unchanged when a source is edited and saved', async () => {
+		settingsState.currency = 'USD';
+		const state = baseState();
+		state.sources[0].amount = 300_050;
+		mocks.state = state;
+		render(ForecastSettings, { incomeCandidates });
+		await fireEvent.click(within(screen.getByText('Salary').closest('li')!).getByRole('button', { name: /edit/i }));
+		const form = screen.getByRole('form', { name: 'Income source' });
+		expect(within(form).getByLabelText('Amount')).toHaveValue('3000.50');
+		await fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+		expect(mocks.mutate).toHaveBeenCalledWith({ kind: 'save-source', payload: expect.objectContaining({ amount: 300_050 }) });
 	});
 
 	it('adds a second income source alongside the first', async () => {

@@ -113,13 +113,16 @@
 	let exceptionalLink = $state(false);
 	let forecastState = $state<ForecastState | null>(null);
 	function forecastLinks(): DraftForecastLinks | null {
-		if (!linkable || (forecastLink === '' && !exceptionalLink)) return null;
+		// Links are kept without forecast state, so a resumed draft never loses them while it loads or fails to.
+		if (!linksAllowed) return null;
+		const exceptional = exceptionalLink && kind === 'expense';
+		if (forecastLink === '' && !exceptional) return null;
 		const reserveId = forecastLink.startsWith('reserve:') ? forecastLink.slice(8) : null;
 		return {
 			obligationId: forecastLink.startsWith('bill:') ? forecastLink.slice(5) : null,
 			reserveId,
 			allocatedAmount: reserveId ? (allocatedAmount || amount) : '',
-			treatment: exceptionalLink ? 'exceptional' : 'ordinary'
+			treatment: exceptional ? 'exceptional' : 'ordinary'
 		};
 	}
 	let saving = $state(false);
@@ -136,7 +139,8 @@
 	// The edit context travels with the payload: a resumed edit draft keeps
 	// its stored baseline, a fresh capture starts new.
 	let baseContext = $state<{ mode: 'new' | 'edit'; transactionId: string | null; baseTransaction: DraftBaseline | null }>({ mode: 'new', transactionId: null, baseTransaction: null });
-	const linkable = $derived(baseContext.mode === 'new' && mode === 'full' && (kind === 'expense' || kind === 'transfer') && forecastState !== null);
+	const linksAllowed = $derived(baseContext.mode === 'new' && mode === 'full' && (kind === 'expense' || kind === 'transfer'));
+	const linkable = $derived(linksAllowed && forecastState !== null);
 	const forecastLinkOptions = $derived.by(() => {
 		void settings.locale;
 		if (!forecastState) return [];

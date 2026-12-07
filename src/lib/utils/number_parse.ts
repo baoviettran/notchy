@@ -52,6 +52,17 @@ export function parseAmount(input: string, locale: Locale, currency: string = 'V
 }
 
 /**
+ * Inverse of `parseAmount` for prefilling an edit field: a stored smallest-unit
+ * integer as plain major-unit text, without grouping, so both locales read it back unchanged.
+ */
+export function amountToInput(amount: number, currency: string = 'VND'): string {
+	const fractionDigits = FRACTION_DIGITS[currency] ?? 0;
+	const scale = 10 ** fractionDigits;
+	if (amount % scale === 0) return String(amount / scale);
+	return (amount / scale).toFixed(fractionDigits);
+}
+
+/**
  * Locale-aware separator normalization.
  *
  * en: ',' is thousands grouping, '.' is the decimal mark — strip commas.

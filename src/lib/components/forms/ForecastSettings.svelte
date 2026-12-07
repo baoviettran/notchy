@@ -7,7 +7,7 @@
 	import { categories, systemName } from '$lib/stores/categories.svelte';
 	import { schedules } from '$lib/stores/schedules.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
-	import { parseAmount } from '$lib/utils/number_parse';
+	import { amountToInput, parseAmount } from '$lib/utils/number_parse';
 	import { formatCurrency } from '$lib/utils/currency';
 	import { formatDate, todayIso } from '$lib/utils/date';
 	import { mapError } from '$lib/utils/errors';
@@ -39,7 +39,7 @@
 
 	const initial = forecast.state;
 	let selectedAccountIds = $state<string[]>(initial ? [...initial.settings.selectedAccountIds] : []);
-	let buffer = $state(initial ? String(initial.settings.buffer) : '');
+	let buffer = $state(initial ? amountToInput(initial.settings.buffer, settings.currency) : '');
 	let synced = initial !== null;
 	let accountsError = $state('');
 	let accountsSaving = $state(false);
@@ -48,7 +48,7 @@
 		const s = forecast.state;
 		if (!s || synced) return;
 		selectedAccountIds = [...s.settings.selectedAccountIds];
-		buffer = String(s.settings.buffer);
+		buffer = amountToInput(s.settings.buffer, settings.currency);
 		synced = true;
 	});
 
@@ -63,16 +63,21 @@
 		);
 	}
 
+	// Mirrors save-settings eligibility: live cash, checking or savings accounts only.
+	const spendingAccounts = $derived(
+		accounts.items.filter((a) => !a.archived && (a.type === 'cash' || a.type === 'checking' || a.type === 'savings'))
+	);
+
 	function toggleAccount(id: string, checked: boolean) {
 		selectedAccountIds = checked
 			? [...new Set([...selectedAccountIds, id])]
 			: selectedAccountIds.filter((x) => x !== id);
 	}
 
+	// Same units as every other amount field; unlike them, an empty or zero buffer is valid.
 	function parseBuffer(raw: string): number | null {
-		const cleaned = raw.replace(/[\s,]/g, '');
-		if (cleaned === '') return 0;
-		return /^\d+$/.test(cleaned) ? Number(cleaned) : null;
+		if (/^[\s0.,]*$/.test(raw)) return 0;
+		return amountOrNull(raw);
 	}
 
 	async function saveAccounts() {
@@ -83,7 +88,7 @@
 			accountsError = m.validation_invalid_amount();
 			return;
 		}
-		const ordered = accounts.items.filter((a) => selectedAccountIds.includes(a.id)).map((a) => a.id);
+		const ordered = spendingAccounts.filter((a) => selectedAccountIds.includes(a.id)).map((a) => a.id);
 		accountsSaving = true;
 		try {
 			await forecast.mutate({ kind: 'save-settings', payload: { selectedAccountIds: ordered, buffer: parsedBuffer } });
@@ -145,7 +150,7 @@
 		sourceError = '';
 		sourceForm = {
 			name: source.name,
-			amount: String(source.amount),
+			amount: amountToInput(source.amount, settings.currency),
 			accountId: source.accountId,
 			frequency: source.frequency,
 			anchorDate: source.anchorDate,
@@ -476,7 +481,7 @@
 	<section class="surface rounded-lg p-4 space-y-3" aria-labelledby="forecast-accounts-title">
 		<h2 id="forecast-accounts-title" class="plate">{m.forecast_setup_accounts()}</h2>
 		<div class="space-y-2">
-			{#each accounts.items as account (account.id)}
+			{#each spendingAccounts as account (account.id)}
 				<label class="flex items-center gap-2 text-sm text-ledger">
 					<input
 						type="checkbox"
