@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Mirrors the CI `rust` job so a clippy or bindings failure is caught before the push, not minutes later.
+# Skipped when the pushed commits do not touch src-tauri/. Bypass once with `git push --no-verify`.
+set -euo pipefail
+
+zero=0000000000000000000000000000000000000000
+rust_changed=false
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+	[ "$local_sha" = "$zero" ] && continue
+	if [ "$remote_sha" = "$zero" ]; then
+		base=$(git merge-base "$local_sha" origin/main 2>/dev/null || true)
+	else
+		base=$remote_sha
+	fi
+	if [ -z "$base" ] || git diff --name-only "$base" "$local_sha" | grep -q '^src-tauri/'; then
+		rust_changed=true
+	fi
+done
+
+$rust_changed || exit 0
+
+echo "pre-push: src-tauri changed — running the CI rust gate (clippy, tests, bindings)"
+manifest=src-tauri/Cargo.toml
+cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
+cargo test --manifest-path "$manifest" --quiet
+cargo run --quiet --manifest-path "$manifest" --bin export_bindings -- --check
