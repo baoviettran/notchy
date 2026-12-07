@@ -4,6 +4,7 @@ import { runMigrations } from '$lib/db/migrations/runner';
 import { migrations } from '$lib/db/migrations/index';
 import * as repo from '$lib/db/repos/categories';
 import type { DatabaseService } from '$lib/db';
+import { todayIso } from '$lib/utils/date';
 
 let db: DatabaseService;
 
@@ -90,7 +91,7 @@ describe('moveTag', () => {
 		const tagId = await repo.createTag(db, 'Tagged', 'bucket_essentials');
 		// Create an account and transaction referencing this tag
 		const now = new Date().toISOString();
-		const today = now.split('T')[0];
+		const today = todayIso();
 		await db.execute(
 			`INSERT INTO accounts (id, name, type, currency, created_at, updated_at) VALUES ('a1', 'Acc', 'checking', 'VND', ?, ?)`,
 			[now, now]
@@ -116,7 +117,7 @@ describe('deleteTag', () => {
 	it('uncategorise: soft-deletes tag, transactions keep tag_id', async () => {
 		const tagId = await repo.createTag(db, 'Deletable', 'bucket_essentials');
 		const now = new Date().toISOString();
-		const today = now.split('T')[0];
+		const today = todayIso();
 		await db.execute(
 			`INSERT INTO accounts (id, name, type, currency, created_at, updated_at) VALUES ('a1', 'Acc', 'checking', 'VND', ?, ?)`,
 			[now, now]
@@ -141,7 +142,7 @@ describe('deleteTag', () => {
 		const sourceId = await repo.createTag(db, 'Source', 'bucket_essentials');
 		const targetId = await repo.createTag(db, 'Target', 'bucket_essentials');
 		const now = new Date().toISOString();
-		const today = now.split('T')[0];
+		const today = todayIso();
 		await db.execute(
 			`INSERT INTO accounts (id, name, type, currency, created_at, updated_at) VALUES ('a1', 'Acc', 'checking', 'VND', ?, ?)`,
 			[now, now]

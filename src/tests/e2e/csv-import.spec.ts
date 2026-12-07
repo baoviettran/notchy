@@ -1,6 +1,12 @@
 import { test, expect } from './fixtures/onboarded';
 import { addTransaction } from './helpers/ui';
 
+/** Local calendar date as `YYYY-MM-DD` — the app dates "today" from the local clock. */
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 test.describe('CSV import', () => {
   test('imports new rows and skips a duplicate matching an existing transaction', async ({ onboardedPage: page }) => {
     // Seed an existing transaction that the CSV will duplicate.
@@ -20,9 +26,8 @@ test.describe('CSV import', () => {
 
     // Upload a CSV: row 1 duplicates the seeded 100 VND expense on today's date.
     // Use the seeded transaction's date (today) + amount 100 so dedup matches.
-    // The transaction form uses UTC date (toISOString().split('T')[0]), so the CSV must too.
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    // The transaction form dates with the local calendar day, so the CSV must too.
+    const todayStr = localToday();
     const csv = `date,amount,payee\n${todayStr},100,Duplicate Payee\n${todayStr},200,New Payee`;
     const fileInput = modal.locator('input[type="file"]');
     await fileInput.setInputFiles({
@@ -57,8 +62,7 @@ test.describe('CSV import', () => {
     const modal = page.getByRole('dialog');
     await modal.getByLabel('Select account').selectOption('Test Checking');
 
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    const todayStr = localToday();
     const csv = `date,amount,payee\n${todayStr},300,Once Only`;
     await modal.locator('input[type="file"]').setInputFiles({
       name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)
