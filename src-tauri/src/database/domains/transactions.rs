@@ -4,6 +4,7 @@
 //! Single-row transfer model: `account_id` = source, `transfer_account_id` = dest.
 
 use rusqlite::{Connection, OptionalExtension, params};
+use unicode_normalization::UnicodeNormalization;
 
 use super::civil_date;
 use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error, validate_money};
@@ -58,10 +59,11 @@ fn strip_control_chars(input: &str) -> String {
         .collect()
 }
 
-/// Escape special LIKE pattern characters (`%`, `_`, `\`).
+/// Escape special LIKE pattern characters (`%`, `_`, `\`). Normalises to NFC
+/// first, like the browser adapter, so decomposed Vietnamese input still matches.
 fn escape_like(input: &str) -> String {
     let mut out = String::with_capacity(input.len() * 2);
-    for c in input.chars() {
+    for c in input.nfc() {
         match c {
             '%' | '_' | '\\' => {
                 out.push('\\');

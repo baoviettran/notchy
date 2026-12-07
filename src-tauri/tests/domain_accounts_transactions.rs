@@ -428,6 +428,25 @@ fn list_transactions_with_filter() {
 }
 
 #[test]
+fn search_matches_a_decomposed_needle_against_a_composed_payee() {
+    let mut db = fresh_db("search_nfc");
+    let acct = accounts::create_account(&mut db, op(), default_account("A")).unwrap();
+    transactions::create_transaction(
+        &mut db,
+        op(),
+        NewTransaction {
+            payee: Some("C\u{e0} ph\u{ea}".to_string()),
+            ..default_expense(&acct, 100)
+        },
+    )
+    .unwrap();
+    let hits = |filter: TransactionFilter| transactions::list_transactions(&db, filter).unwrap().len();
+    let nfd = "Ca\u{300} phe\u{302}".to_string();
+    assert_eq!(hits(TransactionFilter { query: Some(nfd.clone()), ..Default::default() }), 1);
+    assert_eq!(hits(TransactionFilter { payee: Some(nfd), ..Default::default() }), 1);
+}
+
+#[test]
 fn update_transaction_amount() {
     let mut db = fresh_db("update_txn");
     let acct = accounts::create_account(&mut db, op(), default_account("A")).unwrap();

@@ -98,20 +98,20 @@ git commit -m "fix(reports): compute browser net worth with the native live-acco
 **Interfaces:**
 - `escape_like` normalises its input with `UnicodeNormalization::nfc()` before escaping, matching `escapeLike` in `src/lib/db/browser/repos/transactions.ts:326`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Store payee `"Cà phê"` (NFC). Search with needle `"Cà phê"` (NFD) → one hit. Same fixture on both sides (the TS test pins existing behaviour).
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml --test domain_accounts_transactions`
 Expected: FAIL — zero hits.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
 
-- [ ] **Step 4: Run tests** — Rust and `pnpm test` PASS.
+- [x] **Step 4: Run tests** — Rust and `pnpm test` PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/src/database/domains/transactions.rs src-tauri/tests/domain_accounts_transactions.rs src/tests/unit/transactions.test.ts
