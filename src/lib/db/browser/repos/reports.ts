@@ -1,5 +1,4 @@
 import type { DatabaseService } from '../service';
-import { getBalanceAsOf } from './accounts';
 
 export interface OverviewReport {
 	total_income: number;
@@ -328,6 +327,26 @@ export interface NetWorthPoint {
 	netWorth: number;
 }
 
+/** Must stay identical to `net_worth_as_of` in src-tauri/src/database/domains/balance.rs. */
+export async function netWorthAsOf(db: DatabaseService, asOf: string): Promise<number> {
+	const rows = await db.query<{ total: number }>(
+		`SELECT COALESCE(SUM(CASE
+			WHEN t.kind = 'expense' THEN -t.amount
+			WHEN t.kind = 'transfer' AND t.account_id = a.id THEN -t.amount
+			WHEN t.kind = 'transfer' AND t.transfer_account_id = a.id THEN t.amount
+			WHEN t.kind IN ('income', 'adjustment', 'refund') THEN t.amount
+			ELSE 0
+		END), 0) AS total
+		FROM transactions t
+		JOIN accounts a
+		  ON a.deleted_at IS NULL
+		 AND (a.id = t.account_id OR (t.kind = 'transfer' AND a.id = t.transfer_account_id))
+		WHERE t.deleted_at IS NULL AND t.date <= ?`,
+		[asOf]
+	);
+	return rows[0]?.total ?? 0;
+}
+
 export async function getNetWorthSeries(
 	db: DatabaseService,
 	months: number,
@@ -336,9 +355,6 @@ export async function getNetWorthSeries(
 	const points: NetWorthPoint[] = [];
 	const now = new Date();
 
-	// Get all accounts including archived (deleted_at IS NOT NULL)
-	const accounts = await db.query<{ id: string }>(`SELECT id FROM accounts`);
-
 	for (let i = 0; i < months; i++) {
 		const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
 		const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -346,10 +362,7 @@ export async function getNetWorthSeries(
 		const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0);
 		const endDate = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
 
-		let netWorth = 0;
-		for (const acc of accounts) {
-			netWorth += await getBalanceAsOf(db, acc.id, endDate);
-		}
+		const netWorth = await netWorthAsOf(db, endDate);
 
 		points.push({ month, netWorth });
 	}

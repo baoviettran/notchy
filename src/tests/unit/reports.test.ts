@@ -144,7 +144,7 @@ describe('getNetWorthSeries', () => {
 		expect(series[0].netWorth).toBe(0);
 	});
 
-	it('includes archived accounts', async () => {
+	it('excludes archived accounts, matching the native query', async () => {
 		const now = new Date();
 		await db.execute(
 			`INSERT INTO accounts (id, name, type, currency, created_at, updated_at, deleted_at) VALUES ('acc_archived', 'Old Account', 'checking', 'VND', ?, ?, ?)`,
@@ -157,7 +157,7 @@ describe('getNetWorthSeries', () => {
 
 		const series = await reports.getNetWorthSeries(db, 1);
 		expect(series).toHaveLength(1);
-		expect(series[0].netWorth).toBe(2000000);
+		expect(series[0].netWorth).toBe(0);
 	});
 
 	it('returns negative net worth when liabilities exceed assets', async () => {
@@ -174,6 +174,34 @@ describe('getNetWorthSeries', () => {
 		const series = await reports.getNetWorthSeries(db, 1);
 		expect(series).toHaveLength(1);
 		expect(series[0].netWorth).toBe(-3000000);
+	});
+
+	it('counts only live accounts, like the native query, in one query per month', async () => {
+		const now = new Date();
+		const prev = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+		const date = midOfMonth(prev);
+		for (const [id, deleted] of [['L2', null], ['D', NOW]]) {
+			await db.execute(
+				`INSERT INTO accounts (id, name, type, currency, created_at, updated_at, deleted_at) VALUES (?, ?, 'checking', 'VND', ?, ?, ?)`,
+				[id, id, NOW, NOW, deleted]
+			);
+		}
+		const insert = (kind: string, amount: number, account: string, transferTo: string | null) =>
+			db.execute(
+				`INSERT INTO transactions (id, kind, date, amount, account_id, transfer_account_id, transfer_pair_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				[ulid(), kind, date, amount, account, transferTo, transferTo ? ulid() : null, NOW, NOW]
+			);
+		await insert('income', 1_000_000, 'acc1', null);
+		await insert('transfer', 200_000, 'acc1', 'L2');
+		await insert('transfer', 300_000, 'acc1', 'D');
+		await insert('expense', 50_000, 'D', null);
+
+		const querySpy = vi.spyOn(db, 'query');
+		const series = await reports.getNetWorthSeries(db, 3);
+
+		const previous = series.find((p) => p.month === fmtMonth(prev));
+		expect(previous?.netWorth).toBe(700_000);
+		expect(querySpy.mock.calls.length).toBeLessThanOrEqual(3);
 	});
 
 	it('returns all zeros for empty database', async () => {

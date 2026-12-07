@@ -69,20 +69,20 @@ git commit -m "fix(reports): order stacked category tags identically on both ada
 **Interfaces:**
 - Produces: `netWorthAsOf(db: DatabaseService, asOf: string): Promise<number>` in `src/lib/db/browser/repos/reports.ts`, SQL copied verbatim from `src-tauri/src/database/domains/balance.rs:45-62` (`net_worth_as_of`). `getNetWorthSeries` drops the `SELECT id FROM accounts` loop and calls it once per month.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Fixture: live accounts L1, L2; account D soft-deleted (`deleted_at` set). Rows dated in the previous month: income 1 000 000 to L1; transfer 200 000 L1→L2; transfer 300 000 L1→D; expense 50 000 on D. Expect the previous month's `netWorth` = `1_000_000 - 300_000` = `700_000` (the L1→L2 transfer nets to zero; D's own rows are excluded; the transfer out of L1 still counts). Also spy `db.query` and assert `calls ≤ months`.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `pnpm vitest run src/tests/unit/reports.test.ts`
 Expected: FAIL — D is included (`950_000`) and the query count is accounts × months.
 
-- [ ] **Step 3: Implement** `netWorthAsOf` and rewire the series.
+- [x] **Step 3: Implement** `netWorthAsOf` and rewire the series.
 
-- [ ] **Step 4: Run tests** — `pnpm test` PASS.
+- [x] **Step 4: Run tests** — `pnpm test` PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/db/browser/repos/reports.ts src/tests/unit/reports.test.ts
