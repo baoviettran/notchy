@@ -113,6 +113,27 @@ describe('TransactionsStore.delete', () => {
 		const secondCall = showSpy.mock.calls[1];
 		expect(secondCall[0]).toBe('RESTORED_I18N');
 	});
+
+	it('runs onRestored after undo and shows exactly one toast per delete', async () => {
+		const { client } = await makeTestClient();
+		(getDb as ReturnType<typeof vi.fn>).mockReturnValue(client);
+		toast.dismiss();
+		const accountId = await client.accounts.create({ name: 'Main', type: 'checking', currency: 'VND' });
+		const id = await client.transactions.create({
+			kind: 'expense',
+			amount: 5000,
+			date: todayIso(),
+			account_id: accountId
+		} as Parameters<typeof client.transactions.create>[0]);
+
+		const onRestored = vi.fn();
+		const show = vi.spyOn(toast, 'show');
+		await transactions.delete(id, { onRestored });
+		expect(show).toHaveBeenCalledTimes(1);
+		await toast.current!.onaction!();
+		expect(onRestored).toHaveBeenCalledOnce();
+		expect(await getDb().transactions.get(id)).not.toBeNull();
+	});
 });
 
 describe('TransactionsStore.loadMonthFlow', () => {

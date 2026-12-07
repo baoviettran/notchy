@@ -89,7 +89,7 @@ class TransactionsStore {
 		await this.load();
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(id: string, options?: { onRestored?: () => void | Promise<void> }): Promise<void> {
 		const db = getDb();
 		// Capture for undo
 		const tx = await db.transactions.get(id);
@@ -104,6 +104,7 @@ class TransactionsStore {
 					const db2 = getDb();
 					await db2.transactions.restore(id);
 					await this.load();
+					await options?.onRestored?.();
 					toast.show(m.transactions_restored_toast());
 				}
 			});

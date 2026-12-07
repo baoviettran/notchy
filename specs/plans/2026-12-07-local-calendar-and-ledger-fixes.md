@@ -238,7 +238,7 @@ git commit -m "fix(dashboard): compute month flow from the overview aggregate"
 **Interfaces:**
 - Produces: `delete(id: string, options?: { onRestored?: () => void | Promise<void> }): Promise<void>` — after restore it calls `this.load()`, then `options.onRestored`, then shows the restored toast.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```ts
 const onRestored = vi.fn();
@@ -250,19 +250,19 @@ expect(onRestored).toHaveBeenCalledOnce();
 expect(await getDb().transactions.get('tx1')).not.toBeNull();
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm vitest run src/tests/unit/transactions-store.test.ts`
 Expected: FAIL — `onRestored` never called.
 
-- [ ] **Step 3: Implement** the option; in the page, delete the `toast.show(...)` block and call `transactions.delete(id, { onRestored: loadPage })`.
+- [x] **Step 3: Implement** the option; in the page, delete the `toast.show(...)` block and call `transactions.delete(id, { onRestored: loadPage })`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `pnpm test && pnpm check`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/stores/transactions.svelte.ts src/routes/transactions/+page.svelte src/tests/unit/transactions-store.test.ts

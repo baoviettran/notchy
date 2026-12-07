@@ -158,19 +158,9 @@
 		// dialog never re-propagates.
 		showDeleteConfirm = false;
 		pendingDeleteTx = null;
-		await transactions.delete(id);
+		await transactions.delete(id, { onRestored: loadPage });
 		selected = selected.filter((sid) => sid !== id);
 		await loadPage();
-		toast.show(m.transactions_deleted_toast(), {
-			action: m.transactions_undo(),
-			duration: 5000,
-			onaction: async () => {
-				const db = getDb();
-				await db.transactions.restore(id);
-				await loadPage();
-				toast.show(m.transactions_restored_toast());
-			}
-		});
 	}
 
 	async function doDuplicate(tx: Transaction) {
