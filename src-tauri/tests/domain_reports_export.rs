@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags, params};
 
-use notchy_lib::database::domains::{categories, export, reports};
+use notchy_lib::database::domains::{categories, civil_date, export, reports};
 use notchy_lib::database::migrations::{bootstrap_current, FailurePoint};
 use notchy_lib::database::types::OperationId;
 
@@ -66,48 +66,14 @@ fn make_tx(
 
 /// Get the current year-month as "YYYY-MM".
 fn current_month() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    let days = now.as_secs() / 86_400;
-    let z = days as i64 + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let yr = if m <= 2 { y + 1 } else { y };
-    format!("{yr:04}-{m:02}")
+    months_ago(0)
 }
 
-/// Get month string N months before the current month.
+/// Get month string N months before the current (local) month.
 fn months_ago(n: u32) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    let days = now.as_secs() / 86_400;
-    let z = days as i64 + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let yr = if m <= 2 { y + 1 } else { y };
-
-    let mut cur_m = m as i32;
-    let mut cur_y = yr;
-    for _ in 0..n {
-        cur_m -= 1;
-        if cur_m == 0 {
-            cur_m = 12;
-            cur_y -= 1;
-        }
-    }
-    format!("{cur_y:04}-{cur_m:02}")
+    let (year, month) = civil_date::current_year_month();
+    let index = year * 12 + (month as i32 - 1) - n as i32;
+    format!("{:04}-{:02}", index.div_euclid(12), index.rem_euclid(12) + 1)
 }
 
 /// Create a bucket and tag, returning (bucket_id, tag_id).
