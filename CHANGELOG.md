@@ -5,6 +5,37 @@ All notable changes to Notchy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-07
+
+### Added
+- Automatic verified daily backups per profile, with daily/weekly retention and status in Settings
+- Durable transaction drafts that survive restart, profile switch and restore-as-new
+- Spending forecast until the next income, with Settings → Forecast setup for income, bills and reserves
+
+### Changed
+- "Today" and report months follow the local calendar on desktop and web
+- Dashboard month flow matches the Reports overview (refunds now raise it)
+- Date picker shows localized weekday names and format hints
+
+### Fixed
+- Goal pace on desktop was always "insufficient data"
+- Desktop and web disagreed on stacked report order, net worth, Vietnamese search, bucket-delete errors and loan write-off validation
+- Deleting a transaction showed two undo toasts
+- A cleared suggested tag came back
+- An unknown stored value was silently read as an expense
+
+### Upgrade
+- Native schema 7 → 10; back up before upgrading. Older binaries cannot open the upgraded database.
+
+## [0.2.2] - 2026-10-23
+
+### Added
+- Independent financial profiles: create, rename, switch, reset and delete
+
+### Fixed
+- Scheduled transactions post and advance atomically; interrupted passes no longer duplicate occurrences
+- Retried native mutations replay their original result instead of writing twice
+
 ## [0.2.0] - 2026-08-28
 
 ### Added
