@@ -75,3 +75,6 @@ artifacts/
 
 # Stryker sandbox workspaces
 .stryker-tmp/
+
+# Personal exports (root only)
+/*.csv

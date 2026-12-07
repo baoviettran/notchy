@@ -534,3 +534,35 @@ fn restoring_a_live_goal_is_rejected() {
     let error = goals::restore_goal(&mut conn, op(), &id).unwrap_err();
     assert_eq!(error.code, ErrorCode::InvalidInput);
 }
+
+fn corrupt(conn: &Connection, sql: &str) {
+    conn.pragma_update(None, "ignore_check_constraints", "ON").unwrap();
+    conn.execute(sql, []).unwrap();
+    conn.pragma_update(None, "ignore_check_constraints", "OFF").unwrap();
+}
+
+#[test]
+fn an_unknown_stored_goal_type_or_status_is_an_error() {
+    let mut db = fresh_db("t7-bogus-goal");
+    goals::create_goal(&mut db, op(), "G".to_string(), GoalType::Savings, 1000, "2027-01-01".to_string(), None, 0, 1)
+        .unwrap();
+
+    corrupt(&db, "UPDATE goals SET type = 'bogus'");
+    assert_eq!(goals::list_goals(&db).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+
+    corrupt(&db, "UPDATE goals SET type = 'savings', status = 'bogus'");
+    assert_eq!(goals::list_goals(&db).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+}
+
+#[test]
+fn an_unknown_stored_rule_mode_or_source_is_an_error() {
+    let mut db = fresh_db("t7-bogus-rule");
+    rules::create_rule(&mut db, op(), "P".to_string(), MatchMode::Is, "tag_gift".to_string(), RuleSource::Manual)
+        .unwrap();
+
+    corrupt(&db, "UPDATE categorize_rules SET match_mode = 'bogus'");
+    assert_eq!(rules::list_rules(&db).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+
+    corrupt(&db, "UPDATE categorize_rules SET match_mode = 'is', source = 'bogus'");
+    assert_eq!(rules::list_rules(&db).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+}

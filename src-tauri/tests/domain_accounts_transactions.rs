@@ -428,6 +428,25 @@ fn list_transactions_with_filter() {
 }
 
 #[test]
+fn search_matches_a_decomposed_needle_against_a_composed_payee() {
+    let mut db = fresh_db("search_nfc");
+    let acct = accounts::create_account(&mut db, op(), default_account("A")).unwrap();
+    transactions::create_transaction(
+        &mut db,
+        op(),
+        NewTransaction {
+            payee: Some("C\u{e0} ph\u{ea}".to_string()),
+            ..default_expense(&acct, 100)
+        },
+    )
+    .unwrap();
+    let hits = |filter: TransactionFilter| transactions::list_transactions(&db, filter).unwrap().len();
+    let nfd = "Ca\u{300} phe\u{302}".to_string();
+    assert_eq!(hits(TransactionFilter { query: Some(nfd.clone()), ..Default::default() }), 1);
+    assert_eq!(hits(TransactionFilter { payee: Some(nfd), ..Default::default() }), 1);
+}
+
+#[test]
 fn update_transaction_amount() {
     let mut db = fresh_db("update_txn");
     let acct = accounts::create_account(&mut db, op(), default_account("A")).unwrap();
@@ -968,4 +987,34 @@ fn rejects_linked_refund_kind_conversion_without_altering_row_or_receipt() {
             assert_eq!(conn.query_row("SELECT COUNT(*) FROM operation_receipts WHERE operation_id=?1", [operation.as_str()], |r| r.get::<_, i64>(0)).unwrap(), 0);
         }
     }
+}
+
+fn corrupt(conn: &Connection, sql: &str) {
+    conn.pragma_update(None, "ignore_check_constraints", "ON").unwrap();
+    conn.execute(sql, []).unwrap();
+    conn.pragma_update(None, "ignore_check_constraints", "OFF").unwrap();
+}
+
+#[test]
+fn an_unknown_stored_transaction_kind_is_an_error_not_an_expense() {
+    let mut conn = fresh_db("t7-bogus-kind");
+    let account = accounts::create_account(&mut conn, op(), default_account("A")).unwrap();
+    let id = transactions::create_transaction(&mut conn, op(), default_expense(&account, 100)).unwrap();
+    corrupt(&conn, "UPDATE transactions SET kind = 'bogus'");
+
+    let listed = transactions::list_transactions(&conn, TransactionFilter::default()).unwrap_err();
+    let fetched = transactions::get_transaction(&conn, &id).unwrap_err();
+
+    assert_eq!(listed.code, ErrorCode::DatabaseCorrupt);
+    assert_eq!(fetched.code, ErrorCode::DatabaseCorrupt);
+}
+
+#[test]
+fn an_unknown_stored_account_type_is_an_error_not_checking() {
+    let mut conn = fresh_db("t7-bogus-account-type");
+    let id = accounts::create_account(&mut conn, op(), default_account("A")).unwrap();
+    corrupt(&conn, "UPDATE accounts SET type = 'bogus'");
+
+    assert_eq!(accounts::list_accounts(&conn).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+    assert_eq!(accounts::get_account(&conn, &id).unwrap_err().code, ErrorCode::DatabaseCorrupt);
 }

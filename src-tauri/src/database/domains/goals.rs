@@ -5,7 +5,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{balance, civil_date};
-use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error};
+use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error, unknown_discriminator};
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{GoalStatus, GoalType, GoalWithProgress, OperationId, VelocityStatus};
@@ -55,7 +55,7 @@ fn enrich_goal(conn: &Connection, goal: &GoalWithProgress) -> DbResult<GoalWithP
         0
     };
 
-    let velocity_status = compute_velocity_status(goal, current_amount);
+    let velocity_status = compute_velocity_status(goal, current_amount, &civil_date::today_iso());
 
     Ok(GoalWithProgress {
         id: goal.id.clone(),
@@ -76,27 +76,35 @@ fn enrich_goal(conn: &Connection, goal: &GoalWithProgress) -> DbResult<GoalWithP
     })
 }
 
-/// Compute velocity status for a goal.
-fn compute_velocity_status(goal: &GoalWithProgress, current: i64) -> VelocityStatus {
-    let today = civil_date::today_iso();
-    let target_date = &goal.target_date;
+/// Year and month from the leading `YYYY-MM` of a date or RFC 3339 instant.
+/// String-only so the result never depends on the device time zone.
+fn year_month(date: &str) -> Option<(i64, i64)> {
+    let year = date.get(0..4)?.parse().ok()?;
+    let month = date.get(5..7)?.parse().ok()?;
+    Some((year, month))
+}
 
-    // If target date passed and goal not reached → overdue.
-    if target_date < &today && current < goal.target_amount {
+fn months_between(from: (i64, i64), to: (i64, i64)) -> i64 {
+    (to.0 - from.0) * 12 + (to.1 - from.1)
+}
+
+/// Compute velocity status for a goal.
+fn compute_velocity_status(goal: &GoalWithProgress, current: i64, today: &str) -> VelocityStatus {
+    let target_date = goal.target_date.as_str();
+
+    if target_date < today && current < goal.target_amount {
         return VelocityStatus::Overdue;
     }
 
-    // Parse dates for velocity calculation.
-    let today_parts: Vec<i64> = today.split('-').filter_map(|p| p.parse().ok()).collect();
-    let created_parts: Vec<i64> = goal.created_at.split('-').filter_map(|p| p.parse().ok()).collect();
-    let target_parts: Vec<i64> = target_date.split('-').filter_map(|p| p.parse().ok()).collect();
-
-    if today_parts.len() < 3 || created_parts.len() < 3 || target_parts.len() < 3 {
+    let (Some(today_ym), Some(created_ym), Some(target_ym)) = (
+        year_month(today),
+        year_month(&goal.created_at),
+        year_month(target_date),
+    ) else {
         return VelocityStatus::InsufficientData;
-    }
+    };
 
-    let months_elapsed = (today_parts[0] - created_parts[0]) * 12
-        + (today_parts[1] - created_parts[1]);
+    let months_elapsed = months_between(created_ym, today_ym);
 
     if months_elapsed < 3 {
         return VelocityStatus::InsufficientData;
@@ -105,8 +113,7 @@ fn compute_velocity_status(goal: &GoalWithProgress, current: i64) -> VelocitySta
     let progress_made = current - goal.starting_amount;
     let velocity = progress_made as f64 / months_elapsed as f64;
 
-    let months_remaining = (target_parts[0] - today_parts[0]) * 12
-        + (target_parts[1] - today_parts[1]);
+    let months_remaining = months_between(today_ym, target_ym);
 
     if months_remaining <= 0 {
         return if current >= goal.target_amount {
@@ -137,13 +144,13 @@ fn parse_goal_row(
     Ok(GoalWithProgress {
         id: row.get(0)?,
         name: row.get(1)?,
-        goal_type: parse_goal_type(&type_str).unwrap_or(GoalType::Savings),
+        goal_type: parse_goal_type(&type_str).map_err(|_| unknown_discriminator(2))?,
         target_amount: row.get(3)?,
         target_date: row.get(4)?,
         linked_account_id: row.get(5)?,
         starting_amount: row.get(6)?,
         show_on_dashboard: row.get(7)?,
-        status: parse_goal_status(&status_str).unwrap_or(GoalStatus::Active),
+        status: parse_goal_status(&status_str).map_err(|_| unknown_discriminator(8))?,
         closed_at: row.get(9)?,
         created_at: row.get(10)?,
         updated_at: row.get(11)?,
@@ -426,4 +433,53 @@ pub fn restore_goal(
         Ok(Void {})
     })
     .map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn goal(created_at: &str, target_date: &str) -> GoalWithProgress {
+        GoalWithProgress {
+            id: "g".into(),
+            name: "g".into(),
+            goal_type: GoalType::Savings,
+            target_amount: 12_000_000,
+            target_date: target_date.into(),
+            linked_account_id: None,
+            starting_amount: 0,
+            show_on_dashboard: 1,
+            status: GoalStatus::Active,
+            closed_at: None,
+            created_at: created_at.into(),
+            updated_at: created_at.into(),
+            current_amount: 0,
+            progress_pct: 0,
+            velocity_status: VelocityStatus::InsufficientData,
+        }
+    }
+
+    const TODAY: &str = "2026-12-07";
+
+    #[test]
+    fn velocity_cases_match_browser_adapter() {
+        let created = "2026-06-01T03:00:00Z";
+        let target = "2027-06-30";
+        let cases = [
+            (created, target, 7_000_000, VelocityStatus::Ahead),
+            (created, target, 6_000_000, VelocityStatus::OnTrack),
+            (created, target, 1_000_000, VelocityStatus::Behind),
+            ("2026-10-01T03:00:00Z", target, 7_000_000, VelocityStatus::InsufficientData),
+            ("2026-05-31T23:30:00Z", target, 8_000_000, VelocityStatus::Ahead),
+            (created, "2026-12-06", 1, VelocityStatus::Overdue),
+        ];
+        for (created_at, target_date, current, expected) in cases {
+            let g = goal(created_at, target_date);
+            assert_eq!(
+                compute_velocity_status(&g, current, TODAY),
+                expected,
+                "{created_at} {target_date} {current}"
+            );
+        }
+    }
 }

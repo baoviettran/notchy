@@ -51,4 +51,37 @@ describe('writeOff', () => {
 		// Forgiving 500k of the debt = income (+500k) → −500,000 (I owe less).
 		expect(balance).toBe(-500000);
 	});
+
+	it('rejects a missing account as invalid_input', async () => {
+		await expect(debts.writeOff(db, 'missing', 1000)).rejects.toMatchObject({ code: 'invalid_input' });
+	});
+
+	it('rejects a non-loan account as invalid_input', async () => {
+		const id = await accounts.createAccount(db, { name: 'Checking', type: 'checking', currency: 'VND', initial_balance: 1000000 });
+		const before = await accounts.getBalance(db, id);
+		await expect(debts.writeOff(db, id, 1000)).rejects.toMatchObject({ code: 'invalid_input' });
+		expect(await accounts.getBalance(db, id)).toBe(before);
+	});
+
+	it('rejects an over-cap amount as amount_out_of_range', async () => {
+		const id = await accounts.createAccount(db, { name: 'Loan', type: 'loan_to_person', currency: 'VND', counterparty: 'Bob', initial_balance: 1000000 });
+		await expect(debts.writeOff(db, id, 1_000_000_000_000)).rejects.toMatchObject({ code: 'amount_out_of_range' });
+		await expect(debts.writeOff(db, id, -1_000_000_000_000)).rejects.toMatchObject({ code: 'amount_out_of_range' });
+	});
+
+	it('rejects zero, negative and fractional amounts as invalid_input', async () => {
+		const id = await accounts.createAccount(db, { name: 'Loan', type: 'loan_to_person', currency: 'VND', counterparty: 'Bob', initial_balance: 1000000 });
+		const before = await accounts.getBalance(db, id);
+		for (const amount of [0, -5, 1.5]) {
+			await expect(debts.writeOff(db, id, amount)).rejects.toMatchObject({ code: 'invalid_input' });
+		}
+		expect(await accounts.getBalance(db, id)).toBe(before);
+	});
+
+	it('records an expense row for a loan_to_person write-off', async () => {
+		const id = await accounts.createAccount(db, { name: 'Loan', type: 'loan_to_person', currency: 'VND', counterparty: 'Bob', initial_balance: 1000000 });
+		const txId = await debts.writeOff(db, id, 1000);
+		const rows = await db.query<{ kind: string; amount: number }>(`SELECT kind, amount FROM transactions WHERE id = ?`, [txId]);
+		expect(rows).toEqual([{ kind: 'expense', amount: 1000 }]);
+	});
 });

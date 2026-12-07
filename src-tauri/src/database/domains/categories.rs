@@ -161,7 +161,7 @@ pub fn delete_bucket(
             )
             .map_err(map_sqlite_error)?;
         if tag_count > 0 {
-            return Err(DbError::new(ErrorCode::InvalidInput));
+            return Err(DbError::new(ErrorCode::BucketHasTags));
         }
 
         // Check for active transactions referencing tags in this bucket.
@@ -175,7 +175,7 @@ pub fn delete_bucket(
             )
             .map_err(map_sqlite_error)?;
         if txn_count > 0 {
-            return Err(DbError::new(ErrorCode::InvalidInput));
+            return Err(DbError::new(ErrorCode::BucketHasTransactions));
         }
 
         let now = now_iso_utc();
@@ -322,6 +322,23 @@ pub fn move_tag(
     Ok(info)
 }
 
+fn ensure_deletable_tag(tx: &rusqlite::Transaction, id: &str) -> DbResult<()> {
+    let is_system: Option<i32> = tx
+        .query_row(
+            "SELECT is_system FROM category_tags WHERE id = ?1 AND deleted_at IS NULL",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(map_sqlite_error)?;
+    match is_system {
+        Some(0) => Ok(()),
+        _ => Err(DbError::new(ErrorCode::InvalidInput)),
+    }
+}
+
+// Validation runs inside the idempotent closure so a retry of a committed delete
+// returns the stored receipt instead of failing on the now-deleted tag.
 /// Delete a tag. System tags cannot be deleted.
 ///
 /// - `Some("uncategorise")`: soft-delete only; transactions keep their tag_id.
@@ -332,25 +349,12 @@ pub fn delete_tag(
     id: &str,
     option: &str,
 ) -> DbResult<()> {
-    // Validate tag exists and is not a system tag.
-    let tag_row: Option<(i32,)> = conn
-        .query_row(
-            "SELECT is_system FROM category_tags WHERE id = ?1 AND deleted_at IS NULL",
-            [id],
-            |r| Ok((r.get(0)?,)),
-        )
-        .optional()
-        .map_err(map_sqlite_error)?;
-    let (is_system,) = tag_row.ok_or_else(|| DbError::new(ErrorCode::InvalidInput))?;
-    if is_system == 1 {
-        return Err(DbError::new(ErrorCode::InvalidInput));
-    }
-
     if option == "uncategorise" {
         // Soft-delete only, inside idempotent wrapper.
         #[derive(serde::Serialize, serde::Deserialize)]
         struct Void {}
         run_idempotent(conn, op_id, "delete_tag_uncategorise", &id.to_string(), |tx| {
+            ensure_deletable_tag(tx, id)?;
             let now = now_iso_utc();
             tx.execute(
                 "UPDATE category_tags SET deleted_at = ?1, updated_at = ?2 WHERE id = ?3",
@@ -365,6 +369,7 @@ pub fn delete_tag(
         #[derive(serde::Serialize, serde::Deserialize)]
         struct Void {}
         run_idempotent(conn, op_id, "delete_tag_merge", &(&id.to_string(), merge_target), |tx| {
+            ensure_deletable_tag(tx, id)?;
             let now = now_iso_utc();
             tx.execute(
                 "UPDATE transactions SET tag_id = ?1, updated_at = ?2 WHERE tag_id = ?3 AND deleted_at IS NULL",

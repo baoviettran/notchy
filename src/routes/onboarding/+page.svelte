@@ -16,6 +16,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { profileDraft, isDraftsFrozen, type createEditorDraft } from '$lib/profiles/drafts.svelte';
 	import { ulid } from '$lib/utils/id';
+	import { todayIso } from '$lib/utils/date';
 
 	let step = $state(persistedStep);
 	let locale = $state<Locale>(settings.locale);
@@ -113,7 +114,7 @@
 				type: accountType,
 				currency,
 				initial_balance: balance,
-				initial_balance_date: new Date().toISOString().split('T')[0]
+				initial_balance_date: todayIso()
 			});
 			await settings.completeOnboarding();
 			dbStore.firstRunComplete = true;

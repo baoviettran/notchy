@@ -11,6 +11,7 @@
 	import { profileDraft, isDraftsFrozen, type createEditorDraft } from '$lib/profiles/drafts.svelte';
 	import { ulid } from '$lib/utils/id';
 	import { mapError } from '$lib/utils/errors';
+	import { todayIso } from '$lib/utils/date';
 
 	let { account = null, onclose = () => {} }: { account?: AccountWithBalance | null; onclose?: () => void } = $props();
 
@@ -55,7 +56,7 @@
 					name, type, currency: settings.currency,
 					counterparty: isLoan ? counterparty : null,
 					initial_balance: balance,
-					initial_balance_date: new Date().toISOString().split('T')[0]
+					initial_balance_date: todayIso()
 				});
 				toast.show(m.forms_account_created());
 			}

@@ -50,6 +50,6 @@ test.describe('DatePicker — regression (dbcb436 custom overlay)', () => {
 		await expect(panel2).toBeHidden();
 
 		// Placeholder is back — the value was reset.
-		await expect(modal.getByText('dd/mm/yyyy')).toBeVisible();
+		await expect(modal.getByText('mm/dd/yyyy')).toBeVisible();
 	});
 });

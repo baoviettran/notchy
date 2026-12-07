@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags, params};
 
-use notchy_lib::database::domains::{categories, export, reports};
+use notchy_lib::database::domains::{categories, civil_date, export, reports};
 use notchy_lib::database::migrations::{bootstrap_current, FailurePoint};
 use notchy_lib::database::types::OperationId;
 
@@ -66,48 +66,14 @@ fn make_tx(
 
 /// Get the current year-month as "YYYY-MM".
 fn current_month() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    let days = now.as_secs() / 86_400;
-    let z = days as i64 + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let yr = if m <= 2 { y + 1 } else { y };
-    format!("{yr:04}-{m:02}")
+    months_ago(0)
 }
 
-/// Get month string N months before the current month.
+/// Get month string N months before the current (local) month.
 fn months_ago(n: u32) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    let days = now.as_secs() / 86_400;
-    let z = days as i64 + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let yr = if m <= 2 { y + 1 } else { y };
-
-    let mut cur_m = m as i32;
-    let mut cur_y = yr;
-    for _ in 0..n {
-        cur_m -= 1;
-        if cur_m == 0 {
-            cur_m = 12;
-            cur_y -= 1;
-        }
-    }
-    format!("{cur_y:04}-{cur_m:02}")
+    let (year, month) = civil_date::current_year_month();
+    let index = year * 12 + (month as i32 - 1) - n as i32;
+    format!("{:04}-{:02}", index.div_euclid(12), index.rem_euclid(12) + 1)
 }
 
 /// Create a bucket and tag, returning (bucket_id, tag_id).
@@ -375,6 +341,52 @@ fn stacked_category_series() {
     let lunch = points[0].tags.iter().find(|t| t.tag_id == Some(tag1.clone())).unwrap();
     assert_eq!(lunch.name, "Lunch");
     assert_eq!(lunch.total, 1_000_000);
+}
+
+#[test]
+fn stacked_category_series_orders_by_total_desc_then_tag_id_with_untagged_first() {
+    let mut db = fresh_db("stacked_order");
+    let acc = make_account(&mut db, "Main", "checking");
+    let bucket = categories::create_bucket(&mut db, op(), "Food".to_string(), 1).unwrap();
+    for id in ["tag_a", "tag_b", "tag_c"] {
+        db.execute(
+            "INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at)
+             VALUES (?1, ?2, ?1, 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+            params![id, bucket],
+        )
+        .unwrap();
+    }
+
+    let m0 = current_month();
+    make_tx(&mut db, "expense", 100, &format!("{m0}-05"), &acc, Some("tag_a"));
+    make_tx(&mut db, "expense", 300, &format!("{m0}-05"), &acc, Some("tag_c"));
+    make_tx(&mut db, "expense", 300, &format!("{m0}-05"), &acc, Some("tag_b"));
+    make_tx(&mut db, "expense", 50, &format!("{m0}-05"), &acc, None);
+
+    let points = reports::get_stacked_category_series(&db, 1, false).unwrap();
+    let ids: Vec<Option<&str>> = points[0].tags.iter().map(|t| t.tag_id.as_deref()).collect();
+    assert_eq!(ids, vec![Some("tag_b"), Some("tag_c"), Some("tag_a"), None]);
+}
+
+#[test]
+fn stacked_category_series_puts_untagged_first_when_total_ties_a_tag() {
+    let mut db = fresh_db("stacked_null_tie");
+    let acc = make_account(&mut db, "Main", "checking");
+    let bucket = categories::create_bucket(&mut db, op(), "Food".to_string(), 1).unwrap();
+    db.execute(
+        "INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at)
+         VALUES ('tag_a', ?1, 'tag_a', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        params![bucket],
+    )
+    .unwrap();
+
+    let m0 = current_month();
+    make_tx(&mut db, "expense", 200, &format!("{m0}-05"), &acc, Some("tag_a"));
+    make_tx(&mut db, "expense", 200, &format!("{m0}-05"), &acc, None);
+
+    let points = reports::get_stacked_category_series(&db, 1, false).unwrap();
+    let ids: Vec<Option<&str>> = points[0].tags.iter().map(|t| t.tag_id.as_deref()).collect();
+    assert_eq!(ids, vec![None, Some("tag_a")]);
 }
 
 #[test]

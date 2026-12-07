@@ -4,6 +4,7 @@ import { runMigrations } from '$lib/db/migrations/runner';
 import { migrations } from '$lib/db/migrations/index';
 import * as repo from '$lib/db/repos/accounts';
 import type { DatabaseService } from '$lib/db';
+import { todayIso } from '$lib/utils/date';
 
 let db: DatabaseService;
 
@@ -69,7 +70,7 @@ describe('getBalance', () => {
 	it('computes balance from income and expense', async () => {
 		const id = await repo.createAccount(db, { name: 'Test', type: 'checking', currency: 'VND' });
 		const now = new Date().toISOString();
-		const today = now.split('T')[0];
+		const today = todayIso();
 
 		await db.execute(
 			`INSERT INTO transactions (id, kind, date, amount, account_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -100,7 +101,7 @@ describe('getBalance', () => {
 	it('excludes soft-deleted transactions', async () => {
 		const id = await repo.createAccount(db, { name: 'Test', type: 'checking', currency: 'VND' });
 		const now = new Date().toISOString();
-		const today = now.split('T')[0];
+		const today = todayIso();
 
 		await db.execute(
 			`INSERT INTO transactions (id, kind, date, amount, account_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -115,7 +116,7 @@ describe('getBalance', () => {
 		const sourceId = await repo.createAccount(db, { name: 'Source', type: 'checking', currency: 'VND', initial_balance: 1000000 });
 		const destId = await repo.createAccount(db, { name: 'Dest', type: 'savings', currency: 'VND' });
 		const now = new Date().toISOString();
-		const today = now.split('T')[0];
+		const today = todayIso();
 
 		// Create a transfer (single-row model)
 		await db.execute(

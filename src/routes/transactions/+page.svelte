@@ -8,7 +8,7 @@
 	import { getDb } from '$lib/db';
 	import { formatCurrency } from '$lib/utils/currency';
 	import Money from '$lib/components/reports/Money.svelte';
-	import { formatDateRelative } from '$lib/utils/date';
+	import { formatDateRelative, todayIso } from '$lib/utils/date';
 	import { labelFor } from '$lib/utils/tx-kind';
 	import * as m from '$lib/paraglide/messages';
 	import EmptyState from '$lib/components/primitives/EmptyState.svelte';
@@ -65,7 +65,7 @@
 	let highlightedId = $state<string | null>(null);
 	let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
-	const today = new Date().toISOString().split('T')[0];
+	const today = todayIso();
 
 	// The store holds PAGE_SIZE+1 rows so we can detect a next page; the visible
 	// list is the first PAGE_SIZE. Never mutate `transactions.items` — it's a
@@ -158,19 +158,9 @@
 		// dialog never re-propagates.
 		showDeleteConfirm = false;
 		pendingDeleteTx = null;
-		await transactions.delete(id);
+		await transactions.delete(id, { onRestored: loadPage });
 		selected = selected.filter((sid) => sid !== id);
 		await loadPage();
-		toast.show(m.transactions_deleted_toast(), {
-			action: m.transactions_undo(),
-			duration: 5000,
-			onaction: async () => {
-				const db = getDb();
-				await db.transactions.restore(id);
-				await loadPage();
-				toast.show(m.transactions_restored_toast());
-			}
-		});
 	}
 
 	async function doDuplicate(tx: Transaction) {

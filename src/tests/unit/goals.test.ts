@@ -5,6 +5,7 @@ import { migrations } from '$lib/db/migrations/index';
 import * as goals from '$lib/db/repos/goals';
 import * as accounts from '$lib/db/repos/accounts';
 import type { DatabaseService } from '$lib/db';
+import { computeVelocityStatus, type Goal } from '$lib/db/browser/repos/goals';
 
 let db: DatabaseService;
 
@@ -124,5 +125,25 @@ describe('listGoals', () => {
 		await goals.createGoal(db, { name: 'B', type: 'net_worth', target_amount: 50000000, target_date: '2028-01-01', starting_amount: 0 });
 		const list = await goals.listGoals(db);
 		expect(list).toHaveLength(2);
+	});
+});
+
+describe('computeVelocityStatus', () => {
+	const base: Goal = {
+		id: 'g', name: 'g', type: 'savings', target_amount: 12_000_000, starting_amount: 0,
+		target_date: '2027-06-30', linked_account_id: null, show_on_dashboard: 1, status: 'active',
+		closed_at: null, created_at: '2026-06-01T03:00:00Z', updated_at: '2026-06-01T03:00:00Z'
+	};
+	const today = '2026-12-07';
+
+	it.each([
+		['ahead', {}, 7_000_000],
+		['on_track', {}, 6_000_000],
+		['behind', {}, 1_000_000],
+		['insufficient_data', { created_at: '2026-10-01T03:00:00Z' }, 7_000_000],
+		['ahead', { created_at: '2026-05-31T23:30:00Z' }, 8_000_000],
+		['overdue', { target_date: '2026-12-06' }, 1]
+	])('returns %s', (expected, override, current) => {
+		expect(computeVelocityStatus({ ...base, ...override }, current as number, today)).toBe(expected);
 	});
 });

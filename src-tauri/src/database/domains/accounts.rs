@@ -5,7 +5,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::database::error::{
-    DbError, DbResult, ErrorCode, MetaKey, map_sqlite_error, validate_money,
+    DbError, DbResult, ErrorCode, MetaKey, map_sqlite_error, unknown_discriminator, validate_money,
 };
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
@@ -27,7 +27,7 @@ fn row_to_account(row: &rusqlite::Row<'_>) -> rusqlite::Result<AccountWithBalanc
         "credit_card" => AccountType::CreditCard,
         "loan_to_person" => AccountType::LoanToPerson,
         "loan_from_person" => AccountType::LoanFromPerson,
-        _ => AccountType::Checking, // unreachable for valid data
+        _ => return Err(unknown_discriminator(2)),
     };
     Ok(AccountWithBalance {
         id: row.get(0)?,
@@ -152,7 +152,7 @@ pub fn get_account(conn: &Connection, id: &str) -> DbResult<Option<AccountWithBa
             "credit_card" => AccountType::CreditCard,
             "loan_to_person" => AccountType::LoanToPerson,
             "loan_from_person" => AccountType::LoanFromPerson,
-            _ => AccountType::Checking,
+            _ => return Err(unknown_discriminator(2)),
         };
         Ok(AccountWithBalance {
             id: row.get(0)?,
@@ -234,7 +234,7 @@ pub fn create_account(
                 let date = input
                     .initial_balance_date
                     .clone()
-                    .unwrap_or_else(|| now[..10].to_string());
+                    .unwrap_or_else(today_iso);
                 let kind = if input.account_type.is_liability() {
                     "expense"
                 } else {

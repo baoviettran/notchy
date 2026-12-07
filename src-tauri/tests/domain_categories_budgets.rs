@@ -100,7 +100,33 @@ fn delete_bucket_with_tags_rejected() {
     let bucket_id = create_test_bucket(&mut db, "Bucket");
     create_test_tag(&mut db, "Tag", &bucket_id);
     let result = categories::delete_bucket(&mut db, op(), &bucket_id);
-    assert!(result.is_err());
+    assert_eq!(result.unwrap_err().code, ErrorCode::BucketHasTags);
+}
+
+#[test]
+fn delete_bucket_with_live_transactions_rejected() {
+    let mut db = fresh_db("bucket_delete_txns");
+    let bucket_id = create_test_bucket(&mut db, "Bucket");
+    let tag_id = create_test_tag(&mut db, "Tag", &bucket_id);
+    db.execute(
+        "INSERT INTO accounts (id, name, type, currency, created_at, updated_at)
+         VALUES ('acc_1', 'Cash', 'cash', 'VND', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO transactions (id, kind, date, amount, account_id, tag_id, created_at, updated_at)
+         VALUES ('txn_1', 'expense', '2026-01-01', 100, 'acc_1', ?1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        [&tag_id],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE category_tags SET deleted_at = '2026-01-02T00:00:00.000Z' WHERE id = ?1",
+        [&tag_id],
+    )
+    .unwrap();
+    let result = categories::delete_bucket(&mut db, op(), &bucket_id);
+    assert_eq!(result.unwrap_err().code, ErrorCode::BucketHasTransactions);
 }
 
 #[test]
@@ -244,6 +270,56 @@ fn delete_tag_merge_repoints_transactions() {
     let source_tags = categories::list_tags(&db, Some(&bucket)).unwrap();
     assert_eq!(source_tags.len(), 1);
     assert_eq!(source_tags[0].id, target);
+}
+
+#[test]
+fn delete_tag_uncategorise_replay_with_same_op_succeeds() {
+    let mut db = fresh_db("tag_uncat_replay");
+    let bucket = create_test_bucket(&mut db, "B");
+    let tag_id = create_test_tag(&mut db, "T", &bucket);
+    let same_op = op();
+    categories::delete_tag(&mut db, same_op.clone(), &tag_id, "uncategorise").unwrap();
+    categories::delete_tag(&mut db, same_op, &tag_id, "uncategorise").unwrap();
+
+    let err = categories::delete_tag(&mut db, op(), &tag_id, "uncategorise").unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidInput);
+}
+
+#[test]
+fn delete_tag_merge_replay_with_same_op_succeeds_without_reapplying() {
+    let mut db = fresh_db("tag_merge_replay");
+    let bucket = create_test_bucket(&mut db, "B");
+    let source = create_test_tag(&mut db, "Source", &bucket);
+    let target = create_test_tag(&mut db, "Target", &bucket);
+    let same_op = op();
+    categories::delete_tag(&mut db, same_op.clone(), &source, &target).unwrap();
+    let target_updated_at = |db: &Connection| -> String {
+        db.query_row("SELECT updated_at FROM category_tags WHERE id = ?1", [&target], |r| r.get(0))
+            .unwrap()
+    };
+    let before = target_updated_at(&db);
+    let deleted_at = |db: &Connection| -> Option<String> {
+        db.query_row("SELECT deleted_at FROM category_tags WHERE id = ?1", [&source], |r| r.get(0))
+            .unwrap()
+    };
+    let deleted_before = deleted_at(&db);
+
+    categories::delete_tag(&mut db, same_op, &source, &target).unwrap();
+
+    assert_eq!(target_updated_at(&db), before);
+    assert_eq!(deleted_at(&db), deleted_before);
+    let err = categories::delete_tag(&mut db, op(), &source, &target).unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidInput);
+}
+
+#[test]
+fn delete_tag_rejects_system_tag() {
+    let mut db = fresh_db("tag_system");
+    let system_id: String = db
+        .query_row("SELECT id FROM category_tags WHERE is_system = 1 LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let err = categories::delete_tag(&mut db, op(), &system_id, "uncategorise").unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidInput);
 }
 
 // ---------------------------------------------------------------------------

@@ -133,7 +133,7 @@ pub fn write_off(
 
 
         let now = now_iso_utc();
-        let today = &now[..10];
+        let today = &civil_date::today_iso();
         let id = OperationId::generate().as_str().to_string();
         tx.execute(
             "INSERT INTO transactions \

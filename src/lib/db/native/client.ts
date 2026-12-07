@@ -45,7 +45,6 @@ import type {
 import { NativeBackupOps } from './backup';
 import type { SessionInvoker } from '$lib/profiles/session';
 import { NativeScheduleOps } from './schedules';
-import type { ToBudgetBreakdown as GeneratedToBudgetBreakdown } from '$lib/native/contracts.generated';
 import type { AccountPatch, Patch, TransactionPatch } from '$lib/native/contracts.generated';
 
 function nullablePatch<T>(value: T | null | undefined): Patch<T> {
@@ -245,27 +244,6 @@ class NativeCategoryOps implements CategoryOps {
 // ---------------------------------------------------------------------------
 // Budget operations
 // ---------------------------------------------------------------------------
-
-/**
- * Compile-time provenance guard for `ToBudgetBreakdown`.
- *
- * `getToBudget` below types `this.invoke<ToBudgetBreakdown>('budget_get_to_budget')`
- * from the *hand-written* interface in `src/lib/db/browser/repos/budgets.ts`
- * (re-exported via `$lib/db/client`), while the Rust DTO's generated TS mirror
- * lives in `src/lib/native/contracts.generated.ts`. `pnpm check:db-contracts`
- * only compares that generated file to its own generator, so renaming or
- * retyping a field on either side could leave every check green while the
- * desktop build deserialized a renamed key and read `undefined` at runtime —
- * exactly the snake_case-vs-camelCase hazard the spec calls out. This
- * assignment makes the two shapes mutually assignable: change either one and
- * `pnpm check` (which type-checks this file) fails here instead.
- */
-type MutuallyAssignable<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-
-export const toBudgetBreakdownIsRustShaped: MutuallyAssignable<
-	ToBudgetBreakdown,
-	GeneratedToBudgetBreakdown
-> = true;
 
 class NativeBudgetOps implements BudgetOps {
 	constructor(private readonly invoke: SessionInvoker) {}

@@ -12,6 +12,7 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { rules } from '$lib/stores/rules.svelte';
 	import { formatCurrency } from '$lib/utils/currency';
+	import { todayIso } from '$lib/utils/date';
 	import { onMount, onDestroy } from 'svelte';
 	import type { Transaction, TransactionKind } from '$lib/db/repos/transactions';
 	import * as m from '$lib/paraglide/messages';
@@ -103,7 +104,7 @@
 	let tagId = $state(existing?.tag_id ?? '');
 	let accountId = $state(existing?.account_id ?? '');
 	let payee = $state(existing?.payee ?? '');
-	let date = $state(existing?.date ?? new Date().toISOString().split('T')[0]);
+	let date = $state(existing?.date ?? todayIso());
 	let description = $state(existing?.description ?? '');
 	let transferAccountId = $state(existing?.transfer_account_id ?? '');
 	let refundOfId = $state(existing?.refund_of_id ?? '');
@@ -180,8 +181,14 @@
 
 	let suggestedTag = $derived(rules.matchTag(payee));
 
+	// A suggestion fills the tag once per payee: any tag already held for a payee
+	// (suggested, picked, loaded) counts as that moment, so clearing it sticks.
+	let appliedSuggestionFor = $state<string | null>(existing ? (existing.payee ?? '') : null);
+
 	$effect(() => {
-		if (suggestedTag && !tagId) {
+		if (tagId) {
+			appliedSuggestionFor = payee;
+		} else if (suggestedTag && payee !== appliedSuggestionFor) {
 			tagId = suggestedTag;
 		}
 	});
@@ -194,7 +201,6 @@
 		onclose();
 	}
 
-	const today = new Date().toISOString().split('T')[0];
 
 	/** Current form fields as a durable draft payload; the amount stays raw text. */
 	function buildPayload(): DraftPayloadV1 {
@@ -361,7 +367,7 @@
 		} else if (!existing) {
 			// Field defaults for a fresh capture; a blank surface never persists.
 			accountId = accountId || (session.lastUsedAccountId ?? accounts.items[0]?.id ?? '');
-			date = date || session.lastEnteredDate || new Date().toISOString().split('T')[0];
+			date = date || session.lastEnteredDate || todayIso();
 		}
 
 		if (resumed) {
@@ -394,10 +400,11 @@
 		amount = payload.amount;
 		tagId = payload.tagId;
 		payee = payload.payee;
+		appliedSuggestionFor = payload.payee;
 		description = payload.description;
 		transferAccountId = payload.transferAccountId;
 		refundOfId = payload.refundOfId;
-		date = payload.date || session.lastEnteredDate || new Date().toISOString().split('T')[0];
+		date = payload.date || session.lastEnteredDate || todayIso();
 		accountId = payload.accountId || (session.lastUsedAccountId ?? accounts.items[0]?.id ?? '');
 		baseContext = { mode: payload.mode, transactionId: payload.transactionId, baseTransaction: payload.baseTransaction };
 		showAdvancedKinds = !['expense', 'income'].includes(payload.kind);
@@ -501,10 +508,11 @@
 		amount = '';
 		tagId = '';
 		payee = '';
+		appliedSuggestionFor = null;
 		description = '';
 		transferAccountId = '';
 		accountId = session.lastUsedAccountId ?? accounts.items[0]?.id ?? '';
-		date = session.lastEnteredDate ?? new Date().toISOString().split('T')[0];
+		date = session.lastEnteredDate ?? todayIso();
 		baseContext = { mode: 'new', transactionId: null, baseTransaction: null };
 		if (current) await current.dispose();
 		reinterpret = false;

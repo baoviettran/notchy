@@ -117,6 +117,28 @@ describe('DatePicker', () => {
 		expect(screen.queryByRole('dialog', { name: 'Date picker' })).not.toBeInTheDocument();
 	});
 
+	it('marks today by the local calendar day, not the UTC day', async () => {
+		const previousTz = process.env.TZ;
+		process.env.TZ = 'Asia/Ho_Chi_Minh';
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-06T17:30:00Z')); // 00:30 on 7 Dec local
+		try {
+			render(DatePickerBindProbe, { label: 'Target date' });
+			await fireEvent.click(screen.getByLabelText('Target date'));
+
+			const markers = screen
+				.getAllByRole('gridcell')
+				.map((c) => c.querySelector('button[aria-current="date"]'))
+				.filter((b) => b !== null);
+			expect(markers).toHaveLength(1);
+			expect(markers[0]?.textContent?.trim()).toBe('7');
+		} finally {
+			vi.useRealTimers();
+			if (previousTz === undefined) delete process.env.TZ;
+			else process.env.TZ = previousTz;
+		}
+	});
+
 	it('clears an existing value via the Clear action', async () => {
 		render(DatePickerBindProbe, { label: 'Target date', initial: '2026-07-15' });
 		await fireEvent.click(screen.getByLabelText('Target date'));
@@ -129,7 +151,23 @@ describe('DatePicker', () => {
 		render(DatePickerBindProbe, { label: 'Target date', initial: '2026-07-15' });
 		// en-US → mm/dd/yyyy.
 		expect(screen.getByText('07/15/2026')).toBeInTheDocument();
+		expect(screen.queryByText('mm/dd/yyyy')).not.toBeInTheDocument();
+	});
+
+	it('shows the en format hint under en', () => {
+		render(DatePickerBindProbe, { label: 'Target date' });
+		expect(screen.getByText('mm/dd/yyyy')).toBeInTheDocument();
 		expect(screen.queryByText('dd/mm/yyyy')).not.toBeInTheDocument();
+	});
+
+	it('localises the format hint and weekday headers under vi', async () => {
+		lang.tag = 'vi';
+		render(DatePickerBindProbe, { label: 'Ngày' });
+		expect(screen.getByText('dd/mm/yyyy')).toBeInTheDocument();
+		await fireEvent.click(screen.getByLabelText('Ngày'));
+		const monday = new Intl.DateTimeFormat('vi-VN', { weekday: 'narrow', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1));
+		expect(screen.queryByText('Mo')).not.toBeInTheDocument();
+		expect(screen.getAllByText(monday).length).toBeGreaterThan(0);
 	});
 
 	it('disabled field neither formats nor opens', async () => {

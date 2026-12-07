@@ -5,6 +5,7 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { formatCurrency } from '$lib/utils/currency';
+	import { todayIso } from '$lib/utils/date';
 	import Money from '$lib/components/reports/Money.svelte';
 	import Skeleton from '$lib/components/primitives/Skeleton.svelte';
 	import type { FrequentTx } from '$lib/db/client';
@@ -33,7 +34,7 @@
 
 	onMount(() => {
 		const db = getDb();
-		const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
+		const thirtyDaysAgo = todayIso(new Date(Date.now() - 30 * 86_400_000));
 		db.transactions.getFrequent(thirtyDaysAgo)
 			.then((rows) => (items = rows))
 			.catch(() => (loadFailed = true))
@@ -65,7 +66,7 @@
 		try {
 			const newId = await transactions.create({
 				kind: item.kind as any,
-				date: new Date().toISOString().split('T')[0],
+				date: todayIso(),
 				amount: item.amount,
 				account_id: item.account_id,
 				tag_id: item.tag_id ?? undefined

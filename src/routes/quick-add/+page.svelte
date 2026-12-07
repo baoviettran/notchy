@@ -16,6 +16,7 @@
 	import { parseQuickInput } from '$lib/utils/quick_parse';
 	import type { Locale } from '$lib/utils/number_parse';
 	import { formatCurrency, formatCurrencyCompact } from '$lib/utils/currency';
+	import { todayIso } from '$lib/utils/date';
 	import { AppError } from '$lib/errors';
 	import { mapError } from '$lib/utils/errors';
 	import { savePauseMs } from '$lib/utils/motion';
@@ -53,7 +54,7 @@
 	let lastQuickText: string | null = null;
 
 	function today(): string {
-		return new Date().toISOString().slice(0, 10);
+		return todayIso();
 	}
 
 	function blankPayload(): DraftPayloadV1 {
@@ -445,7 +446,7 @@
 	<header class="top">
 		<span class="mark" class:animate-flash={justSaved} aria-hidden="true">▮</span>
 		<span class="profile-name" title={profileName}>{profileName}</span>
-		<span class="esc" role="img" aria-label="Escape key">ESC</span>
+		<span class="esc" role="img" aria-label={m.quick_add_escape_key_label()}>ESC</span>
 	</header>
 
 	<input
@@ -515,7 +516,7 @@
 	{/if}
 </div>
 
-<style>
+<style lang="postcss">
 	.tape {
 		background: var(--tape);
 		color: var(--ledger);

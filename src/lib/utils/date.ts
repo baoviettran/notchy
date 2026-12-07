@@ -8,11 +8,13 @@ import * as m from '$lib/paraglide/messages';
  */
 export function formatDate(isoDate: string, locale: Locale): string {
 	const localeTag = locale === 'vi' ? 'vi-VN' : 'en-US';
+	const [year, month, day] = isoDate.slice(0, 10).split('-').map(Number);
 	return new Intl.DateTimeFormat(localeTag, {
 		year: 'numeric',
 		month: '2-digit',
-		day: '2-digit'
-	}).format(new Date(isoDate));
+		day: '2-digit',
+		timeZone: 'UTC'
+	}).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 /**
@@ -24,7 +26,8 @@ export function formatMonth(ym: string, locale: Locale): string {
 	const [year, month] = ym.split('-').map(Number);
 	return new Intl.DateTimeFormat(localeTag, {
 		month: 'long',
-		year: 'numeric'
+		year: 'numeric',
+		timeZone: 'UTC'
 	}).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
@@ -36,14 +39,15 @@ export function formatMonthShort(ym: string, locale: Locale): string {
 	const [year, month] = ym.split('-').map(Number);
 	return new Intl.DateTimeFormat(localeTag, {
 		month: 'short',
-		year: 'numeric'
+		year: 'numeric',
+		timeZone: 'UTC'
 	}).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-/** Today as `YYYY-MM-DD` in UTC. Takes its instant as an argument so callers
- *  (and tests) own the clock; the posting engine never reads it itself. */
+/** Today as a local `YYYY-MM-DD` key. Takes its instant as an argument so
+ *  callers (and tests) own the clock; the posting engine never reads it itself. */
 export function todayIso(at: Date = new Date()): string {
-	return at.toISOString().slice(0, 10);
+	return localDateKey(at);
 }
 
 /**
@@ -56,6 +60,11 @@ function localDateKey(d: Date): string {
 	const m = String(d.getMonth() + 1).padStart(2, '0');
 	const day = String(d.getDate()).padStart(2, '0');
 	return `${y}-${m}-${day}`;
+}
+
+/** The local calendar month of `at` as a `YYYY-MM` key (budgets, forecasts). */
+export function localMonthKey(at: Date = new Date()): string {
+	return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /**

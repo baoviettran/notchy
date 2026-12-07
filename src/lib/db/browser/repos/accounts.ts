@@ -1,5 +1,6 @@
 import type { DatabaseService } from '../service';
 import { ulid } from '../../../utils/id';
+import { todayIso } from '../../../utils/date';
 import { AppError } from '../../../errors';
 
 export type AccountType = 'checking' | 'savings' | 'cash' | 'credit_card' | 'loan_to_person' | 'loan_from_person';
@@ -45,7 +46,7 @@ export function isLoanType(type: AccountType): boolean {
 }
 
 export async function listAccounts(db: DatabaseService): Promise<AccountWithBalance[]> {
-	const today = new Date().toISOString().split('T')[0];
+	const today = todayIso();
 	// UNION ALL to collect all balance-impacting rows per account, then aggregate once.
 	// This scans the transactions table a single time instead of using a correlated subquery per account.
 	const rows = await db.query<Account & { balance: number | null }>(`
@@ -96,7 +97,7 @@ export async function getAccount(db: DatabaseService, id: string): Promise<Accou
 }
 
 export async function getBalance(db: DatabaseService, accountId: string): Promise<number> {
-	const today = new Date().toISOString().split('T')[0];
+	const today = todayIso();
 	const rows = await db.query<{ total: number | null }>(
 		`SELECT
 			COALESCE(SUM(CASE
@@ -163,7 +164,7 @@ export async function createAccount(db: DatabaseService, input: NewAccount): Pro
 		// -amount for expenses). Asset accounts use a positive adjustment.
 		if (input.initial_balance && input.initial_balance !== 0) {
 			const txId = ulid();
-			const date = input.initial_balance_date ?? now.split('T')[0];
+			const date = input.initial_balance_date ?? todayIso();
 			const kind = LIABILITY_TYPES.includes(input.type) ? 'expense' : 'adjustment';
 			await tx.execute(
 				`INSERT INTO transactions (id, kind, date, amount, account_id, tag_id, created_at, updated_at)

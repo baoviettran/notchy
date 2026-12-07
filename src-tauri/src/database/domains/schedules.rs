@@ -6,7 +6,7 @@
 
 use rusqlite::{params, Connection, Row};
 
-use crate::database::error::{map_sqlite_error, DbError, DbResult, ErrorCode};
+use crate::database::error::{map_sqlite_error, unknown_discriminator, DbError, DbResult, ErrorCode};
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{
@@ -22,17 +22,6 @@ const SCHEDULE_COLUMNS: &str = "id, name, kind, amount, account_id, transfer_acc
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// The `kind` column is a CHECK-constrained discriminator, so an unknown value
-/// is a corrupt row rather than a user error — `DatabaseCorrupt` matches what
-/// `map_sqlite_error` would produce for the same damage elsewhere.
-fn unknown_discriminator(column: usize) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(
-        column,
-        rusqlite::types::Type::Text,
-        Box::new(ErrorCode::DatabaseCorrupt),
-    )
-}
 
 /// Row mapper: positional columns from [`SCHEDULE_COLUMNS`].
 fn row_to_schedule(row: &Row<'_>) -> rusqlite::Result<Schedule> {

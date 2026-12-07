@@ -13,6 +13,7 @@
 	import { profiles } from '$lib/stores/profiles.svelte';
 	import { profileDialog } from '$lib/components/profiles/controller.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { todayIso } from '$lib/utils/date';
 
 	let busy = $state(false);
 
@@ -115,7 +116,7 @@
 		try {
 			busy = true;
 			const path = await save({
-				defaultPath: `notchy-${new Date().toISOString().split('T')[0]}.sqlite`,
+				defaultPath: `notchy-${todayIso()}.sqlite`,
 				filters: [{ name: 'SQLite Database', extensions: ['sqlite', 'db'] }]
 			});
 			if (!path) return;

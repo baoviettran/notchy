@@ -6,6 +6,7 @@ import * as reports from '$lib/db/repos/reports';
 import * as catRepo from '$lib/db/repos/categories';
 import type { DatabaseService } from '$lib/db';
 import { ulid } from '$lib/utils/id';
+import { todayIso } from '$lib/utils/date';
 
 let db: DatabaseService;
 const NOW = new Date().toISOString();
@@ -91,7 +92,7 @@ describe('getNetWorthSeries', () => {
 		return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-15`;
 	}
 
-	it('returns cumulative net worth over N months (most recent first)', async () => {
+	it('returns cumulative net worth over N months (oldest first, like native)', async () => {
 		const now = new Date();
 		const twoMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 2, 15);
 		const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, 15);
@@ -107,11 +108,10 @@ describe('getNetWorthSeries', () => {
 
 		const series = await reports.getNetWorthSeries(db, 3);
 		expect(series).toHaveLength(3);
-		// Most recent first
-		expect(series[0].month).toBe(fmtMonth(now));
-		expect(series[2].month).toBe(fmtMonth(twoMonthsAgo));
+		expect(series[0].month).toBe(fmtMonth(twoMonthsAgo));
+		expect(series[2].month).toBe(fmtMonth(now));
 		// Cumulative: latest month should have all income
-		expect(series[0].netWorth).toBe(8000000);
+		expect(series[2].netWorth).toBe(8000000);
 	});
 
 	it('transfer between own accounts is flat (net-neutral)', async () => {
@@ -143,7 +143,7 @@ describe('getNetWorthSeries', () => {
 		expect(series[0].netWorth).toBe(0);
 	});
 
-	it('includes archived accounts', async () => {
+	it('excludes soft-deleted accounts, matching the native query', async () => {
 		const now = new Date();
 		await db.execute(
 			`INSERT INTO accounts (id, name, type, currency, created_at, updated_at, deleted_at) VALUES ('acc_archived', 'Old Account', 'checking', 'VND', ?, ?, ?)`,
@@ -156,7 +156,7 @@ describe('getNetWorthSeries', () => {
 
 		const series = await reports.getNetWorthSeries(db, 1);
 		expect(series).toHaveLength(1);
-		expect(series[0].netWorth).toBe(2000000);
+		expect(series[0].netWorth).toBe(0);
 	});
 
 	it('returns negative net worth when liabilities exceed assets', async () => {
@@ -173,6 +173,34 @@ describe('getNetWorthSeries', () => {
 		const series = await reports.getNetWorthSeries(db, 1);
 		expect(series).toHaveLength(1);
 		expect(series[0].netWorth).toBe(-3000000);
+	});
+
+	it('counts only live accounts, like the native query, in one query per month', async () => {
+		const now = new Date();
+		const prev = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+		const date = midOfMonth(prev);
+		for (const [id, deleted] of [['L2', null], ['D', NOW]]) {
+			await db.execute(
+				`INSERT INTO accounts (id, name, type, currency, created_at, updated_at, deleted_at) VALUES (?, ?, 'checking', 'VND', ?, ?, ?)`,
+				[id, id, NOW, NOW, deleted]
+			);
+		}
+		const insert = (kind: string, amount: number, account: string, transferTo: string | null) =>
+			db.execute(
+				`INSERT INTO transactions (id, kind, date, amount, account_id, transfer_account_id, transfer_pair_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				[ulid(), kind, date, amount, account, transferTo, transferTo ? ulid() : null, NOW, NOW]
+			);
+		await insert('income', 1_000_000, 'acc1', null);
+		await insert('transfer', 200_000, 'acc1', 'L2');
+		await insert('transfer', 300_000, 'acc1', 'D');
+		await insert('expense', 50_000, 'D', null);
+
+		const querySpy = vi.spyOn(db, 'query');
+		const series = await reports.getNetWorthSeries(db, 3);
+
+		const previous = series.find((p) => p.month === fmtMonth(prev));
+		expect(previous?.netWorth).toBe(700_000);
+		expect(querySpy.mock.calls.length).toBeLessThanOrEqual(3);
 	});
 
 	it('returns all zeros for empty database', async () => {
@@ -203,7 +231,7 @@ describe('getCategoryTrend', () => {
 		return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 	}
 
-	it('returns per-month expense sum for one tag (most recent first)', async () => {
+	it('returns per-month expense sum for one tag (oldest first, like native)', async () => {
 		const tagId = await catRepo.createTag(db, 'Food', 'bucket_essentials');
 		const now = new Date();
 		const currentMonth = fmtMonth(now);
@@ -330,6 +358,38 @@ describe('getStackedCategorySeries', () => {
 		const uncategorised = series[0].tags.find((t) => t.tagId === null);
 		expect(uncategorised?.name).toBe('Uncategorised');
 		expect(uncategorised?.total).toBe(2000000);
+	});
+
+	it('orders tags by total desc, then tag id asc with untagged first', async () => {
+		const bucketId = await catRepo.createBucket(db, 'Food');
+		for (const id of ['tag_a', 'tag_b', 'tag_c']) {
+			await db.execute(
+				`INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)`,
+				[id, bucketId, id, NOW, NOW]
+			);
+		}
+		const date = `${todayIso().slice(0, 7)}-05`;
+		await seedTx('expense', 100, date, 'tag_a');
+		await seedTx('expense', 300, date, 'tag_c');
+		await seedTx('expense', 300, date, 'tag_b');
+		await seedTx('expense', 50, date);
+
+		const series = await reports.getStackedCategorySeries(db, 1);
+		expect(series[0].tags.map((t) => t.tagId)).toEqual(['tag_b', 'tag_c', 'tag_a', null]);
+	});
+
+	it('puts the untagged slice first when its total ties a tag', async () => {
+		const bucketId = await catRepo.createBucket(db, 'Food');
+		await db.execute(
+			`INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)`,
+			['tag_a', bucketId, 'tag_a', NOW, NOW]
+		);
+		const date = `${todayIso().slice(0, 7)}-05`;
+		await seedTx('expense', 200, date, 'tag_a');
+		await seedTx('expense', 200, date);
+
+		const series = await reports.getStackedCategorySeries(db, 1);
+		expect(series[0].tags.map((t) => t.tagId)).toEqual([null, 'tag_a']);
 	});
 
 	it('returns empty tag arrays for empty database', async () => {

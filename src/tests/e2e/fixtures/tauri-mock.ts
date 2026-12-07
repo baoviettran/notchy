@@ -108,6 +108,11 @@ const profilePath = (id) => APP_DATA_DIR + '/profiles/' + id + '/notchy.db';
 function isLivePath(p) {
 	return p === LIVE_PATH || p === LIVE_DB_PATH || p === activeDbPath;
 }
+// Calendar dates come from the local clock, matching the app's todayIso().
+function localToday() {
+	const n = new Date();
+	return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+}
 const GLUE_B64 = ${JSON.stringify(glueB64)};
 const WASM_B64 = ${JSON.stringify(WASM_B64)};
 const FIXTURE_V004_B64 = ${fixtureV004B64 === null ? 'null' : JSON.stringify(fixtureV004B64)};
@@ -948,7 +953,7 @@ window.__TAURI_INTERNALS__ = {
 		}
 		if (cmd === 'account_list') {
 			const db = await loadDb(activeDbPath, SQL_JS);
-			const today = new Date().toISOString().slice(0, 10);
+			const today = localToday();
 			const rows = select(db, "SELECT a.id, a.name, a.type, a.counterparty, a.currency, a.archived, a.created_at, a.updated_at, COALESCE((SELECT SUM(CASE WHEN kind='income' THEN amount WHEN kind='adjustment' THEN amount WHEN kind='refund' THEN amount WHEN kind='expense' THEN -amount WHEN kind='transfer' AND account_id=a.id THEN -amount WHEN kind='transfer' AND transfer_account_id=a.id THEN amount ELSE 0 END) FROM transactions WHERE (account_id=a.id OR (kind='transfer' AND transfer_account_id=a.id)) AND deleted_at IS NULL AND date<=?), 0) AS balance FROM accounts a WHERE a.deleted_at IS NULL ORDER BY a.archived, a.created_at", [today]);
 			return rows.map(r => ({ ...r, balance: r.balance || 0, counterparty: r.counterparty || null }));
 		}
@@ -957,13 +962,13 @@ window.__TAURI_INTERNALS__ = {
 			const rows = select(db, 'SELECT id, name, type, counterparty, currency, archived, created_at, updated_at FROM accounts WHERE id = ? AND deleted_at IS NULL', [args.id]);
 			if (rows.length === 0) return null;
 			const r = rows[0];
-			const today = new Date().toISOString().slice(0, 10);
+			const today = localToday();
 			const bal = select(db, 'SELECT COALESCE(SUM(CASE WHEN kind=\\'income\\' THEN amount WHEN kind=\\'adjustment\\' THEN amount WHEN kind=\\'refund\\' THEN amount WHEN kind=\\'expense\\' THEN -amount WHEN kind=\\'transfer\\' AND account_id=? THEN -amount WHEN kind=\\'transfer\\' AND transfer_account_id=? THEN amount ELSE 0 END), 0) AS balance FROM transactions WHERE (account_id=? OR (kind=\\'transfer\\' AND transfer_account_id=?)) AND deleted_at IS NULL AND date<=?', [args.id, args.id, args.id, args.id, today]);
 			return { ...r, balance: bal[0]?.balance || 0, counterparty: r.counterparty || null };
 		}
 		if (cmd === 'account_get_balance') {
 			const db = await loadDb(activeDbPath, SQL_JS);
-			const today = new Date().toISOString().slice(0, 10);
+			const today = localToday();
 			const bal = select(db, 'SELECT COALESCE(SUM(CASE WHEN kind=\\'income\\' THEN amount WHEN kind=\\'adjustment\\' THEN amount WHEN kind=\\'refund\\' THEN amount WHEN kind=\\'expense\\' THEN -amount WHEN kind=\\'transfer\\' AND account_id=? THEN -amount WHEN kind=\\'transfer\\' AND transfer_account_id=? THEN amount ELSE 0 END), 0) AS balance FROM transactions WHERE (account_id=? OR (kind=\\'transfer\\' AND transfer_account_id=?)) AND deleted_at IS NULL AND date<=?', [args.accountId, args.accountId, args.accountId, args.accountId, today]);
 			return bal[0]?.balance || 0;
 		}
@@ -981,7 +986,7 @@ window.__TAURI_INTERNALS__ = {
 				[id, input.name, input.type, input.counterparty || null, input.currency, now, now]);
 			if (input.initial_balance && input.initial_balance !== 0) {
 				const txId = crypto.randomUUID().replace(/-/g, '').slice(0, 26);
-				const date = input.initial_balance_date || now.slice(0, 10);
+				const date = input.initial_balance_date || localToday();
 				const kind = (input.type === 'credit_card' || input.type === 'loan_from_person') ? 'expense' : 'adjustment';
 				db.run('INSERT INTO transactions (id, kind, date, amount, account_id, tag_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, \\'tag_initial_balance\\', ?, ?)',
 					[txId, kind, date, Math.abs(input.initial_balance), id, now, now]);
@@ -1460,7 +1465,7 @@ window.__TAURI_INTERNALS__ = {
 			const id = crypto.randomUUID().replace(/-/g, '').slice(0, 26);
 			const now = new Date().toISOString();
 			db.run('INSERT INTO transactions (id, kind, date, amount, account_id, tag_id, description, created_at, updated_at) VALUES (?, \\'adjustment\\', ?, ?, ?, ?, \\'Debt write-off\\', ?, ?)',
-				[id, now.slice(0, 10), args.amount, args.accountId, args.tagId || null, now, now]);
+				[id, localToday(), args.amount, args.accountId, args.tagId || null, now, now]);
 			return id;
 		}
 		if (cmd === 'reconciliation_get_history') {
@@ -1476,7 +1481,7 @@ window.__TAURI_INTERNALS__ = {
 			if (args.createAdjustment) {
 				const txId = crypto.randomUUID().replace(/-/g, '').slice(0, 26);
 				db.run('INSERT INTO transactions (id, kind, date, amount, account_id, tag_id, description, created_at, updated_at) VALUES (?, \\'adjustment\\', ?, ?, ?, NULL, \\'Reconciliation adjustment\\', ?, ?)',
-					[txId, now.slice(0, 10), args.actualBalance, args.accountId, now, now]);
+					[txId, localToday(), args.actualBalance, args.accountId, now, now]);
 			}
 			return { reconciliation_id: id, difference: args.actualBalance };
 		}
@@ -1642,7 +1647,13 @@ window.__TAURI_INTERNALS__ = {
 					else if (r.kind === 'refund') entry.total -= r.total || 0;
 					else if (r.kind === 'adjustment' && inc) entry.total += r.total || 0;
 				}
-				const tags = Array.from(tagMap.values()).sort((a, b) => b.total - a.total);
+				const tags = Array.from(tagMap.values()).sort((a, b) => {
+					if (b.total !== a.total) return b.total - a.total;
+					if (a.tagId === b.tagId) return 0;
+					if (a.tagId === null) return -1;
+					if (b.tagId === null) return 1;
+					return a.tagId < b.tagId ? -1 : 1;
+				});
 				points.push({ month, tags });
 				mIdx--;
 				if (mIdx === 0) {

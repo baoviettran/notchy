@@ -3,7 +3,7 @@ import { getDb } from '$lib/db';
 import type { Transaction, NewTransaction, TransactionFilter } from '$lib/db/client';
 import { toast } from '$lib/stores/toast.svelte';
 import { mapError } from '$lib/utils/errors';
-import { monthDateRange, flowSum } from '$lib/logic/tx-transform';
+import { localMonthKey } from '$lib/utils/date';
 import * as m from '$lib/paraglide/messages';
 
 // Field-wise equality for two DB row objects — same keys, same values.
@@ -66,12 +66,11 @@ class TransactionsStore {
 
 	async loadMonthFlow(): Promise<void> {
 		const epoch = dataEpoch();
-		const { dateFrom, dateTo } = monthDateRange(new Date());
 
 		try {
 			const db = getDb();
-			const items = await db.transactions.list({ date_from: dateFrom, date_to: dateTo, limit: 500 });
-			if (epoch === dataEpoch()) this.monthFlow = flowSum(items);
+			const overview = await db.reports.getOverview(localMonthKey());
+			if (epoch === dataEpoch()) this.monthFlow = overview.net_cash_flow;
 		} catch {
 			if (epoch === dataEpoch()) this.monthFlow = null;
 		}
@@ -90,7 +89,7 @@ class TransactionsStore {
 		await this.load();
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(id: string, options?: { onRestored?: () => void | Promise<void> }): Promise<void> {
 		const db = getDb();
 		// Capture for undo
 		const tx = await db.transactions.get(id);
@@ -105,6 +104,7 @@ class TransactionsStore {
 					const db2 = getDb();
 					await db2.transactions.restore(id);
 					await this.load();
+					await options?.onRestored?.();
 					toast.show(m.transactions_restored_toast());
 				}
 			});

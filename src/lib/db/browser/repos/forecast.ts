@@ -23,7 +23,7 @@ import { createTransaction, type NewTransaction } from './transactions';
 import { daysToIso, isoToDays } from '$lib/forecast/civil';
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
-const MAX_AMOUNT = 999_999_999_999;
+export const MAX_AMOUNT = 999_999_999_999;
 const MAX_COVERAGE_RANGES = 1_000;
 const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/i;
 
