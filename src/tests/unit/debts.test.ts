@@ -69,6 +69,15 @@ describe('writeOff', () => {
 		await expect(debts.writeOff(db, id, -1_000_000_000_000)).rejects.toMatchObject({ code: 'amount_out_of_range' });
 	});
 
+	it('rejects zero, negative and fractional amounts as invalid_input', async () => {
+		const id = await accounts.createAccount(db, { name: 'Loan', type: 'loan_to_person', currency: 'VND', counterparty: 'Bob', initial_balance: 1000000 });
+		const before = await accounts.getBalance(db, id);
+		for (const amount of [0, -5, 1.5]) {
+			await expect(debts.writeOff(db, id, amount)).rejects.toMatchObject({ code: 'invalid_input' });
+		}
+		expect(await accounts.getBalance(db, id)).toBe(before);
+	});
+
 	it('records an expense row for a loan_to_person write-off', async () => {
 		const id = await accounts.createAccount(db, { name: 'Loan', type: 'loan_to_person', currency: 'VND', counterparty: 'Bob', initial_balance: 1000000 });
 		const txId = await debts.writeOff(db, id, 1000);

@@ -143,7 +143,7 @@ describe('getNetWorthSeries', () => {
 		expect(series[0].netWorth).toBe(0);
 	});
 
-	it('excludes archived accounts, matching the native query', async () => {
+	it('excludes soft-deleted accounts, matching the native query', async () => {
 		const now = new Date();
 		await db.execute(
 			`INSERT INTO accounts (id, name, type, currency, created_at, updated_at, deleted_at) VALUES ('acc_archived', 'Old Account', 'checking', 'VND', ?, ?, ?)`,
@@ -376,6 +376,20 @@ describe('getStackedCategorySeries', () => {
 
 		const series = await reports.getStackedCategorySeries(db, 1);
 		expect(series[0].tags.map((t) => t.tagId)).toEqual(['tag_b', 'tag_c', 'tag_a', null]);
+	});
+
+	it('puts the untagged slice first when its total ties a tag', async () => {
+		const bucketId = await catRepo.createBucket(db, 'Food');
+		await db.execute(
+			`INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)`,
+			['tag_a', bucketId, 'tag_a', NOW, NOW]
+		);
+		const date = `${todayIso().slice(0, 7)}-05`;
+		await seedTx('expense', 200, date, 'tag_a');
+		await seedTx('expense', 200, date);
+
+		const series = await reports.getStackedCategorySeries(db, 1);
+		expect(series[0].tags.map((t) => t.tagId)).toEqual([null, 'tag_a']);
 	});
 
 	it('returns empty tag arrays for empty database', async () => {

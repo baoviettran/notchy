@@ -201,7 +201,6 @@
 		onclose();
 	}
 
-	const today = todayIso();
 
 	/** Current form fields as a durable draft payload; the amount stays raw text. */
 	function buildPayload(): DraftPayloadV1 {

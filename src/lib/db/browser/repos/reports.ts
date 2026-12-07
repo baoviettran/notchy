@@ -350,7 +350,7 @@ export async function netWorthAsOf(db: DatabaseService, asOf: string): Promise<n
 export async function getNetWorthSeries(
 	db: DatabaseService,
 	months: number,
-	includeAdjustments = false
+	_includeAdjustments = false
 ): Promise<NetWorthPoint[]> {
 	const points: NetWorthPoint[] = [];
 	const now = new Date();

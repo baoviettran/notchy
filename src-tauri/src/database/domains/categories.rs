@@ -322,10 +322,6 @@ pub fn move_tag(
     Ok(info)
 }
 
-/// Delete a tag. System tags cannot be deleted.
-///
-/// - `Some("uncategorise")`: soft-delete only; transactions keep their tag_id.
-/// - `Some(merge_into)`: re-point all transactions to `merge_into`, then soft-delete source.
 fn ensure_deletable_tag(tx: &rusqlite::Transaction, id: &str) -> DbResult<()> {
     let is_system: Option<i32> = tx
         .query_row(
@@ -343,6 +339,10 @@ fn ensure_deletable_tag(tx: &rusqlite::Transaction, id: &str) -> DbResult<()> {
 
 // Validation runs inside the idempotent closure so a retry of a committed delete
 // returns the stored receipt instead of failing on the now-deleted tag.
+/// Delete a tag. System tags cannot be deleted.
+///
+/// - `Some("uncategorise")`: soft-delete only; transactions keep their tag_id.
+/// - `Some(merge_into)`: re-point all transactions to `merge_into`, then soft-delete source.
 pub fn delete_tag(
     conn: &mut Connection,
     op_id: OperationId,

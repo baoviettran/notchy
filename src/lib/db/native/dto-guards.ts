@@ -16,7 +16,6 @@ import type {
 	AccountWithBalance,
 	TransactionKind,
 	Transaction,
-	TransactionFilter,
 	Bucket,
 	Tag,
 	TagDeleteInfo,
@@ -46,7 +45,6 @@ import type {
 	AccountWithBalance as GeneratedAccountWithBalance,
 	TransactionKind as GeneratedTransactionKind,
 	Transaction as GeneratedTransaction,
-	TransactionFilter as GeneratedTransactionFilter,
 	Bucket as GeneratedBucket,
 	Tag as GeneratedTag,
 	TagDeleteInfo as GeneratedTagDeleteInfo,
@@ -111,11 +109,11 @@ export const DTO_GUARD_EXCLUSIONS: Record<string, string> = {
 	AutomaticBackupStatus:
 		're-exported directly from contracts.generated.ts, so both names are the same declaration',
 	NewAccount:
-		'client create input makes nullable columns optional (counterparty, initial_balance, initial_balance_date); Rust requires each explicitly',
+		'ts-rs emits required `T | null` keys while the client input makes them optional (counterparty, initial_balance, initial_balance_date); serde accepts omitted Option fields',
 	NewTransaction:
-		'client create input makes nullable columns optional (transfer_account_id, refund_of_id, tag_id, payee, description); Rust requires each explicitly',
+		'ts-rs emits required `T | null` keys while the client input makes them optional (transfer_account_id, refund_of_id, tag_id, payee, description); serde accepts omitted Option fields',
 	TransactionFilter:
-		'client filter makes every column optional (account_id, kind, tag_id, payee, date_from, date_to, query, limit, offset); Rust requires each explicitly as `T | null`',
+		'ts-rs emits required `T | null` keys while the client filter makes every column optional (account_id, kind, tag_id, payee, date_from, date_to, query, limit, offset); serde accepts omitted Option fields',
 	NewSchedule:
-		'client create input makes columns optional (transfer_account_id, tag_id, payee, description, end_date, posts_transaction); Rust requires each explicitly',
+		'ts-rs emits required `T | null` keys while the client input makes them optional (transfer_account_id, tag_id, payee, description, end_date, posts_transaction); serde accepts omitted Option fields',
 };

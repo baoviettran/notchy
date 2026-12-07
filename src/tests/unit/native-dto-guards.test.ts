@@ -28,7 +28,7 @@ function exportedClientTypeNames(): Set<string> {
 		names.add(match[1]);
 	}
 
-	for (const match of source.matchAll(/^export type (\w+)\s*=/gm)) {
+	for (const match of source.matchAll(/^export type (\w+)(?:<[^>]*>)?\s*=/gm)) {
 		names.add(match[1]);
 	}
 
@@ -50,7 +50,7 @@ describe('native DTO guards', () => {
 
 		const missing = [...sharedDtoNames()].filter(
 			(name) =>
-				!guardsSource.includes(`${lowerFirst(name)}IsRustShaped`) &&
+				!new RegExp('^export const ' + lowerFirst(name) + 'IsRustShaped\\b', 'm').test(guardsSource) &&
 				!(name in DTO_GUARD_EXCLUSIONS)
 		);
 

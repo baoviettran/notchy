@@ -369,6 +369,27 @@ fn stacked_category_series_orders_by_total_desc_then_tag_id_with_untagged_first(
 }
 
 #[test]
+fn stacked_category_series_puts_untagged_first_when_total_ties_a_tag() {
+    let mut db = fresh_db("stacked_null_tie");
+    let acc = make_account(&mut db, "Main", "checking");
+    let bucket = categories::create_bucket(&mut db, op(), "Food".to_string(), 1).unwrap();
+    db.execute(
+        "INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at)
+         VALUES ('tag_a', ?1, 'tag_a', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        params![bucket],
+    )
+    .unwrap();
+
+    let m0 = current_month();
+    make_tx(&mut db, "expense", 200, &format!("{m0}-05"), &acc, Some("tag_a"));
+    make_tx(&mut db, "expense", 200, &format!("{m0}-05"), &acc, None);
+
+    let points = reports::get_stacked_category_series(&db, 1, false).unwrap();
+    let ids: Vec<Option<&str>> = points[0].tags.iter().map(|t| t.tag_id.as_deref()).collect();
+    assert_eq!(ids, vec![None, Some("tag_a")]);
+}
+
+#[test]
 fn stacked_category_series_includes_adjustments_when_requested() {
     let mut db = fresh_db("stacked_adj");
     let acc = make_account(&mut db, "Main", "checking");

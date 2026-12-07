@@ -1647,7 +1647,13 @@ window.__TAURI_INTERNALS__ = {
 					else if (r.kind === 'refund') entry.total -= r.total || 0;
 					else if (r.kind === 'adjustment' && inc) entry.total += r.total || 0;
 				}
-				const tags = Array.from(tagMap.values()).sort((a, b) => b.total - a.total);
+				const tags = Array.from(tagMap.values()).sort((a, b) => {
+					if (b.total !== a.total) return b.total - a.total;
+					if (a.tagId === b.tagId) return 0;
+					if (a.tagId === null) return -1;
+					if (b.tagId === null) return 1;
+					return a.tagId < b.tagId ? -1 : 1;
+				});
 				points.push({ month, tags });
 				mIdx--;
 				if (mIdx === 0) {

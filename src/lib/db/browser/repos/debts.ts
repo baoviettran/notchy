@@ -66,6 +66,7 @@ export async function writeOff(
 		throw new NativeAppError('invalid_input');
 	}
 	if (Math.abs(amount) > MAX_AMOUNT) throw new NativeAppError('amount_out_of_range');
+	if (!Number.isSafeInteger(amount) || amount <= 0) throw new NativeAppError('invalid_input');
 
 	const now = new Date().toISOString();
 	const today = todayIso();
