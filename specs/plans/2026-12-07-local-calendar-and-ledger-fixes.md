@@ -275,23 +275,23 @@ git commit -m "fix(transactions): show a single undo toast for a deleted row"
 - Modify: `src/lib/components/forms/TransactionForm.svelte:180-186`
 - Test: `src/tests/unit/components/TransactionForm.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 With a rule mapping payee `Highlands` → tag `tag_food`: type payee `Highlands` → tag select shows `tag_food`; clear the tag → it stays empty after a tick; change payee to `Grab` (rule → `tag_transport`) → tag shows `tag_transport`.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `pnpm vitest run src/tests/unit/components/TransactionForm.test.ts`
 Expected: FAIL — tag re-populates with `tag_food`.
 
-- [ ] **Step 3: Implement**: track `let appliedSuggestionFor = $state<string | null>(null)`; the effect applies `suggestedTag` only when `!tagId && payee !== appliedSuggestionFor`, then sets `appliedSuggestionFor = payee`.
+- [x] **Step 3: Implement**: track `let appliedSuggestionFor = $state<string | null>(null)`; the effect applies `suggestedTag` only when `!tagId && payee !== appliedSuggestionFor`, then sets `appliedSuggestionFor = payee`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `pnpm test`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/components/forms/TransactionForm.svelte src/tests/unit/components/TransactionForm.test.ts

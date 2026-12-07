@@ -43,6 +43,7 @@ vi.mock('$lib/stores/rules.svelte', () => ({
 
 import TransactionForm from '$lib/components/forms/TransactionForm.svelte';
 import { accounts } from '$lib/stores/accounts.svelte';
+import { categories } from '$lib/stores/categories.svelte';
 import { hasDirtyDrafts, resolveDrafts } from '$lib/profiles/drafts.svelte';
 import { ulid } from '$lib/utils/id';
 import type { BrowserDatabaseClient } from '$lib/db/browser/client';
@@ -105,6 +106,27 @@ describe('TransactionForm', () => {
 		mockMatchTag.mockReturnValue(tagId);
 		render(TransactionForm, { mode: 'full' });
 		expect(screen.getByText('Auto')).toBeInTheDocument();
+	});
+
+	it('keeps a cleared suggested tag cleared until the payee changes', async () => {
+		const tags = [{ id: 'tag_food', name: 'Food' }, { id: 'tag_transport', name: 'Transport' }];
+		(categories as unknown as { tags: unknown[] }).tags = tags;
+		mockMatchTag.mockImplementation((p: string) => (p === 'Highlands' ? 'tag_food' : p === 'Grab' ? 'tag_transport' : null));
+		render(TransactionForm, { mode: 'full' });
+		const payee = screen.getByLabelText('Payee');
+		const tag = screen.getByLabelText('Tag');
+
+		await fireEvent.input(payee, { target: { value: 'Highlands' } });
+		await waitFor(() => expect(tag).toHaveValue('Food'));
+
+		await fireEvent.focus(tag);
+		await fireEvent.input(tag, { target: { value: '' } });
+		await fireEvent.blur(tag);
+		await new Promise((r) => setTimeout(r, 50));
+		expect(tag).toHaveValue('');
+
+		await fireEvent.input(payee, { target: { value: 'Grab' } });
+		await waitFor(() => expect(tag).toHaveValue('Transport'));
 	});
 
 	it('shows only expense and income kind buttons by default', () => {

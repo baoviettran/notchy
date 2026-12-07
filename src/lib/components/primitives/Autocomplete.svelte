@@ -61,6 +61,7 @@
 			value = v;
 		} else {
 			query = v;
+			if (v === '') value = '';
 		}
 		open = true;
 		activeIndex = -1;
