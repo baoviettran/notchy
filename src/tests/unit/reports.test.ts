@@ -6,6 +6,7 @@ import * as reports from '$lib/db/repos/reports';
 import * as catRepo from '$lib/db/repos/categories';
 import type { DatabaseService } from '$lib/db';
 import { ulid } from '$lib/utils/id';
+import { todayIso } from '$lib/utils/date';
 
 let db: DatabaseService;
 const NOW = new Date().toISOString();
@@ -330,6 +331,24 @@ describe('getStackedCategorySeries', () => {
 		const uncategorised = series[0].tags.find((t) => t.tagId === null);
 		expect(uncategorised?.name).toBe('Uncategorised');
 		expect(uncategorised?.total).toBe(2000000);
+	});
+
+	it('orders tags by total desc, then tag id asc with untagged first', async () => {
+		const bucketId = await catRepo.createBucket(db, 'Food');
+		for (const id of ['tag_a', 'tag_b', 'tag_c']) {
+			await db.execute(
+				`INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)`,
+				[id, bucketId, id, NOW, NOW]
+			);
+		}
+		const date = `${todayIso().slice(0, 7)}-05`;
+		await seedTx('expense', 100, date, 'tag_a');
+		await seedTx('expense', 300, date, 'tag_c');
+		await seedTx('expense', 300, date, 'tag_b');
+		await seedTx('expense', 50, date);
+
+		const series = await reports.getStackedCategorySeries(db, 1);
+		expect(series[0].tags.map((t) => t.tagId)).toEqual(['tag_b', 'tag_c', 'tag_a', null]);
 	});
 
 	it('returns empty tag arrays for empty database', async () => {

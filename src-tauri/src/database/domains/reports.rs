@@ -476,7 +476,7 @@ pub fn get_stacked_category_series(
                 total,
             })
             .collect();
-        tags.sort_by(|a, b| b.total.cmp(&a.total));
+        tags.sort_by(|a, b| b.total.cmp(&a.total).then_with(|| a.tag_id.cmp(&b.tag_id)));
 
         points.push(StackedCategoryPoint {
             month: month_str,

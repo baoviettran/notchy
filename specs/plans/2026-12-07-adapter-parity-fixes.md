@@ -40,20 +40,20 @@
 **Interfaces:**
 - Order: `total` descending, then `tag_id` ascending with `None`/`null` first.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Fixture (current local month): expenses tag A 100, tag B 300, tag C 300, untagged 50. Expect `tags.map(t => t.tagId)` = `[B, C, A, null]` when `B < C` lexically (use ids `tag_b`, `tag_c`, `tag_a`). Same assertion in Rust on `StackedTag.tag_id`.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `pnpm vitest run src/tests/unit/reports.test.ts` and `cargo test --manifest-path src-tauri/Cargo.toml --test domain_reports_export`
 Expected: TS FAIL (insertion order); Rust may pass or fail on the B/C tie — either is fine; the TS red is required.
 
-- [ ] **Step 3: Implement** the shared comparator on both sides.
+- [x] **Step 3: Implement** the shared comparator on both sides.
 
-- [ ] **Step 4: Run tests** — both commands PASS.
+- [x] **Step 4: Run tests** — both commands PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/src/database/domains/reports.rs src/lib/db/browser/repos/reports.ts src-tauri/tests/domain_reports_export.rs src/tests/unit/reports.test.ts

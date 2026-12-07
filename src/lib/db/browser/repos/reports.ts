@@ -250,7 +250,15 @@ export async function getStackedCategorySeries(
 			if (r.kind === 'adjustment' && includeAdjustments) entry.total += r.total ?? 0;
 		}
 
-		points.push({ month, tags: Array.from(tagMap.values()) });
+		// Mirrors the Rust domain: total desc, then tag id asc with untagged (null) first.
+		const tags = Array.from(tagMap.values()).sort((a, b) => {
+			if (b.total !== a.total) return b.total - a.total;
+			if (a.tagId === b.tagId) return 0;
+			if (a.tagId === null) return -1;
+			if (b.tagId === null) return 1;
+			return a.tagId < b.tagId ? -1 : 1;
+		});
+		points.push({ month, tags });
 	}
 
 	return points;

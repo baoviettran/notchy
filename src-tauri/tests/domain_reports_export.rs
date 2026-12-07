@@ -378,6 +378,31 @@ fn stacked_category_series() {
 }
 
 #[test]
+fn stacked_category_series_orders_by_total_desc_then_tag_id_with_untagged_first() {
+    let mut db = fresh_db("stacked_order");
+    let acc = make_account(&mut db, "Main", "checking");
+    let bucket = categories::create_bucket(&mut db, op(), "Food".to_string(), 1).unwrap();
+    for id in ["tag_a", "tag_b", "tag_c"] {
+        db.execute(
+            "INSERT INTO category_tags (id, type_id, name, sort_order, created_at, updated_at)
+             VALUES (?1, ?2, ?1, 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+            params![id, bucket],
+        )
+        .unwrap();
+    }
+
+    let m0 = current_month();
+    make_tx(&mut db, "expense", 100, &format!("{m0}-05"), &acc, Some("tag_a"));
+    make_tx(&mut db, "expense", 300, &format!("{m0}-05"), &acc, Some("tag_c"));
+    make_tx(&mut db, "expense", 300, &format!("{m0}-05"), &acc, Some("tag_b"));
+    make_tx(&mut db, "expense", 50, &format!("{m0}-05"), &acc, None);
+
+    let points = reports::get_stacked_category_series(&db, 1, false).unwrap();
+    let ids: Vec<Option<&str>> = points[0].tags.iter().map(|t| t.tag_id.as_deref()).collect();
+    assert_eq!(ids, vec![Some("tag_b"), Some("tag_c"), Some("tag_a"), None]);
+}
+
+#[test]
 fn stacked_category_series_includes_adjustments_when_requested() {
     let mut db = fresh_db("stacked_adj");
     let acc = make_account(&mut db, "Main", "checking");
