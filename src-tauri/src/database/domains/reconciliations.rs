@@ -91,7 +91,7 @@ pub fn reconcile(
             let expected_balance = balance::account_balance_as_of(tx, account_id, &civil_date::today_iso())?;
             let discrepancy = actual_balance - expected_balance;
             let now = now_iso_utc();
-            let today = &now[..10];
+            let today = &civil_date::today_iso();
             let recon_id = OperationId::generate().as_str().to_string();
 
             let adj_id = if create_adjustment && discrepancy != 0 {

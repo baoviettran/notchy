@@ -85,7 +85,7 @@ git commit -m "fix(dates): use the local calendar day for every frontend today"
 **Interfaces:**
 - Produces: `pub fn today_iso_at(now: chrono::DateTime<chrono::FixedOffset>) -> String`, `pub fn year_month_at(now: chrono::DateTime<chrono::FixedOffset>) -> (i32, u32)`; `today_iso()` / `current_year_month()` keep their signatures and call these with `chrono::Local::now().fixed_offset()`. Reports (`reports.rs:227,375,433,557`) therefore switch to the local month with no edit.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
 #[test]
@@ -97,21 +97,21 @@ fn today_is_the_local_civil_date() {
 ```
 Add a grep-style test in `src-tauri/tests/` is not needed; instead assert in the same module that `include_str!("debts.rs")`, `include_str!("reconciliations.rs")` and `include_str!("accounts.rs")` contain no `now[..10]`.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml civil_date`
 Expected: compile error (`today_iso_at` not found) — a valid red.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `today_iso_at` = `now.format("%Y-%m-%d")`; `year_month_at` = `(now.year(), now.month())`. Delete `days_since_epoch` if unused. Update doc comments from "UTC" to "local". Replace the three `now[..10]` slices.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml` then `pnpm test`
 Expected: all pass. If a Rust test hard-codes a UTC "today" assumption, fix the test to inject a date, not the code.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/src/database/domains

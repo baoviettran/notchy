@@ -234,7 +234,7 @@ pub fn create_account(
                 let date = input
                     .initial_balance_date
                     .clone()
-                    .unwrap_or_else(|| now[..10].to_string());
+                    .unwrap_or_else(|| today_iso());
                 let kind = if input.account_type.is_liability() {
                     "expense"
                 } else {

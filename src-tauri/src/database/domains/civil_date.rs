@@ -48,24 +48,25 @@ pub fn days_to_iso(days: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// Days since the Unix epoch, UTC, from the system clock.
-fn days_since_epoch() -> i64 {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    (now.as_secs() / 86_400) as i64
+/// The local `(year, month)` of `now`.
+pub fn year_month_at(now: chrono::DateTime<chrono::FixedOffset>) -> (i32, u32) {
+    use chrono::Datelike;
+    (now.year(), now.month())
 }
 
-/// Today as `(year, month)`, UTC.
+/// The local `YYYY-MM-DD` of `now`.
+pub fn today_iso_at(now: chrono::DateTime<chrono::FixedOffset>) -> String {
+    now.format("%Y-%m-%d").to_string()
+}
+
+/// Today as `(year, month)`, in the user's local time zone.
 pub fn current_year_month() -> (i32, u32) {
-    let (year, month, _) = civil_from_days(days_since_epoch());
-    (year, month)
+    year_month_at(chrono::Local::now().fixed_offset())
 }
 
-/// Today as `YYYY-MM-DD`, UTC.
+/// Today as `YYYY-MM-DD`, in the user's local time zone.
 pub fn today_iso() -> String {
-    let (year, month, day) = civil_from_days(days_since_epoch());
-    format!("{year:04}-{month:02}-{day:02}")
+    today_iso_at(chrono::Local::now().fixed_offset())
 }
 
 /// Recurrence keeps the current JS clamping/drift semantics.
@@ -87,7 +88,22 @@ pub fn next_due_date(date: &crate::database::types::IsoDate, frequency: &crate::
 
 #[cfg(test)]
 mod tests {
-    use super::{civil_from_days, days_from_civil};
+    use super::{civil_from_days, days_from_civil, today_iso_at, year_month_at};
+
+    #[test]
+    fn today_is_the_local_civil_date() {
+        let at = chrono::DateTime::parse_from_rfc3339("2026-12-07T00:30:00+07:00").unwrap();
+        assert_eq!(today_iso_at(at), "2026-12-07");
+        let first = chrono::DateTime::parse_from_rfc3339("2026-12-01T00:10:00+07:00").unwrap();
+        assert_eq!(year_month_at(first), (2026, 12));
+    }
+
+    #[test]
+    fn writers_do_not_slice_the_utc_timestamp_for_a_date() {
+        for source in [include_str!("debts.rs"), include_str!("reconciliations.rs"), include_str!("accounts.rs")] {
+            assert!(!source.contains("now[..10]"));
+        }
+    }
 
     // Expected values come from an independent source (Python
     // `datetime.date`), not from reading this function back. Month-granularity
