@@ -516,7 +516,7 @@
 	{/if}
 </div>
 
-<style>
+<style lang="postcss">
 	.tape {
 		background: var(--tape);
 		color: var(--ledger);

@@ -104,14 +104,14 @@ git commit -m "test(native): lock every hand-written dto to its rust-generated t
 **Files:**
 - Modify: `src/routes/quick-add/+page.svelte` (`<style>` → `<style lang="postcss">`)
 
-- [ ] **Step 1: Change** the style tag so the language server treats `@apply` as PostCSS (the build already runs Tailwind over it; rendered CSS is unchanged).
+- [x] **Step 1: Change** the style tag so the language server treats `@apply` as PostCSS (the build already runs Tailwind over it; rendered CSS is unchanged).
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 Run: `pnpm check` → `0 errors and 0 warnings`.
 Run: `pnpm vitest run src/tests/unit/components/QuickAddPage.test.ts` → PASS.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/routes/quick-add/+page.svelte
