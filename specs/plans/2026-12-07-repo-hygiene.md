@@ -51,14 +51,14 @@ git commit -m "chore(repo): ignore personal csv exports in the repository root"
 **Files:**
 - Modify: `src-tauri/Cargo.toml` (`tauri-plugin-log = "2"`), `src-tauri/Cargo.lock`
 
-- [ ] **Step 1: Change** the requirement; run `cargo update -p tauri-plugin-log --manifest-path src-tauri/Cargo.toml`. The lock already resolves `2.8.0`; the lock may not change.
+- [x] **Step 1: Change** the requirement; run `cargo update -p tauri-plugin-log --manifest-path src-tauri/Cargo.toml`. The lock already resolves `2.8.0`; the lock may not change.
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml` → PASS with a nonzero count.
 Run: `cargo tree --manifest-path src-tauri/Cargo.toml -d -e normal | head -40` → no new duplicate `tauri-plugin-log` / `log` versions.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src-tauri/Cargo.toml src-tauri/Cargo.lock
