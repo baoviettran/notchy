@@ -19,10 +19,12 @@
     "test:roadmap": "node scripts/roadmap.mjs",
     "generate:db-contracts": "cargo run --manifest-path src-tauri/Cargo.toml --bin export_bindings",
     "check:db-contracts": "cargo run --manifest-path src-tauri/Cargo.toml --bin export_bindings -- --check",
+    "check:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
     "check:native-db-cutover": "node scripts/check-native-db-cutover.mjs",
     "test:e2e": "playwright test",
     "release:dogfood": "node scripts/release-dogfood.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "engines": {
     "node": ">=22",

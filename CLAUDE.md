@@ -15,7 +15,9 @@
 2. **Watch it fail.** Run `pnpm test:watch` and confirm the test fails with the expected error.
 3. **Implement minimum code** to pass.
 4. **Refactor** while keeping tests green.
-5. **All tests must pass before committing.** Run `pnpm test` as a pre-commit check.
+5. **All tests must pass before committing.** Run `pnpm test` as a pre-commit check; when `src-tauri/` changed, also `pnpm check:rust` (clippy with `-D warnings`, exactly as CI — `cargo test` alone misses it).
+
+The `.githooks/pre-push` hook (installed by `pnpm install` via `prepare`) runs the CI rust job — clippy, `cargo test`, bindings check — whenever the pushed commits touch `src-tauri/`.
 
 ### Exceptions (ask first)
 - Throwaway prototypes, generated code, configuration files
