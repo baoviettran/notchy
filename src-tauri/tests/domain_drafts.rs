@@ -688,3 +688,14 @@ fn submit_records_an_exceptional_expense() {
     let marked: i64 = conn.query_row("SELECT COUNT(*) FROM forecast_exceptional_transactions WHERE transaction_id=?1", [&paid.transaction_id], |r| r.get(0)).unwrap();
     assert_eq!(marked, 1);
 }
+#[test]
+fn an_unknown_stored_draft_status_is_an_error_not_discarded() {
+    let mut conn = fixture();
+    let draft_id = id();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), write(&draft_id, 0)).unwrap();
+    conn.pragma_update(None, "ignore_check_constraints", "ON").unwrap();
+    conn.execute("UPDATE transaction_drafts SET status = 'bogus'", []).unwrap();
+    conn.pragma_update(None, "ignore_check_constraints", "OFF").unwrap();
+
+    assert_eq!(get_draft(&conn, &draft_id).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+}

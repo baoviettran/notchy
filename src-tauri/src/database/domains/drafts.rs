@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use crate::database::{DbError, DbResult, ErrorCode, OperationId};
-use crate::database::error::map_sqlite_error;
+use crate::database::error::{map_sqlite_error, unknown_discriminator};
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{IsoDate, NewTransaction, Patch, Transaction, TransactionKind, TransactionPatch};
@@ -199,9 +199,15 @@ fn decode(raw: String) -> DraftPayloadEnvelope {
 }
 fn row_to_draft(row: &rusqlite::Row<'_>) -> rusqlite::Result<DraftRecord> {
     let status: String = row.get(3)?;
+    let status = match status.as_str() {
+        "active" => DraftStatus::Active,
+        "submitted" => DraftStatus::Submitted,
+        "discarded" => DraftStatus::Discarded,
+        _ => return Err(unknown_discriminator(3)),
+    };
     Ok(DraftRecord {
         id: row.get(0)?, payload: decode(row.get(1)?), revision: row.get(2)?,
-        status: match status.as_str() { "active" => DraftStatus::Active, "submitted" => DraftStatus::Submitted, _ => DraftStatus::Discarded },
+        status,
         created_at: row.get(4)?, updated_at: row.get(5)?, submitted_transaction_id: row.get(6)?,
     })
 }

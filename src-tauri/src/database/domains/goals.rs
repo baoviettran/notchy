@@ -5,7 +5,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{balance, civil_date};
-use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error};
+use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error, unknown_discriminator};
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{GoalStatus, GoalType, GoalWithProgress, OperationId, VelocityStatus};
@@ -144,13 +144,13 @@ fn parse_goal_row(
     Ok(GoalWithProgress {
         id: row.get(0)?,
         name: row.get(1)?,
-        goal_type: parse_goal_type(&type_str).unwrap_or(GoalType::Savings),
+        goal_type: parse_goal_type(&type_str).map_err(|_| unknown_discriminator(2))?,
         target_amount: row.get(3)?,
         target_date: row.get(4)?,
         linked_account_id: row.get(5)?,
         starting_amount: row.get(6)?,
         show_on_dashboard: row.get(7)?,
-        status: parse_goal_status(&status_str).unwrap_or(GoalStatus::Active),
+        status: parse_goal_status(&status_str).map_err(|_| unknown_discriminator(8))?,
         closed_at: row.get(9)?,
         created_at: row.get(10)?,
         updated_at: row.get(11)?,

@@ -202,17 +202,17 @@ git commit -m "fix(debts): validate browser write-offs like the native adapter"
 - Modify: `src-tauri/src/database/domains/transactions.rs:21-31` (and any sibling row mapper that defaults an enum column: check `rules.rs:42`, `accounts.rs:30`, `goals.rs` `parse_goal_type(...).unwrap_or(...)`)
 - Test: `src-tauri/tests/domain_accounts_transactions.rs`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Insert a transaction, then `PRAGMA ignore_check_constraints = ON; UPDATE transactions SET kind = 'bogus'`; `list_transactions` returns `Err` (code `DatabaseInvalid` or `InvalidInput` — assert it is an error, not an `Expense`).
 
-- [ ] **Step 2: Run to verify failure** — row comes back as `Expense`.
+- [x] **Step 2: Run to verify failure** — row comes back as `Expense`.
 
-- [ ] **Step 3: Implement**: unknown string → `rusqlite::Error::FromSqlConversionFailure(1, Type::Text, ...)`; apply the same to the sibling mappers found in the Files list.
+- [x] **Step 3: Implement**: unknown string → `rusqlite::Error::FromSqlConversionFailure(1, Type::Text, ...)`; apply the same to the sibling mappers found in the Files list.
 
-- [ ] **Step 4: Run tests** — PASS.
+- [x] **Step 4: Run tests** — PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/src/database/domains src-tauri/tests/domain_accounts_transactions.rs

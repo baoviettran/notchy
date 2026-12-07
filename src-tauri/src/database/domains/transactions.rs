@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use unicode_normalization::UnicodeNormalization;
 
 use super::civil_date;
-use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error, validate_money};
+use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error, unknown_discriminator, validate_money};
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{
@@ -27,7 +27,7 @@ pub(crate) fn row_to_transaction(row: &rusqlite::Row<'_>) -> rusqlite::Result<Tr
         "transfer" => TransactionKind::Transfer,
         "refund" => TransactionKind::Refund,
         "adjustment" => TransactionKind::Adjustment,
-        _ => TransactionKind::Expense, // unreachable for valid data
+        _ => return Err(unknown_discriminator(1)),
     };
     Ok(Transaction {
         id: row.get(0)?,

@@ -263,6 +263,18 @@ pub(crate) fn map_sqlite_error(error: rusqlite::Error) -> DbError {
     DbError::new(code)
 }
 
+/// Row-mapper error for a CHECK-constrained enum column holding an unknown
+/// string. That is stored corruption, so it must surface rather than be
+/// defaulted to a plausible variant; `map_sqlite_error` reports it as
+/// `DatabaseCorrupt`.
+pub(crate) fn unknown_discriminator(column: usize) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        column,
+        rusqlite::types::Type::Text,
+        Box::new(ErrorCode::DatabaseCorrupt),
+    )
+}
+
 /// Largest amount the schema will store.
 ///
 /// `transactions.amount` carries `CHECK (amount > 0 AND amount <= 999999999999)`

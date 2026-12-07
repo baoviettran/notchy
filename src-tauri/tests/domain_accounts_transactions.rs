@@ -988,3 +988,33 @@ fn rejects_linked_refund_kind_conversion_without_altering_row_or_receipt() {
         }
     }
 }
+
+fn corrupt(conn: &Connection, sql: &str) {
+    conn.pragma_update(None, "ignore_check_constraints", "ON").unwrap();
+    conn.execute(sql, []).unwrap();
+    conn.pragma_update(None, "ignore_check_constraints", "OFF").unwrap();
+}
+
+#[test]
+fn an_unknown_stored_transaction_kind_is_an_error_not_an_expense() {
+    let mut conn = fresh_db("t7-bogus-kind");
+    let account = accounts::create_account(&mut conn, op(), default_account("A")).unwrap();
+    let id = transactions::create_transaction(&mut conn, op(), default_expense(&account, 100)).unwrap();
+    corrupt(&conn, "UPDATE transactions SET kind = 'bogus'");
+
+    let listed = transactions::list_transactions(&conn, TransactionFilter::default()).unwrap_err();
+    let fetched = transactions::get_transaction(&conn, &id).unwrap_err();
+
+    assert_eq!(listed.code, ErrorCode::DatabaseCorrupt);
+    assert_eq!(fetched.code, ErrorCode::DatabaseCorrupt);
+}
+
+#[test]
+fn an_unknown_stored_account_type_is_an_error_not_checking() {
+    let mut conn = fresh_db("t7-bogus-account-type");
+    let id = accounts::create_account(&mut conn, op(), default_account("A")).unwrap();
+    corrupt(&conn, "UPDATE accounts SET type = 'bogus'");
+
+    assert_eq!(accounts::list_accounts(&conn).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+    assert_eq!(accounts::get_account(&conn, &id).unwrap_err().code, ErrorCode::DatabaseCorrupt);
+}

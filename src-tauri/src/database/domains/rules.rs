@@ -4,7 +4,7 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error};
+use crate::database::error::{DbError, DbResult, ErrorCode, map_sqlite_error, unknown_discriminator};
 use crate::database::migrations::now_iso_utc;
 use crate::database::receipt::run_idempotent;
 use crate::database::types::{CategorizeRule, MatchMode, OperationId, RuleSource};
@@ -39,9 +39,9 @@ fn parse_rule_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CategorizeRule> {
     Ok(CategorizeRule {
         id: row.get(0)?,
         payee_term: row.get(1)?,
-        match_mode: parse_match_mode(&mode_str).unwrap_or(MatchMode::Is),
+        match_mode: parse_match_mode(&mode_str).map_err(|_| unknown_discriminator(2))?,
         tag_id: row.get(3)?,
-        source: parse_rule_source(&source_str).unwrap_or(RuleSource::Manual),
+        source: parse_rule_source(&source_str).map_err(|_| unknown_discriminator(4))?,
         enabled: row.get(5)?,
         created_at: row.get(6)?,
         updated_at: row.get(7)?,
