@@ -1,6 +1,7 @@
 import { nextDueDate } from '$lib/utils/schedule_next_due';
 import { createTransaction } from './repos/transactions';
 import { AppError } from '$lib/errors';
+import { ulid } from '$lib/utils/id';
 /**
  * Browser `ScheduleOps` — the adapter Vitest and Playwright E2E drive.
  *
@@ -40,7 +41,9 @@ export class BrowserScheduleOps implements ScheduleOps {
 				if (s.end_date !== null && next > s.end_date) { completed = 1; break; }
 				if (result.posted >= 24) { result.capped = true; break; }
 				if (s.posts_transaction === 1) {
-					await createTransaction(tx, { kind: s.kind, date: next, amount: s.amount, account_id: s.account_id, transfer_account_id: s.transfer_account_id ?? undefined, tag_id: s.tag_id ?? undefined, payee: s.payee ?? undefined, description: s.description ?? undefined });
+					const transactionId = await createTransaction(tx, { kind: s.kind, date: next, amount: s.amount, account_id: s.account_id, transfer_account_id: s.transfer_account_id ?? undefined, tag_id: s.tag_id ?? undefined, payee: s.payee ?? undefined, description: s.description ?? undefined });
+					// Mirrors post_due_schedule: stable occurrence identity settles this occurrence for forecasts.
+					await tx.execute('INSERT INTO schedule_occurrence_links (id, schedule_id, original_date, transaction_id, created_at) VALUES (?, ?, ?, ?, ?)', [ulid(), id, next, transactionId, new Date().toISOString()]);
 					result.posted++; last = next;
 				} else result.reminder_due = true;
 				next = nextDueDate(next, s.frequency);

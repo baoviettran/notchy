@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import ForecastCard from '$lib/components/sections/ForecastCard.svelte';
+	import { forecast } from '$lib/stores/forecast.svelte';
+	import { todayIso } from '$lib/utils/date';
 	import Progress from '$lib/components/primitives/Progress.svelte';
 	import EmptyState from '$lib/components/primitives/EmptyState.svelte';
 	import Button from '$lib/components/primitives/Button.svelte';
@@ -87,6 +90,31 @@
 	// by what it is to the person reading the list, never the raw system kind.
 	// (labelFor / KIND_LABELS live in src/lib/utils/tx-kind.ts.)
 
+	// Any ledger reload in this window means balances or history moved; the
+	// forecast re-reads from the same source instead of patching numbers.
+	$effect(() => {
+		void transactions.items; void accounts.items;
+		untrack(() => void forecast.refresh());
+	});
+	const accountNames = $derived(Object.fromEntries(accounts.items.map((a) => [a.id, a.name])));
+
+	onMount(() => {
+		let day = todayIso();
+		const refresh = () => void forecast.refresh();
+		const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+		// The horizon and countdown are dated; a session left open past midnight must not keep yesterday's figures.
+		const rollover = setInterval(() => { const now = todayIso(); if (now !== day) { day = now; refresh(); } }, 60_000);
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('focus', refresh);
+		window.addEventListener('transaction:saved', refresh);
+		return () => {
+			clearInterval(rollover);
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('focus', refresh);
+			window.removeEventListener('transaction:saved', refresh);
+		};
+	});
+
 	onMount(async () => {
 		try {
 			await Promise.all([accounts.load(), budgets.load(), categories.load(), transactions.load({ limit: 5 }), goals.load(), transactions.loadMonthFlow()]);
@@ -168,6 +196,12 @@
 			</div>
 		</div>
 	</section>
+
+	{#if forecast.evaluation}
+		<ForecastCard evaluation={forecast.evaluation} {accountNames} />
+	{:else if forecast.error}
+		<ErrorState description={forecast.error} onRetry={() => void forecast.refresh()} />
+	{/if}
 
 	<div class="space-y-4">
 		<!-- THIS MONTH: segmented budget meter. -->

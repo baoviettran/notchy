@@ -23,6 +23,31 @@ fn civil_from_days(days: i64) -> (i32, u32, u32) {
     (year as i32, month as u32, day as u32)
 }
 
+/// Days since the Unix epoch for a proleptic Gregorian civil date.
+///
+/// Howard Hinnant's `days_from_civil`, the inverse of `civil_from_days`.
+pub(crate) fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let yoe = year - era * 400;
+    let mp = i64::from((month + 9) % 12);
+    let doy = (153 * mp + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Epoch days for an already validated `YYYY-MM-DD` date.
+pub fn iso_to_days(date: &crate::database::types::IsoDate) -> i64 {
+    let parts: Vec<i64> = date.as_str().split('-').map(|v| v.parse().unwrap_or(0)).collect();
+    days_from_civil(parts[0], parts[1] as u32, parts[2] as u32)
+}
+
+/// `YYYY-MM-DD` for a count of days since the Unix epoch.
+pub fn days_to_iso(days: i64) -> String {
+    let (year, month, day) = civil_from_days(days);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
 /// Days since the Unix epoch, UTC, from the system clock.
 fn days_since_epoch() -> i64 {
     let now = std::time::SystemTime::now()
@@ -62,7 +87,7 @@ pub fn next_due_date(date: &crate::database::types::IsoDate, frequency: &crate::
 
 #[cfg(test)]
 mod tests {
-    use super::civil_from_days;
+    use super::{civil_from_days, days_from_civil};
 
     // Expected values come from an independent source (Python
     // `datetime.date`), not from reading this function back. Month-granularity
@@ -113,5 +138,16 @@ mod tests {
     #[test]
     fn far_future() {
         assert_eq!(civil_from_days(2_932_896), (9999, 12, 31));
+    }
+
+    #[test]
+    fn days_from_civil_inverts_civil_from_days_across_leap_and_century_boundaries() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2000, 2, 29), 11_016);
+        assert_eq!(days_from_civil(2100, 3, 1), 47_541);
+        for days in (-800_000..800_000).step_by(997) {
+            let (year, month, day) = civil_from_days(days);
+            assert_eq!(days_from_civil(i64::from(year), month, day), days);
+        }
     }
 }

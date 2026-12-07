@@ -62,6 +62,11 @@ You're ready to go.
 - **Search** — press `/` to focus the search bar, find transactions by payee or description
 - **Frequent transactions** — your most-used transactions appear as one-tap cards on the dashboard
 - **Drafts** — close the form or the app before saving and the capture is kept as a durable draft (typed amount text included) that survives restarts and profile switches. The Drafts page lists them; resume to finish or discard to drop. A submitted draft is recorded exactly once — even if the save confirmation was lost mid-flight — so retrying never posts a duplicate entry.
+- **Spending until next income** — the dashboard card shows what you can spend before the nearest expected income, and what is likely to be left when it arrives.
+  - "Available to spend" is selected cash minus known bills, reserves and your buffer. Income not yet received is never counted.
+  - The prediction uses the weekly median of fully covered spending history.
+  - Turn on **Preview drafts** to see how pending drafts would change the figure. The official numbers do not change.
+  - Set accounts, buffer, income sources, bills, reserves and coverage in Settings → Forecast setup. When an expected income is due, the forecast pauses until you confirm it by linking the real transaction, skip it, or reschedule it.
 
 ### Navigation
 

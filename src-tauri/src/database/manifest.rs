@@ -1,6 +1,6 @@
 //! Version-specific schema manifests and validation (Task 3).
 //!
-//! Each supported schema version (3-8) has an exact manifest covering tables,
+//! Each supported schema version (3-10) has an exact manifest covering tables,
 //! columns, types, nullability, defaults, primary/foreign keys, indexes,
 //! triggers, and the CHECK constraints that carry business invariants.
 //! `validate_manifest` runs SQLite integrity and foreign-key checks and then
@@ -754,6 +754,227 @@ const TABLES_V9: &[TableManifest] = &[
     TRANSACTION_EDIT_VERSIONS, TRANSACTIONS_V9,
 ];
 
+// Version 10 adds profile-local forecasting inputs; released manifests are unchanged.
+macro_rules! fk {
+    ($column:expr, $table:expr) => {
+        ForeignKeyManifest { column: $column, references_table: $table, references_column: "id" }
+    };
+}
+const FORECAST_SETTINGS: TableManifest = TableManifest {
+    name: "forecast_settings",
+    columns: &[
+        column!("id", INTEGER, false, None, true),
+        int_default!("buffer", "0"),
+        int_default!("accounts_configured", "0"),
+        int_default!("revision", "0"),
+        int_default!("content_revision", "0"),
+    ],
+    foreign_keys: &[], indexes: &[], unique_keys: &[], triggers: &[],
+    check_constraints: &[
+        "id = 1",
+        "buffer BETWEEN 0 AND 9007199254740991",
+        "accounts_configured IN (0, 1)",
+        "revision BETWEEN 0 AND 9007199254740991",
+        "content_revision BETWEEN 0 AND 9007199254740991",
+    ],
+};
+const FORECAST_ACCOUNTS: TableManifest = TableManifest {
+    name: "forecast_accounts",
+    columns: &[text_pk!("account_id")],
+    foreign_keys: &[fk!("account_id", "accounts")],
+    indexes: &[], unique_keys: &[], triggers: &[], check_constraints: &[],
+};
+const INCOME_SOURCES: TableManifest = TableManifest {
+    name: "income_sources",
+    columns: &[
+        text_pk!("id"),
+        text_nn!("name"),
+        column!("amount", INTEGER, true, None, false),
+        text_nn!("account_id"),
+        text_nn!("frequency"),
+        text_nn!("anchor_date"),
+        text_opt!("end_date"),
+        int_default!("enabled", "1"),
+        int_default!("funds_spending", "1"),
+        text_opt!("schedule_id"),
+        text_nn!("created_at"),
+        text_nn!("updated_at"),
+    ],
+    foreign_keys: &[fk!("account_id", "accounts"), fk!("schedule_id", "schedules")],
+    indexes: &[], unique_keys: &[&["schedule_id"]], triggers: &[],
+    check_constraints: &[
+        "length(name) BETWEEN 1 AND 64",
+        "amount > 0 AND amount <= 999999999999",
+        "frequency IN ('weekly', 'biweekly', 'monthly', 'yearly')",
+        "anchor_date BETWEEN '1970-01-01' AND '2100-12-31'",
+        "end_date IS NULL OR end_date >= anchor_date",
+        "enabled IN (0, 1)",
+        "funds_spending IN (0, 1)",
+    ],
+};
+const INCOME_OCCURRENCES: TableManifest = TableManifest {
+    name: "income_occurrences",
+    columns: &[
+        text_pk!("id"),
+        text_nn!("source_id"),
+        text_nn!("original_date"),
+        text_nn!("expected_date"),
+        text_nn!("status"),
+        text_opt!("received_transaction_id"),
+        text_nn!("created_at"),
+        text_nn!("updated_at"),
+    ],
+    foreign_keys: &[fk!("source_id", "income_sources"), fk!("received_transaction_id", "transactions")],
+    indexes: &[], unique_keys: &[&["source_id", "original_date"], &["received_transaction_id"]], triggers: &[],
+    check_constraints: &[
+        "status IN ('expected', 'received', 'skipped')",
+        "(status = 'received') = (received_transaction_id IS NOT NULL)",
+    ],
+};
+const SCHEDULE_OCCURRENCE_LINKS: TableManifest = TableManifest {
+    name: "schedule_occurrence_links",
+    columns: &[
+        text_pk!("id"),
+        text_nn!("schedule_id"),
+        text_nn!("original_date"),
+        text_opt!("transaction_id"),
+        text_nn!("created_at"),
+    ],
+    foreign_keys: &[fk!("schedule_id", "schedules"), fk!("transaction_id", "transactions")],
+    indexes: &[], unique_keys: &[&["schedule_id", "original_date"], &["transaction_id"]], triggers: &[],
+    check_constraints: &["original_date BETWEEN '1970-01-01' AND '2100-12-31'"],
+};
+const FORECAST_OBLIGATIONS: TableManifest = TableManifest {
+    name: "forecast_obligations",
+    columns: &[
+        text_pk!("id"),
+        text_nn!("name"),
+        text_nn!("kind"),
+        text_nn!("account_id"),
+        text_opt!("transfer_account_id"),
+        column!("amount", INTEGER, true, None, false),
+        text_nn!("due_date"),
+        text_opt!("bucket_id"),
+        text_nn!("treatment"),
+        text_nn!("status"),
+        text_opt!("schedule_occurrence_id"),
+        text_nn!("created_at"),
+        text_nn!("updated_at"),
+    ],
+    foreign_keys: &[
+        fk!("account_id", "accounts"), fk!("transfer_account_id", "accounts"),
+        fk!("bucket_id", "category_types"), fk!("schedule_occurrence_id", "schedule_occurrence_links"),
+    ],
+    indexes: &[], unique_keys: &[&["schedule_occurrence_id"]], triggers: &[],
+    check_constraints: &[
+        "kind IN ('expense', 'transfer')",
+        "amount > 0 AND amount <= 999999999999",
+        "treatment IN ('ordinary', 'exceptional', 'scheduled')",
+        "status IN ('open', 'cancelled', 'settled')",
+        "(kind = 'transfer') = (transfer_account_id IS NOT NULL)",
+        "transfer_account_id IS NULL OR transfer_account_id <> account_id",
+        "treatment <> 'ordinary' OR bucket_id IS NOT NULL",
+    ],
+};
+const OBLIGATION_SETTLEMENTS: TableManifest = TableManifest {
+    name: "obligation_settlements",
+    columns: &[
+        text_pk!("transaction_id"),
+        text_nn!("obligation_id"),
+        column!("amount", INTEGER, true, None, false),
+        text_nn!("created_at"),
+    ],
+    foreign_keys: &[fk!("transaction_id", "transactions"), fk!("obligation_id", "forecast_obligations")],
+    indexes: &["idx_obligation_settlements_obligation"], unique_keys: &[], triggers: &[],
+    check_constraints: &["amount > 0 AND amount <= 999999999999"],
+};
+const FORECAST_RESERVES: TableManifest = TableManifest {
+    name: "forecast_reserves",
+    columns: &[
+        text_pk!("id"),
+        text_nn!("name"),
+        text_nn!("account_id"),
+        text_opt!("bucket_id"),
+        column!("amount", INTEGER, true, None, false),
+        int_default!("revision", "1"),
+        text_nn!("created_at"),
+        text_nn!("updated_at"),
+    ],
+    foreign_keys: &[fk!("account_id", "accounts"), fk!("bucket_id", "category_types")],
+    indexes: &[], unique_keys: &[], triggers: &[],
+    check_constraints: &[
+        "length(name) BETWEEN 1 AND 64",
+        "amount > 0 AND amount <= 999999999999",
+        "revision BETWEEN 1 AND 9007199254740991",
+    ],
+};
+const BILL_EARMARKS: TableManifest = TableManifest {
+    name: "bill_earmarks",
+    columns: &[
+        text_pk!("id"),
+        text_nn!("reserve_id"),
+        text_nn!("obligation_id"),
+        column!("amount", INTEGER, true, None, false),
+        text_nn!("status"),
+        int_default!("revision", "1"),
+        text_nn!("created_at"),
+        text_nn!("updated_at"),
+    ],
+    foreign_keys: &[fk!("reserve_id", "forecast_reserves"), fk!("obligation_id", "forecast_obligations")],
+    indexes: &["idx_bill_earmarks_reserve", "ux_bill_earmarks_active_obligation"],
+    unique_keys: &[], triggers: &[],
+    check_constraints: &[
+        "amount > 0 AND amount <= 999999999999",
+        "status IN ('active', 'released')",
+        "revision BETWEEN 1 AND 9007199254740991",
+    ],
+};
+const RESERVE_ALLOCATIONS: TableManifest = TableManifest {
+    name: "reserve_allocations",
+    columns: &[
+        text_pk!("transaction_id"),
+        text_nn!("reserve_id"),
+        text_opt!("earmark_id"),
+        column!("amount", INTEGER, true, None, false),
+        text_nn!("created_at"),
+    ],
+    foreign_keys: &[
+        fk!("transaction_id", "transactions"), fk!("reserve_id", "forecast_reserves"),
+        fk!("earmark_id", "bill_earmarks"),
+    ],
+    indexes: &["idx_reserve_allocations_reserve"], unique_keys: &[], triggers: &[],
+    check_constraints: &["amount > 0 AND amount <= 999999999999"],
+};
+const FORECAST_COVERAGE: TableManifest = TableManifest {
+    name: "forecast_coverage",
+    columns: &[
+        text_pk!("from_date"),
+        text_nn!("through_date"),
+        column!("complete", INTEGER, true, None, false),
+    ],
+    foreign_keys: &[], indexes: &[], unique_keys: &[], triggers: &[],
+    check_constraints: &[
+        "from_date BETWEEN '1970-01-01' AND '2100-12-31'",
+        "through_date BETWEEN '1970-01-01' AND '2100-12-31'",
+        "complete IN (0, 1)",
+        "from_date <= through_date",
+    ],
+};
+const FORECAST_EXCEPTIONAL_TRANSACTIONS: TableManifest = TableManifest {
+    name: "forecast_exceptional_transactions",
+    columns: &[text_pk!("transaction_id")],
+    foreign_keys: &[fk!("transaction_id", "transactions")],
+    indexes: &[], unique_keys: &[], triggers: &[], check_constraints: &[],
+};
+const TABLES_V10: &[TableManifest] = &[
+    ACCOUNTS, APP_META, AUTOMATIC_BACKUP_COPIES, AUTOMATIC_BACKUP_STATE, BILL_EARMARKS, BUDGETS,
+    CATEGORIZE_RULES, CATEGORY_TAGS, CATEGORY_TYPES_V4, CHANGE_LOG, FORECAST_ACCOUNTS,
+    FORECAST_COVERAGE, FORECAST_EXCEPTIONAL_TRANSACTIONS, FORECAST_OBLIGATIONS, FORECAST_RESERVES,
+    FORECAST_SETTINGS, GOALS, INCOME_OCCURRENCES, INCOME_SOURCES, OBLIGATION_SETTLEMENTS,
+    OPERATION_RECEIPTS, RECONCILIATIONS, RESERVE_ALLOCATIONS, SCHEDULE_OCCURRENCE_LINKS, SCHEDULES,
+    TRANSACTION_DRAFTS, TRANSACTION_EDIT_VERSIONS, TRANSACTIONS_V9,
+];
+
 /// The manifest for a released schema version, or `None` for unsupported ones.
 pub fn manifest_for(version: i64) -> Option<&'static SchemaManifest> {
     match version {
@@ -764,6 +985,7 @@ pub fn manifest_for(version: i64) -> Option<&'static SchemaManifest> {
         7 => Some(&SchemaManifest { version: 7, tables: TABLES_V7 }),
         8 => Some(&SchemaManifest { version: 8, tables: TABLES_V8 }),
         9 => Some(&SchemaManifest { version: 9, tables: TABLES_V9 }),
+        10 => Some(&SchemaManifest { version: 10, tables: TABLES_V10 }),
         _ => None,
     }
 }
@@ -877,6 +1099,26 @@ pub fn validate_manifest(connection: &rusqlite::Connection, version: i64) -> DbR
         {
             for operation in ["insert", "update", "delete"] {
                 if !trigger_exists(connection, &format!("trg_content_{table}_{operation}"))? {
+                    return Err(DbError::new(ErrorCode::DatabaseInvalid));
+                }
+            }
+        }
+    }
+    if version >= 10 {
+        for trigger in crate::database::migrations::FORECAST_LEDGER_TRIGGERS {
+            if !trigger_exists(connection, trigger)? {
+                return Err(DbError::new(ErrorCode::DatabaseInvalid));
+            }
+        }
+        for table in crate::database::migrations::FORECAST_TABLES_V10 {
+            for operation in ["insert", "update", "delete"] {
+                let content = trigger_exists(connection, &format!("trg_content_{table}_{operation}"))?;
+                let revision = match (*table, operation) {
+                    ("forecast_settings", "update") => trigger_exists(connection, "trg_forecast_revision_forecast_settings_update")?,
+                    ("forecast_settings", _) => true,
+                    _ => trigger_exists(connection, &format!("trg_forecast_revision_{table}_{operation}"))?,
+                };
+                if !content || !revision {
                     return Err(DbError::new(ErrorCode::DatabaseInvalid));
                 }
             }

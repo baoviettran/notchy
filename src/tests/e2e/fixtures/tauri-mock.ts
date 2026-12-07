@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve as resolvePath } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test as base } from '@playwright/test';
+import { FORECAST_RECEIPTS_TABLE, FORECAST_SCHEMA, FORECAST_TABLES } from '../../../lib/db/browser/migrations/009_spending_forecast';
 
 export interface TauriMockOptions {
 	/** Rows written into the live DB's app_meta immediately after load (before runAutoBackup reads them). */
@@ -93,7 +94,10 @@ export async function injectTauriMock(page: Page, opts: TauriMockOptions = {}): 
 	await page.addInitScript(`
 const opts = window.__NOTCHY_TAURI_MOCK_OPTIONS__ || {};
 const APP_DATA_DIR = '/notchy/appdata';
-const LATEST = 8;
+const LATEST = 9;
+const FORECAST_SCHEMA = ${JSON.stringify(FORECAST_SCHEMA)};
+const FORECAST_RECEIPTS_TABLE = ${JSON.stringify(FORECAST_RECEIPTS_TABLE)};
+const FORECAST_TABLES = ${JSON.stringify(FORECAST_TABLES)};
 const LIVE_PATH = 'sqlite:notchy.db';
 const LIVE_DB_PATH = '/notchy/appdata/notchy.db';
 let activeDbPath = LIVE_DB_PATH;
@@ -894,7 +898,20 @@ window.__TAURI_INTERNALS__ = {
 				db.run("CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_insert AFTER insert ON transaction_drafts BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END");
 				db.run("CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_update AFTER update ON transaction_drafts WHEN OLD.payload IS NOT NEW.payload OR OLD.status IS NOT NEW.status OR OLD.submitted_transaction_id IS NOT NEW.submitted_transaction_id OR OLD.submit_operation_id IS NOT NEW.submit_operation_id OR OLD.submit_result IS NOT NEW.submit_result OR OLD.base_transaction IS NOT NEW.base_transaction BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END");
 				db.run("CREATE TRIGGER IF NOT EXISTS trg_content_transaction_drafts_delete AFTER delete ON transaction_drafts BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END");
-				db.run("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('schema_version', '8')");
+				// Browser migration 009 (mirrors 009_spending_forecast.ts).
+				for (const statement of FORECAST_SCHEMA) db.run(statement);
+				db.run(FORECAST_RECEIPTS_TABLE);
+				const bumpForecast = ' BEGIN UPDATE forecast_settings SET content_revision=content_revision+1 WHERE id=1; END';
+				db.run('CREATE TRIGGER IF NOT EXISTS trg_forecast_revision_forecast_settings_update AFTER UPDATE OF buffer, accounts_configured ON forecast_settings' + bumpForecast);
+				for (const table of FORECAST_TABLES) {
+					const columns = select(db, 'PRAGMA table_info(' + table + ')', []).map(c => c.name).filter(c => !['created_at','updated_at'].includes(c));
+					for (const operation of ['insert','update','delete']) {
+						if (table !== 'forecast_settings') db.run('CREATE TRIGGER IF NOT EXISTS trg_forecast_revision_' + table + '_' + operation + ' AFTER ' + operation + ' ON ' + table + bumpForecast);
+						const when = operation === 'update' ? ' WHEN ' + columns.map(c => 'OLD.' + c + ' IS NOT NEW.' + c).join(' OR ') : '';
+						db.run('CREATE TRIGGER IF NOT EXISTS trg_content_' + table + '_' + operation + ' AFTER ' + operation + ' ON ' + table + when + ' BEGIN UPDATE automatic_backup_state SET content_revision=content_revision+1 WHERE id=1; END');
+					}
+				}
+				db.run("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('schema_version', '9')");
 			}
 
 

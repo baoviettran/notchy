@@ -594,8 +594,8 @@ fn migration_seven_creates_the_schedules_table() {
 }
 
 #[test]
-fn the_v9_manifest_is_the_latest_one() {
-    assert_eq!(LATEST_SCHEMA_VERSION, 9);
+fn the_v10_manifest_is_the_latest_one() {
+    assert_eq!(LATEST_SCHEMA_VERSION, 10);
     assert_eq!(MIN_SUPPORTED_SCHEMA_VERSION, 3);
     // A database at 8 validates against the manifest for 8 — the startup gate.
     let db = fresh_current_db();

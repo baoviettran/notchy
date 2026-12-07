@@ -335,3 +335,20 @@ fn draft_commands_are_registered_with_bound_session_and_trusted_owner() {
         }
     }
 }
+
+#[test]
+fn forecast_commands_are_registered_with_bound_session_and_exported_contracts() {
+    let commands = include_str!("../src/database/commands.rs");
+    let registration = include_str!("../src/lib.rs");
+    for name in ["forecast_read", "forecast_mutate", "forecast_evaluate"] {
+        assert!(registration.contains(&format!("            {name},")), "missing registration {name}");
+        let body = commands.split(&format!("pub async fn {name}(")).nth(1).expect("missing forecast command").split("#[tauri::command]").next().unwrap();
+        assert!(body.contains("session: ProfileSession"));
+        assert!(body.contains("coordinator.with_session(&session"));
+        assert!(!body.contains("today: IsoDate"), "native derives today; the caller cannot pick it");
+    }
+    let bindings = notchy_lib::database::commands::generate_bindings();
+    for ty in ["ForecastState", "ForecastMutation", "ForecastChange", "ForecastMutationResult", "IncomeResolution", "SettleObligationInput", "SaveBillEarmarkInput", "ForecastSnapshot", "ForecastResult", "ForecastEvaluation"] {
+        assert!(bindings.contains(&format!("export type {ty} ")), "missing contract {ty}");
+    }
+}

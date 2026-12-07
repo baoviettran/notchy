@@ -20,7 +20,7 @@ use crate::database::manifest::{inspect_schema, validate_manifest};
 use crate::database::types::OperationId;
 
 /// The newest released schema version.
-pub const LATEST_SCHEMA_VERSION: i64 = 9;
+pub const LATEST_SCHEMA_VERSION: i64 = 10;
 /// The oldest schema version still supported for in-place migration.
 pub const MIN_SUPPORTED_SCHEMA_VERSION: i64 = 3;
 
@@ -44,6 +44,7 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 7, name: "schedules", up: migration_007 },
     Migration { version: 8, name: "automatic_backup", up: migration_008 },
     Migration { version: 9, name: "transaction_drafts", up: migration_009 },
+    Migration { version: 10, name: "spending_forecast", up: migration_010 },
 ];
 
 /// Fault-injection point for atomic-rollback tests.
@@ -838,6 +839,201 @@ fn migration_009(transaction: &Transaction<'_>) -> DbResult<()> {
     for statement in DRAFT_SCHEMA {
         sql(transaction.execute_batch(statement))?;
         failpoint_step(9)?;
+    }
+    Ok(())
+}
+
+// Migration 10: profile-local forecasting inputs. Ledger rows are never written here.
+/// Ledger-side guards that hold on every write path in both adapters: a
+/// receipt never stays backed by a deleted or re-kinded transaction, an
+/// enrolled schedule never auto-posts again, and settlement/reserve links are
+/// dropped or clamped when their transaction stops matching.
+pub(crate) const FORECAST_LEDGER_TRIGGERS: &[&str] = &[
+    "trg_forecast_income_receipt_update", "trg_forecast_income_receipt_delete",
+    "trg_forecast_enrolled_schedule_confirmation", "trg_forecast_links_retarget", "trg_forecast_links_amount",
+    "trg_forecast_links_delete",
+];
+pub(crate) const FORECAST_TABLES_V10: &[&str] = &[
+    "forecast_settings", "forecast_accounts", "income_sources", "income_occurrences",
+    "schedule_occurrence_links", "forecast_obligations", "obligation_settlements",
+    "forecast_reserves", "bill_earmarks", "reserve_allocations", "forecast_coverage",
+    "forecast_exceptional_transactions",
+];
+pub(crate) const FORECAST_SCHEMA: &[&str] = &[
+    r#"CREATE TABLE IF NOT EXISTS forecast_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    buffer INTEGER NOT NULL DEFAULT 0 CHECK (buffer BETWEEN 0 AND 9007199254740991),
+    accounts_configured INTEGER NOT NULL DEFAULT 0 CHECK (accounts_configured IN (0, 1)),
+    revision INTEGER NOT NULL DEFAULT 0 CHECK (revision BETWEEN 0 AND 9007199254740991),
+    content_revision INTEGER NOT NULL DEFAULT 0 CHECK (content_revision BETWEEN 0 AND 9007199254740991)
+)"#,
+    r#"INSERT OR IGNORE INTO forecast_settings (id) VALUES (1)"#,
+    r#"CREATE TABLE IF NOT EXISTS forecast_accounts (
+    account_id TEXT PRIMARY KEY REFERENCES accounts(id)
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS income_sources (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+    amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 999999999999),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    frequency TEXT NOT NULL CHECK (frequency IN ('weekly', 'biweekly', 'monthly', 'yearly')),
+    anchor_date TEXT NOT NULL CHECK (anchor_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    end_date TEXT CHECK (end_date IS NULL OR end_date >= anchor_date),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    funds_spending INTEGER NOT NULL DEFAULT 1 CHECK (funds_spending IN (0, 1)),
+    schedule_id TEXT UNIQUE REFERENCES schedules(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS income_occurrences (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES income_sources(id),
+    original_date TEXT NOT NULL CHECK (original_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    expected_date TEXT NOT NULL CHECK (expected_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    status TEXT NOT NULL CHECK (status IN ('expected', 'received', 'skipped')),
+    received_transaction_id TEXT UNIQUE REFERENCES transactions(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (source_id, original_date),
+    CHECK ((status = 'received') = (received_transaction_id IS NOT NULL))
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS schedule_occurrence_links (
+    id TEXT PRIMARY KEY,
+    schedule_id TEXT NOT NULL REFERENCES schedules(id),
+    original_date TEXT NOT NULL CHECK (original_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    transaction_id TEXT UNIQUE REFERENCES transactions(id),
+    created_at TEXT NOT NULL,
+    UNIQUE (schedule_id, original_date)
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS forecast_obligations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+    kind TEXT NOT NULL CHECK (kind IN ('expense', 'transfer')),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    transfer_account_id TEXT REFERENCES accounts(id),
+    amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 999999999999),
+    due_date TEXT NOT NULL CHECK (due_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    bucket_id TEXT REFERENCES category_types(id),
+    treatment TEXT NOT NULL CHECK (treatment IN ('ordinary', 'exceptional', 'scheduled')),
+    status TEXT NOT NULL CHECK (status IN ('open', 'cancelled', 'settled')),
+    schedule_occurrence_id TEXT UNIQUE REFERENCES schedule_occurrence_links(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK ((kind = 'transfer') = (transfer_account_id IS NOT NULL)),
+    CHECK (transfer_account_id IS NULL OR transfer_account_id <> account_id),
+    CHECK (treatment <> 'ordinary' OR bucket_id IS NOT NULL)
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS obligation_settlements (
+    transaction_id TEXT PRIMARY KEY REFERENCES transactions(id),
+    obligation_id TEXT NOT NULL REFERENCES forecast_obligations(id),
+    amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 999999999999),
+    created_at TEXT NOT NULL
+)"#,
+    r#"CREATE INDEX IF NOT EXISTS idx_obligation_settlements_obligation ON obligation_settlements(obligation_id)"#,
+    r#"CREATE TABLE IF NOT EXISTS forecast_reserves (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    bucket_id TEXT REFERENCES category_types(id),
+    amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 999999999999),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision BETWEEN 1 AND 9007199254740991),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS bill_earmarks (
+    id TEXT PRIMARY KEY,
+    reserve_id TEXT NOT NULL REFERENCES forecast_reserves(id),
+    obligation_id TEXT NOT NULL REFERENCES forecast_obligations(id),
+    amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 999999999999),
+    status TEXT NOT NULL CHECK (status IN ('active', 'released')),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision BETWEEN 1 AND 9007199254740991),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)"#,
+    r#"CREATE INDEX IF NOT EXISTS idx_bill_earmarks_reserve ON bill_earmarks(reserve_id)"#,
+    r#"CREATE UNIQUE INDEX IF NOT EXISTS ux_bill_earmarks_active_obligation ON bill_earmarks(obligation_id) WHERE status = 'active'"#,
+    r#"CREATE TABLE IF NOT EXISTS reserve_allocations (
+    transaction_id TEXT PRIMARY KEY REFERENCES transactions(id),
+    reserve_id TEXT NOT NULL REFERENCES forecast_reserves(id),
+    earmark_id TEXT REFERENCES bill_earmarks(id),
+    amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 999999999999),
+    created_at TEXT NOT NULL
+)"#,
+    r#"CREATE INDEX IF NOT EXISTS idx_reserve_allocations_reserve ON reserve_allocations(reserve_id)"#,
+    r#"CREATE TABLE IF NOT EXISTS forecast_coverage (
+    from_date TEXT PRIMARY KEY CHECK (from_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    through_date TEXT NOT NULL CHECK (through_date BETWEEN '1970-01-01' AND '2100-12-31'),
+    complete INTEGER NOT NULL CHECK (complete IN (0, 1)),
+    CHECK (from_date <= through_date)
+)"#,
+    r#"CREATE TABLE IF NOT EXISTS forecast_exceptional_transactions (
+    transaction_id TEXT PRIMARY KEY REFERENCES transactions(id)
+)"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_update AFTER UPDATE OF deleted_at, kind, account_id ON transactions
+BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL
+WHERE received_transaction_id = NEW.id AND (NEW.deleted_at IS NOT NULL OR NEW.kind <> 'income'
+OR NEW.account_id <> (SELECT account_id FROM income_sources WHERE id = income_occurrences.source_id)); END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_income_receipt_delete BEFORE DELETE ON transactions
+BEGIN UPDATE income_occurrences SET status = 'expected', received_transaction_id = NULL WHERE received_transaction_id = OLD.id; END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_links_retarget AFTER UPDATE OF kind, account_id, transfer_account_id ON transactions
+BEGIN
+DELETE FROM obligation_settlements WHERE transaction_id = NEW.id AND NOT EXISTS (
+SELECT 1 FROM forecast_obligations o WHERE o.id = obligation_settlements.obligation_id AND o.account_id = NEW.account_id
+AND ((o.kind = 'expense' AND NEW.kind = 'expense' AND NEW.transfer_account_id IS NULL)
+OR (o.kind = 'transfer' AND NEW.kind = 'transfer' AND NEW.transfer_account_id = o.transfer_account_id)));
+DELETE FROM reserve_allocations WHERE transaction_id = NEW.id AND NOT EXISTS (
+SELECT 1 FROM forecast_reserves v WHERE v.id = reserve_allocations.reserve_id AND v.account_id = NEW.account_id
+AND NEW.kind IN ('expense', 'transfer'));
+DELETE FROM forecast_exceptional_transactions WHERE transaction_id = NEW.id AND NEW.kind <> 'expense';
+END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_links_amount AFTER UPDATE OF amount ON transactions
+BEGIN
+UPDATE obligation_settlements SET amount = NEW.amount WHERE transaction_id = NEW.id AND amount > NEW.amount;
+UPDATE reserve_allocations SET amount = NEW.amount WHERE transaction_id = NEW.id AND amount > NEW.amount;
+END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_links_delete BEFORE DELETE ON transactions
+BEGIN
+DELETE FROM obligation_settlements WHERE transaction_id = OLD.id;
+DELETE FROM reserve_allocations WHERE transaction_id = OLD.id;
+DELETE FROM forecast_exceptional_transactions WHERE transaction_id = OLD.id;
+DELETE FROM schedule_occurrence_links WHERE transaction_id = OLD.id;
+END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS trg_forecast_enrolled_schedule_confirmation AFTER UPDATE OF posts_transaction ON schedules
+WHEN NEW.posts_transaction <> 0 AND EXISTS (SELECT 1 FROM income_sources WHERE schedule_id = NEW.id)
+BEGIN UPDATE schedules SET posts_transaction = 0 WHERE id = NEW.id; END"#,
+];
+
+/// Every forecast write advances `forecast_settings.content_revision`, which
+/// `expectedRevision` is checked against. Settings bookkeeping columns are
+/// excluded so the bump itself cannot recurse.
+pub(crate) fn forecast_revision_statements() -> Vec<String> {
+    let bump = "BEGIN UPDATE forecast_settings SET content_revision = content_revision + 1 WHERE id = 1; END";
+    let mut statements = vec![format!(
+        "CREATE TRIGGER IF NOT EXISTS trg_forecast_revision_forecast_settings_update AFTER UPDATE OF buffer, accounts_configured ON forecast_settings {bump}"
+    )];
+    for table in FORECAST_TABLES_V10.iter().filter(|table| **table != "forecast_settings") {
+        for operation in ["insert", "update", "delete"] {
+            statements.push(format!(
+                "CREATE TRIGGER IF NOT EXISTS trg_forecast_revision_{table}_{operation} AFTER {operation} ON {table} {bump}"
+            ));
+        }
+    }
+    statements
+}
+
+fn migration_010(transaction: &Transaction<'_>) -> DbResult<()> {
+    use crate::database::automatic_backup::content_revision_statements;
+    for statement in FORECAST_SCHEMA {
+        sql(transaction.execute_batch(statement))?;
+        failpoint_step(10)?;
+    }
+    for statement in forecast_revision_statements() {
+        sql(transaction.execute_batch(&statement))?;
+        failpoint_step(10)?;
+    }
+    for statement in content_revision_statements(transaction, FORECAST_TABLES_V10)? {
+        sql(transaction.execute_batch(&statement))?;
+        failpoint_step(10)?;
     }
     Ok(())
 }

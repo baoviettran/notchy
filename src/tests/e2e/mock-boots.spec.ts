@@ -2,6 +2,7 @@ import { test, expect, rawQuery, rawExecute } from './fixtures/tauri-mock';
 import type { Page } from '@playwright/test';
 import type { DatabaseService } from '../../lib/db/browser/service';
 import { validateDatabase } from '../../lib/backup/validation';
+import { LATEST_SCHEMA_VERSION } from '../../lib/db/browser/migrations';
 
 // Opt in explicitly: with no tauriMockOptions the app would boot the browser
 // fallback, which proves nothing about the mock.
@@ -22,7 +23,7 @@ async function expectDraftSchema(page: Page) {
 	await expect.poll(async () => {
 		try { return await rawQuery<{ value: string }>(page, "SELECT value FROM app_meta WHERE key='schema_version'"); }
 		catch { return []; }
-	}).toEqual([{ value: '8' }]);
+	}).toEqual([{ value: String(LATEST_SCHEMA_VERSION) }]);
 	expect(await rawQuery(page, "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('transaction_drafts','transaction_edit_versions') ORDER BY name")).toEqual([
 		{ name: 'transaction_drafts' }, { name: 'transaction_edit_versions' }
 	]);
@@ -31,7 +32,7 @@ async function expectDraftSchema(page: Page) {
 		{ name: 'trg_transaction_edit_versions_delete' }, { name: 'trg_transaction_edit_versions_insert' }, { name: 'trg_transaction_edit_versions_update' }
 	]);
 	const sqlite = { query: <T>(sql: string, values?: unknown[]) => rawQuery<T>(page, sql, values) } as DatabaseService;
-	expect(await validateDatabase(sqlite, { exact: 8 })).toEqual({ valid: true, schemaVersion: 8 });
+	expect(await validateDatabase(sqlite, { exact: LATEST_SCHEMA_VERSION })).toEqual({ valid: true, schemaVersion: LATEST_SCHEMA_VERSION });
 	const [before] = await rawQuery<{ revision: number }>(page, 'SELECT content_revision AS revision FROM automatic_backup_state');
 	await rawExecute(page, "INSERT INTO transaction_drafts (id,payload,revision,status,created_at,updated_at) VALUES ('draft','{broken',1,'active','x','x')");
 	await rawExecute(page, "UPDATE transaction_drafts SET revision=2,updated_at='later' WHERE id='draft'");

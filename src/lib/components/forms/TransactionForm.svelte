@@ -24,6 +24,8 @@
 	import { parseDraftAmount } from '$lib/drafts/amount';
 	import { importLegacyDraft } from '$lib/drafts/legacy';
 	import type { DraftBaseline, DraftPayloadV1 } from '$lib/drafts/types';
+	import type { DraftForecastLinks } from '$lib/native/contracts.generated';
+	import type { ForecastState } from '$lib/forecast/types';
 
 	let { mode = 'full', existing = null, draftId = undefined, onclose = () => {}, onsave = () => {} }: {
 		mode?: 'full' | 'quick';
@@ -105,6 +107,24 @@
 	let description = $state(existing?.description ?? '');
 	let transferAccountId = $state(existing?.transfer_account_id ?? '');
 	let refundOfId = $state(existing?.refund_of_id ?? '');
+	// `bill:<id>` or `reserve:<id>`; only new captures may carry forecast links.
+	let forecastLink = $state('');
+	let allocatedAmount = $state('');
+	let exceptionalLink = $state(false);
+	let forecastState = $state<ForecastState | null>(null);
+	function forecastLinks(): DraftForecastLinks | null {
+		// Links are kept without forecast state, so a resumed draft never loses them while it loads or fails to.
+		if (!linksAllowed) return null;
+		const exceptional = exceptionalLink && kind === 'expense';
+		if (forecastLink === '' && !exceptional) return null;
+		const reserveId = forecastLink.startsWith('reserve:') ? forecastLink.slice(8) : null;
+		return {
+			obligationId: forecastLink.startsWith('bill:') ? forecastLink.slice(5) : null,
+			reserveId,
+			allocatedAmount: reserveId ? (allocatedAmount || amount) : '',
+			treatment: exceptional ? 'exceptional' : 'ordinary'
+		};
+	}
 	let saving = $state(false);
 	let error = $state('');
 	let amountError = $state('');
@@ -119,6 +139,17 @@
 	// The edit context travels with the payload: a resumed edit draft keeps
 	// its stored baseline, a fresh capture starts new.
 	let baseContext = $state<{ mode: 'new' | 'edit'; transactionId: string | null; baseTransaction: DraftBaseline | null }>({ mode: 'new', transactionId: null, baseTransaction: null });
+	const linksAllowed = $derived(baseContext.mode === 'new' && mode === 'full' && (kind === 'expense' || kind === 'transfer'));
+	const linkable = $derived(linksAllowed && forecastState !== null);
+	const forecastLinkOptions = $derived.by(() => {
+		void settings.locale;
+		if (!forecastState) return [];
+		return [
+			{ value: '', label: m.forms_forecast_link_none() },
+			...forecastState.obligations.filter((o) => o.status === 'open').map((o) => ({ value: `bill:${o.id}`, label: m.forms_forecast_link_bill({ name: o.name }) })),
+			...forecastState.reserves.map((r) => ({ value: `reserve:${r.id}`, label: m.forms_forecast_link_reserve({ name: r.name }) }))
+		];
+	});
 	// Locale/currency captured with the amount text; a mid-edit switch never
 	// moves this silently.
 	let draftCaptured = $state<{ parsingLocale: string; currency: string }>({ parsingLocale: settings.locale, currency: settings.currency });
@@ -174,8 +205,9 @@
 		// The stored payload and the submitted transaction must agree exactly:
 		// fields that do not apply to this kind are cleared on both sides.
 		const transfer = kind === 'transfer';
+		const links = forecastLinks();
 		return {
-			version: 1, surface: 'full', mode: baseContext.mode, transactionId: baseContext.transactionId, baseTransaction: baseContext.baseTransaction,
+			...(links ? { version: 2, forecastLinks: links } : { version: 1 }), surface: 'full', mode: baseContext.mode, transactionId: baseContext.transactionId, baseTransaction: baseContext.baseTransaction,
 			kind, amount, date, accountId,
 			transferAccountId: transfer ? transferAccountId : '',
 			refundOfId: transfer ? '' : refundOfId,
@@ -291,6 +323,10 @@
 			return;
 		}
 		const draftSession = getBoundProfileSession() ?? { profileId: 'unbound', generation: '' };
+		if (!existing) {
+			// Forecast links are optional; a capture never waits on forecast state.
+			db.forecast.read().then((state) => (forecastState = state), () => (forecastState = null));
+		}
 
 		let resumed: { id?: string; payload: DraftPayloadV1 } | null = null;
 		if (!existing && !draftId) {
@@ -365,6 +401,10 @@
 		accountId = payload.accountId || (session.lastUsedAccountId ?? accounts.items[0]?.id ?? '');
 		baseContext = { mode: payload.mode, transactionId: payload.transactionId, baseTransaction: payload.baseTransaction };
 		showAdvancedKinds = !['expense', 'income'].includes(payload.kind);
+		const links = payload.forecastLinks;
+		forecastLink = links?.obligationId ? `bill:${links.obligationId}` : links?.reserveId ? `reserve:${links.reserveId}` : '';
+		allocatedAmount = links?.reserveId ? links.allocatedAmount : '';
+		exceptionalLink = links?.treatment === 'exceptional';
 	}
 
 	function buildEditPayload(tx: Transaction, baseline: DraftBaseline | null): DraftPayloadV1 {
@@ -620,6 +660,19 @@
 		{#if suggestedTag && tagId === suggestedTag}
 			<span class="text-xs text-dim mt-1">{L.tagAuto}</span>
 		{/if}
+	{/if}
+
+	{#if linkable && forecastLinkOptions.length > 1}
+		<Select label={m.forms_forecast_link()} bind:value={forecastLink} options={forecastLinkOptions} />
+		{#if forecastLink.startsWith('reserve:')}
+			<Input label={m.forms_forecast_allocated()} bind:value={allocatedAmount} placeholder={amount} />
+		{/if}
+	{/if}
+	{#if linkable && kind === 'expense'}
+		<label class="flex items-center gap-2 text-sm text-dim">
+			<input type="checkbox" bind:checked={exceptionalLink} />
+			{m.forms_forecast_exceptional()}
+		</label>
 	{/if}
 
 	<!-- PAYEE + DATE/DESCRIPTION (full mode only) -->

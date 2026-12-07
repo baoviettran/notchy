@@ -62,6 +62,11 @@ Xong rồi, bắt đầu dùng thôi.
 - **Tìm kiếm** — nhấn `/` để đưa con trỏ vào thanh tìm kiếm, tìm giao dịch theo người nhận hoặc diễn giải
 - **Giao dịch thường xuyên** — các giao dịch dùng nhiều nhất hiển thị thành thẻ một chạm trên trang Tổng quan
 - **Bản nháp giao dịch** — đóng biểu mẫu hoặc đóng ứng dụng trước khi lưu và nội dung đang nhập được giữ lại thành một bản nháp bền (kể cả nguyên văn số tiền đã gõ) qua các lần khởi động lại và đổi hồ sơ. Trang Bản nháp liệt kê các mục này; chọn Tiếp tục để hoàn tất hoặc bỏ mục để loại bỏ. Bản nháp đã ghi nhận chỉ được ghi đúng một lần — kể cả khi xác nhận lưu bị thất lạc giữa chừng — nên thử lưu lại không bao giờ tạo bản trùng lặp.
+- **Chi tiêu đến kỳ thu nhập tới** — thẻ trên Tổng quan cho biết bạn còn chi được bao nhiêu trước khoản thu nhập dự kiến gần nhất, và dự đoán còn lại bao nhiêu khi khoản đó về.
+  - "Có thể chi" là tiền mặt của các tài khoản đã chọn, trừ hóa đơn đã biết, khoản dự trữ và vùng đệm. Thu nhập chưa nhận không bao giờ được tính.
+  - Dự đoán dựa trên trung vị chi tiêu theo tuần của các giai đoạn đã ghi chép đầy đủ.
+  - Bật **Xem trước bản nháp** để thấy các bản nháp đang chờ sẽ ảnh hưởng con số thế nào. Con số chính thức không đổi.
+  - Thiết lập tài khoản, vùng đệm, nguồn thu nhập, hóa đơn, khoản dự trữ và phạm vi dữ liệu trong Cài đặt → Thiết lập dự báo. Khi một khoản thu nhập đến hạn, dự báo tạm dừng cho tới khi bạn xác nhận bằng cách liên kết giao dịch thật, bỏ qua hoặc dời ngày.
 
 ### Điều hướng
 

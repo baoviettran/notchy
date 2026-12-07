@@ -147,6 +147,18 @@ describe('postDueSchedules', () => {
 		expect(await txDates()).toHaveLength(CATCH_UP_CAP * 2);
 	});
 
+	it('records one stable occurrence link per posted transaction', async () => {
+		const id = await seed();
+
+		await postDueSchedules(db, '2026-04-30');
+
+		expect(
+			await raw.query(
+				'SELECT l.schedule_id, l.original_date, t.date FROM schedule_occurrence_links l JOIN transactions t ON t.id = l.transaction_id ORDER BY l.original_date'
+			)
+		).toEqual(['2026-01-31', '2026-02-28', '2026-03-28', '2026-04-28'].map((date) => ({ schedule_id: id, original_date: date, date })));
+	});
+
 	it('posts nothing when the start date is in the future', async () => {
 		await seed({ start_date: '2027-01-01' });
 

@@ -164,7 +164,8 @@ async fn restore_into_new_profile_preserves_payload_without_inheriting_live_clai
 
 #[test]
 fn migration_nine_seeds_existing_versions_and_rolls_back_each_statement() {
-    let before = fixture();
+    let mut before = Connection::open_in_memory().unwrap();
+    run_migrations(&mut before, 9, FailurePoint::None).unwrap();
     // Use an actual v8 source and an existing transaction, preserving old manifests.
     let source = std::env::temp_dir().join(format!("draft-v8-{}.sqlite", id()));
     let mut old = Connection::open(&source).unwrap();
@@ -589,4 +590,101 @@ fn preserves_raw_draft_and_ledger_when_linked_refund_to_expense_is_rejected() {
 #[test]
 fn preserves_raw_draft_and_ledger_when_linked_refund_to_income_is_rejected() {
     preserves_rejected_linked_refund_conversion(notchy_lib::database::TransactionKind::Income);
+}
+
+// Version-2 forecast links (spending forecast Task 9).
+fn forecast_links(obligation: Option<&str>, reserve: Option<&str>, allocated: &str) -> DraftForecastLinks {
+    serde_json::from_value(json!({ "obligationId": obligation, "reserveId": reserve, "allocatedAmount": allocated, "treatment": "ordinary" })).unwrap()
+}
+fn forecast_ready(conn: &mut Connection) -> (DraftWrite, DraftSubmit) {
+    use notchy_lib::database::domains::forecast::{mutate_forecast, ForecastMutation};
+    use notchy_lib::database::types::IsoDate;
+    let (draft, input) = ready(conn);
+    let today = IsoDate::parse("2026-10-28").unwrap();
+    for (kind, payload) in [
+        ("save-settings", json!({ "selectedAccountIds": ["submit-a"], "buffer": 0 })),
+        ("save-obligation", json!({ "id": "01JB000000000000000000B111", "name": "Rent", "kind": "expense", "accountId": "submit-a",
+            "transferAccountId": null, "amount": 100_000, "dueDate": "2026-10-30", "bucketId": "bucket_essentials", "treatment": "ordinary" })),
+        ("save-reserve", json!({ "id": "01JB000000000000000000RES1", "name": "Repairs", "accountId": "submit-a", "bucketId": null, "amount": 50_000 })),
+    ] {
+        let revision: i64 = conn.query_row("SELECT content_revision FROM forecast_settings", [], |r| r.get(0)).unwrap();
+        let input: ForecastMutation = serde_json::from_value(json!({ "expectedRevision": revision, "kind": kind, "payload": payload })).unwrap();
+        mutate_forecast(conn, OperationId::generate(), &today, input).unwrap();
+    }
+    (draft, input)
+}
+
+#[test]
+fn version_two_links_round_trip_and_version_one_stays_unlinked() {
+    let mut conn = fixture();
+    let (mut draft, _) = ready(&mut conn);
+    let plain_id = draft.id.clone();
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft.clone()).unwrap();
+    let raw: String = conn.query_row("SELECT payload FROM transaction_drafts WHERE id=?1", [&plain_id], |r| r.get(0)).unwrap();
+    assert!(!raw.contains("forecastLinks"));
+    draft.id = id();
+    draft.payload.version = 2;
+    assert_eq!(upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft.clone()).unwrap_err().code, ErrorCode::InvalidInput);
+    draft.payload.forecast_links = Some(forecast_links(None, Some("01JB000000000000000000RES1"), "10k"));
+    let saved = upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft.clone()).unwrap();
+    assert!(matches!(saved.payload, DraftPayloadEnvelope::Supported { payload_version: 2, .. }));
+    conn.execute("UPDATE transaction_drafts SET payload=json_set(payload,'$.version',1) WHERE id=?1", [&draft.id]).unwrap();
+    assert!(matches!(get_draft(&conn, &draft.id).unwrap().unwrap().payload, DraftPayloadEnvelope::Invalid { .. }));
+}
+
+#[test]
+fn submit_applies_saved_links_atomically() {
+    let mut conn = fixture();
+    let (mut draft, input) = forecast_ready(&mut conn);
+    draft.payload.version = 2;
+    draft.payload.forecast_links = Some(forecast_links(Some("01JB000000000000000000B111"), None, ""));
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let paid = submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    let settled: i64 = conn.query_row("SELECT amount FROM obligation_settlements WHERE transaction_id=?1", [&paid.transaction_id], |r| r.get(0)).unwrap();
+    assert_eq!(settled, 25_000);
+
+    let (mut draft, input) = ready(&mut conn);
+    draft.payload.version = 2;
+    draft.payload.forecast_links = Some(forecast_links(None, Some("01JB000000000000000000RES1"), "10k"));
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let funded = submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    let allocated: i64 = conn.query_row("SELECT amount FROM reserve_allocations WHERE transaction_id=?1", [&funded.transaction_id], |r| r.get(0)).unwrap();
+    assert_eq!(allocated, 10_000);
+
+    let before = transaction_count(&conn);
+    let (mut draft, input) = ready(&mut conn);
+    draft.payload.version = 2;
+    draft.payload.forecast_links = Some(forecast_links(None, Some("01JB000000000000000000RES1"), "26k"));
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft.clone()).unwrap();
+    assert_eq!(submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(transaction_count(&conn), before);
+    assert_eq!(get_draft(&conn, &draft.id).unwrap().unwrap().status, DraftStatus::Active);
+}
+
+#[test]
+fn submit_settles_only_what_the_bill_still_needs() {
+    let mut conn = fixture();
+    let (mut draft, mut input) = forecast_ready(&mut conn);
+    draft.payload.version = 2;
+    draft.payload.amount = "120k".into();
+    input.transaction.amount = 120_000;
+    draft.payload.forecast_links = Some(forecast_links(Some("01JB000000000000000000B111"), None, ""));
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let paid = submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    let settled: i64 = conn.query_row("SELECT amount FROM obligation_settlements WHERE transaction_id=?1", [&paid.transaction_id], |r| r.get(0)).unwrap();
+    assert_eq!(settled, 100_000);
+}
+
+#[test]
+fn submit_records_an_exceptional_expense() {
+    let mut conn = fixture();
+    let (mut draft, input) = forecast_ready(&mut conn);
+    draft.payload.version = 2;
+    let mut links = forecast_links(None, None, "");
+    links.treatment = DraftTreatment::Exceptional;
+    draft.payload.forecast_links = Some(links);
+    upsert_draft(&mut conn, OperationId::generate(), &owner("main"), draft).unwrap();
+    let paid = submit_draft(&mut conn, OperationId::generate(), &owner("main"), input).unwrap();
+    let marked: i64 = conn.query_row("SELECT COUNT(*) FROM forecast_exceptional_transactions WHERE transaction_id=?1", [&paid.transaction_id], |r| r.get(0)).unwrap();
+    assert_eq!(marked, 1);
 }

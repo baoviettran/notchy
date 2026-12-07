@@ -65,3 +65,32 @@ fn reminder_pass_advances_without_financial_effect_and_deleted_account_is_reject
  assert!(post_due_schedule(&mut db,OperationId::generate(),&id,IsoDate::parse("2026-03-01").unwrap()).is_err());
  assert_eq!(db.query_row("SELECT COUNT(*) FROM transactions",[],|r|r.get::<_,i64>(0)).unwrap(),0);
 }
+#[test]
+fn enrolling_an_income_schedule_stops_future_auto_posting_and_keeps_history() {
+ use notchy_lib::database::domains::forecast::{load_forecast_state,mutate_forecast,ForecastMutation};
+ use notchy_lib::database::domains::schedules::update_schedule;
+ use notchy_lib::database::types::ScheduleUpdate;
+ let(mut db,id)=setup(ScheduleKind::Income);
+ assert_eq!(post_due_schedule(&mut db,OperationId::generate(),&id,IsoDate::parse("2026-02-01").unwrap()).unwrap().posted,2);
+ let history:Vec<(String,String,i64)>={let mut s=db.prepare("SELECT id,date,amount FROM transactions ORDER BY id").unwrap();s.query_map([],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap().map(Result::unwrap).collect()};
+ let enroll=|db:&Connection,schedule:&str|->ForecastMutation{serde_json::from_value(serde_json::json!({"expectedRevision":load_forecast_state(db,&IsoDate::parse("2026-02-02").unwrap()).unwrap().content_revision,"kind":"enroll-schedule","payload":{"scheduleId":schedule,"fundsSpending":true}})).unwrap()};
+ let today=IsoDate::parse("2026-02-02").unwrap();
+ let input=enroll(&db,&id);
+ let source_id=mutate_forecast(&mut db,OperationId::generate(),&today,input).unwrap().entity_id.unwrap();
+ let state=load_forecast_state(&db,&IsoDate::parse("2026-02-02").unwrap()).unwrap();
+ let source=state.sources.iter().find(|s|s.id==source_id).unwrap();
+ assert_eq!((source.schedule_id.as_deref(),source.anchor_date.as_str(),source.amount,source.account_id.as_str()),(Some(id.as_str()),"2026-03-01",50000,"a"));
+ assert_eq!(state.occurrences.iter().map(|o|o.expected_date.as_str()).collect::<Vec<_>>(),vec!["2026-03-01"]);
+ assert_eq!(db.query_row("SELECT posts_transaction FROM schedules WHERE id=?1",[&id],|r|r.get::<_,i64>(0)).unwrap(),0);
+ let later=post_due_schedule(&mut db,OperationId::generate(),&id,IsoDate::parse("2026-04-01").unwrap()).unwrap();
+ assert_eq!((later.posted,later.reminder_due),(0,true));
+ update_schedule(&mut db,OperationId::generate(),&id,ScheduleUpdate{name:"Salary".into(),kind:ScheduleKind::Income,amount:50000,account_id:"a".into(),transfer_account_id:None,tag_id:None,payee:None,description:None,frequency:ScheduleFrequency::Monthly,start_date:"2026-01-01".into(),end_date:None,posts_transaction:1,enabled:1,next_due_date:None}).unwrap();
+ assert_eq!(db.query_row("SELECT posts_transaction FROM schedules WHERE id=?1",[&id],|r|r.get::<_,i64>(0)).unwrap(),0);
+ let after:Vec<(String,String,i64)>={let mut s=db.prepare("SELECT id,date,amount FROM transactions ORDER BY id").unwrap();s.query_map([],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap().map(Result::unwrap).collect()};
+ assert_eq!(after,history);
+ let again=enroll(&db,&id);
+ assert!(mutate_forecast(&mut db,OperationId::generate(),&today,again).is_err());
+ let(mut expense_db,expense_id)=setup(ScheduleKind::Expense);
+ let input=enroll(&expense_db,&expense_id);
+ assert!(mutate_forecast(&mut expense_db,OperationId::generate(),&today,input).is_err());
+}

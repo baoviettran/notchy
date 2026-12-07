@@ -127,7 +127,7 @@ describe('released database fixtures', () => {
 
 describe('migration registry', () => {
 	it('derives the latest schema version from the registry', () => {
-		expect(LATEST_SCHEMA_VERSION).toBe(8);
+		expect(LATEST_SCHEMA_VERSION).toBe(9);
 	});
 });
 
@@ -151,14 +151,14 @@ describe('Migration 001 - schema', () => {
 		const indexes = await db.query<{ name: string }>(
 			`SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'`
 		);
-		expect(indexes.length).toBe(15);
+		expect(indexes.length).toBe(18);
 	});
 });
 
 describe('Migration 002 - triggers', () => {
 	it('creates 21 triggers (3 per 7 tables)', async () => {
 		const triggers = await db.query<{ name: string }>(
-			`SELECT name FROM sqlite_master WHERE type='trigger' AND name NOT GLOB 'trg_content_*' AND name NOT GLOB 'trg_transaction_edit_versions_*'`
+			`SELECT name FROM sqlite_master WHERE type='trigger' AND name NOT GLOB 'trg_content_*' AND name NOT GLOB 'trg_transaction_edit_versions_*' AND name NOT GLOB 'trg_forecast_*'`
 		);
 		expect(triggers.length).toBe(21);
 	});
@@ -211,7 +211,7 @@ describe('Migration 003 - seed data', () => {
 		const rows = await db.query<{ value: string }>(
 			`SELECT value FROM app_meta WHERE key = 'schema_version'`
 		);
-		expect(rows[0].value).toBe('8');
+		expect(rows[0].value).toBe(String(LATEST_SCHEMA_VERSION));
 	});
 });
 
@@ -257,7 +257,7 @@ describe('runMigrations — recovery from a half-applied state', () => {
 		const rows = await db.query<{ value: string }>(
 			`SELECT value FROM app_meta WHERE key = 'schema_version'`
 		);
-		expect(rows[0].value).toBe('8');
+		expect(rows[0].value).toBe(String(LATEST_SCHEMA_VERSION));
 	});
 
 	it('reports each applied migration in order', async () => {
@@ -266,16 +266,16 @@ describe('runMigrations — recovery from a half-applied state', () => {
 
 		await runMigrations(fresh, migrations, (migration) => seen.push(migration.version));
 
-		expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+		expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 	});
 
 	it('does not modify a database from a newer schema', async () => {
-		await db.execute(`UPDATE app_meta SET value = '9' WHERE key = 'schema_version'`);
+		await db.execute(`UPDATE app_meta SET value = '10' WHERE key = 'schema_version'`);
 
-		await expect(runMigrations(db, migrations)).rejects.toThrow('database_schema_newer:9:8');
+		await expect(runMigrations(db, migrations)).rejects.toThrow('database_schema_newer:10:9');
 		expect(
 			await db.query<{ value: string }>(`SELECT value FROM app_meta WHERE key = 'schema_version'`)
-		).toEqual([{ value: '9' }]);
+		).toEqual([{ value: '10' }]);
 	});
 });
 
