@@ -166,7 +166,7 @@ git commit -m "fix(dates): format date-only values as civil dates in every zone"
 - Produces (TS): `export function computeVelocityStatus(goal: Goal, current: number, today: string): VelocityStatus`.
 - Algorithm (both sides, string dates only): overdue iff `target_date < today` (string compare) and `current < target_amount`; months are `(y2-y1)*12 + (m2-m1)` from the first 10 chars of each date (`created_at` is an RFC 3339 instant; take its `YYYY-MM-DD` prefix); remaining thresholds unchanged.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Shared cases (same inputs in Rust and TS), goal `{ target_amount: 12_000_000, starting_amount: 0, target_date: '2027-06-30', created_at: '2026-06-01T03:00:00Z' }`, today `'2026-12-07'` (6 months elapsed, 6 remaining):
 - `current = 7_000_000` → `ahead` (pace 1 166 666 ≥ 1.2 × 833 333)
@@ -176,19 +176,19 @@ Shared cases (same inputs in Rust and TS), goal `{ target_amount: 12_000_000, st
 - `created_at: '2026-05-31T23:30:00Z'`, `current = 8_000_000` → `ahead` (7 months from the `2026-05` prefix on both adapters, regardless of device zone)
 - `target_date: '2026-12-06'`, `current = 1` → `overdue`
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml goals` and `pnpm vitest run src/tests/unit/goals.test.ts`
 Expected: Rust returns `InsufficientData` for the first case; TS `computeVelocityStatus` not exported / wrong signature.
 
-- [ ] **Step 3: Implement** the shared algorithm on both sides; TS caller passes `todayIso()`.
+- [x] **Step 3: Implement** the shared algorithm on both sides; TS caller passes `todayIso()`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml && pnpm test`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri/src/database/domains/goals.rs src/lib/db/browser/repos/goals.ts src/tests/unit/goals.test.ts

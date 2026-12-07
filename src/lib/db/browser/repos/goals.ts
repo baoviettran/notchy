@@ -1,6 +1,7 @@
 import type { DatabaseService } from '../service';
 import { ulid } from '../../../utils/id';
 import { getBalance } from './accounts';
+import { todayIso } from '../../../utils/date';
 
 export type GoalType = 'savings' | 'debt_payoff' | 'net_worth';
 export type GoalStatus = 'active' | 'completed' | 'abandoned' | 'overdue';
@@ -126,26 +127,32 @@ async function enrichGoal(db: DatabaseService, goal: Goal): Promise<GoalWithProg
 		? Math.min(100, Math.round((current_amount / goal.target_amount) * 100))
 		: 0;
 
-	const velocity_status = computeVelocityStatus(goal, current_amount);
+	const velocity_status = computeVelocityStatus(goal, current_amount, todayIso());
 
 	return { ...goal, current_amount, progress_pct: progress, velocity_status };
 }
 
-function computeVelocityStatus(goal: Goal, current: number): VelocityStatus {
-	const today = new Date();
-	const targetDate = new Date(goal.target_date);
+function yearMonth(date: string): [number, number] {
+	return [Number(date.slice(0, 4)), Number(date.slice(5, 7))];
+}
 
-	if (targetDate < today && current < goal.target_amount) return 'overdue';
+function monthsBetween(from: [number, number], to: [number, number]): number {
+	return (to[0] - from[0]) * 12 + (to[1] - from[1]);
+}
 
-	const createdDate = new Date(goal.created_at);
-	const monthsElapsed = (today.getFullYear() - createdDate.getFullYear()) * 12 + (today.getMonth() - createdDate.getMonth());
+// Works on date strings only so the result never depends on the device time zone.
+export function computeVelocityStatus(goal: Goal, current: number, today: string): VelocityStatus {
+	if (goal.target_date < today && current < goal.target_amount) return 'overdue';
+
+	const todayYm = yearMonth(today);
+	const monthsElapsed = monthsBetween(yearMonth(goal.created_at), todayYm);
 
 	if (monthsElapsed < 3) return 'insufficient_data';
 
 	const progressMade = current - goal.starting_amount;
 	const velocity = progressMade / monthsElapsed; // per month
 
-	const monthsRemaining = (targetDate.getFullYear() - today.getFullYear()) * 12 + (targetDate.getMonth() - today.getMonth());
+	const monthsRemaining = monthsBetween(todayYm, yearMonth(goal.target_date));
 	if (monthsRemaining <= 0) return current >= goal.target_amount ? 'on_track' : 'overdue';
 
 	const remaining = goal.target_amount - current;
