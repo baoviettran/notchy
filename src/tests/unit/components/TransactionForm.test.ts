@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { tick } from 'svelte';
 import { waitFor, render, screen, fireEvent, cleanup } from '@testing-library/svelte';
 
 const mockMatchTag = vi.hoisted(() => vi.fn());
@@ -108,6 +109,55 @@ describe('TransactionForm', () => {
 		expect(screen.getByText('Auto')).toBeInTheDocument();
 	});
 
+	function suggestHighlands() {
+		(categories as unknown as { tags: unknown[] }).tags = [{ id: 'tag_food', name: 'Food' }, { id: 'tag_transport', name: 'Transport' }];
+		mockMatchTag.mockImplementation((p: string) => (p === 'Highlands' ? 'tag_food' : p === 'Grab' ? 'tag_transport' : null));
+	}
+	async function clearTag(tag: HTMLElement) {
+		await fireEvent.focus(tag);
+		await fireEvent.input(tag, { target: { value: '' } });
+		await fireEvent.blur(tag);
+		await new Promise((r) => requestAnimationFrame(() => r(null)));
+		await tick();
+	}
+
+	it('keeps a tag cleared on a resumed draft with a matching payee', async () => {
+		suggestHighlands();
+		sessionStorage.setItem('notchy_tx_draft:A', JSON.stringify({ kind: 'expense', amount: '5', tagId: '', payee: 'Highlands', description: '', date: '2026-10-20' }));
+		render(TransactionForm, { mode: 'full' });
+		await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('5'));
+		await tick();
+		expect(screen.getByLabelText('Tag')).toHaveValue('');
+	});
+
+	it('keeps a tag cleared when editing a saved transaction with a matching payee', async () => {
+		suggestHighlands();
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		const txId = await client().transactions.create({ kind: 'expense', date: '2026-10-20', amount: 5, account_id: accountId, tag_id: null });
+		const existing = { ...(await client().transactions.get(txId))!, tag_id: 'tag_food', payee: 'Highlands' };
+		render(TransactionForm, { existing });
+		const tag = screen.getByLabelText('Tag');
+		await waitFor(() => expect(tag).toHaveValue('Food'));
+		await clearTag(tag);
+		expect(tag).toHaveValue('');
+	});
+
+	it('keeps a manually picked tag cleared when the payee already matches a rule', async () => {
+		suggestHighlands();
+		mockMatchTag.mockImplementation((p: string) => (p === 'Highlands' ? 'tag_food' : null));
+		render(TransactionForm, { mode: 'full' });
+		const tag = screen.getByLabelText('Tag');
+		await fireEvent.focus(tag);
+		await fireEvent.mouseDown(await screen.findByRole('option', { name: 'Transport' }));
+		await fireEvent.blur(tag);
+		await new Promise((r) => requestAnimationFrame(() => r(null)));
+		await fireEvent.input(screen.getByLabelText('Payee'), { target: { value: 'Highlands' } });
+		await tick();
+		expect(tag).toHaveValue('Transport');
+		await clearTag(tag);
+		expect(tag).toHaveValue('');
+	});
+
 	it('keeps a cleared suggested tag cleared until the payee changes', async () => {
 		const tags = [{ id: 'tag_food', name: 'Food' }, { id: 'tag_transport', name: 'Transport' }];
 		(categories as unknown as { tags: unknown[] }).tags = tags;
@@ -119,10 +169,7 @@ describe('TransactionForm', () => {
 		await fireEvent.input(payee, { target: { value: 'Highlands' } });
 		await waitFor(() => expect(tag).toHaveValue('Food'));
 
-		await fireEvent.focus(tag);
-		await fireEvent.input(tag, { target: { value: '' } });
-		await fireEvent.blur(tag);
-		await new Promise((r) => setTimeout(r, 50));
+		await clearTag(tag);
 		expect(tag).toHaveValue('');
 
 		await fireEvent.input(payee, { target: { value: 'Grab' } });

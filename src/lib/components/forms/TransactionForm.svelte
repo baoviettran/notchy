@@ -181,13 +181,15 @@
 
 	let suggestedTag = $derived(rules.matchTag(payee));
 
-	// A suggestion fills the tag once per payee, so clearing it sticks until the payee changes.
-	let appliedSuggestionFor = $state<string | null>(null);
+	// A suggestion fills the tag once per payee: any tag already held for a payee
+	// (suggested, picked, loaded) counts as that moment, so clearing it sticks.
+	let appliedSuggestionFor = $state<string | null>(existing ? (existing.payee ?? '') : null);
 
 	$effect(() => {
-		if (suggestedTag && !tagId && payee !== appliedSuggestionFor) {
-			tagId = suggestedTag;
+		if (tagId) {
 			appliedSuggestionFor = payee;
+		} else if (suggestedTag && payee !== appliedSuggestionFor) {
+			tagId = suggestedTag;
 		}
 	});
 
@@ -399,6 +401,7 @@
 		amount = payload.amount;
 		tagId = payload.tagId;
 		payee = payload.payee;
+		appliedSuggestionFor = payload.payee;
 		description = payload.description;
 		transferAccountId = payload.transferAccountId;
 		refundOfId = payload.refundOfId;
