@@ -181,15 +181,15 @@ git commit -m "fix(categories): report why a bucket cannot be deleted on desktop
 **Interfaces:**
 - Errors, matching `debts.rs:96-120`: missing account → `invalid_input`; non-loan account → `invalid_input`; `|amount| > 999_999_999_999` → `amount_out_of_range`.
 
-- [ ] **Step 1: Write the failing tests** for the three cases (`rejects.toMatchObject({ code: ... })`) plus a passing `loan_to_person` write-off still creating an expense.
+- [x] **Step 1: Write the failing tests** for the three cases (`rejects.toMatchObject({ code: ... })`) plus a passing `loan_to_person` write-off still creating an expense.
 
-- [ ] **Step 2: Run to verify failure** — checking-account write-off succeeds; missing account throws `account_not_found`.
+- [x] **Step 2: Run to verify failure** — checking-account write-off succeeds; missing account throws `account_not_found`.
 
-- [ ] **Step 3: Implement** the guards (reuse the `MAX_AMOUNT` value; export it from one module if forecast's copy can be shared without a cycle).
+- [x] **Step 3: Implement** the guards (reuse the `MAX_AMOUNT` value; export it from one module if forecast's copy can be shared without a cycle).
 
-- [ ] **Step 4: Run tests** — `pnpm test` PASS.
+- [x] **Step 4: Run tests** — `pnpm test` PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/db/browser/repos/debts.ts src/tests/unit/debts.test.ts

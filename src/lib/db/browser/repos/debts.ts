@@ -1,7 +1,8 @@
 import type { DatabaseService } from '../service';
 import { ulid } from '../../../utils/id';
 import { getBalance } from './accounts';
-import { AppError } from '../../../errors';
+import { NativeAppError } from '../../../errors';
+import { MAX_AMOUNT } from './forecast';
 import { todayIso } from '../../../utils/date';
 
 export interface DebtAccount {
@@ -60,7 +61,11 @@ export async function writeOff(
 	const acc = await db.query<{ type: string }>(
 		`SELECT type FROM accounts WHERE id = ? AND deleted_at IS NULL`, [accountId]
 	);
-	if (acc.length === 0) throw new AppError('account_not_found');
+	if (acc.length === 0) throw new NativeAppError('invalid_input');
+	if (acc[0].type !== 'loan_to_person' && acc[0].type !== 'loan_from_person') {
+		throw new NativeAppError('invalid_input');
+	}
+	if (Math.abs(amount) > MAX_AMOUNT) throw new NativeAppError('amount_out_of_range');
 
 	const now = new Date().toISOString();
 	const today = todayIso();
