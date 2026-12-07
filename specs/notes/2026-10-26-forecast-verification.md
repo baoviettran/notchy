@@ -2,7 +2,7 @@
 
 Serves STORY-040. Plan: `specs/plans/2026-10-26-spending-forecast.md` (Task 11). Branch `feat/spending-forecast`, Notchy 0.2.2 sources, native schema 10 (browser schema 9).
 
-Status: **automated gates recorded.** The agent has run the Step 3 data checks on real native binaries; every check passed, with the deviations listed below. Step 3 is ticked only once the owner accepts that run or does the remaining manual checks. Until then, STORY-040, the README pair and the roadmap stay unchanged.
+Status: **passed.** The automated gates are recorded below. Step 3 is the agent-driven native run (2026-12-07), which the owner accepted. Its deviations and one open item are listed in that section. STORY-040 is shipped.
 
 ## Automated evidence
 

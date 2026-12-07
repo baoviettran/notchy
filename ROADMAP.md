@@ -8,6 +8,13 @@ The desktop app uses a Rust-owned SQLite boundary, verified upgrade/restore snap
 
 Release readiness also requires the [desktop smoke checklist](specs/2026-07-27-desktop-release-smoke-checklist.md). Automatic backups are enabled by default per profile while Notchy is open: changed content is captured at most once per local day, with seven daily/four weekly representatives and a per-schema recovery floor. Manual and other unmanaged copies are preserved. See [installed Linux verification](specs/notes/2026-10-26-automatic-backup-verification.md) for evidence and limits.
 
+The dashboard shows a spending forecast until the nearest fixed income (STORY-040). The forecast covers two figures:
+
+- **Available to spend:** selected cash minus known bills, reserves and a buffer.
+- **Predicted remainder:** derived from the weekly median of fully covered history.
+
+Pending drafts can be previewed without changing the official figures. Setup lives in Settings → Forecast setup. See [native verification](specs/notes/2026-10-26-forecast-verification.md) for evidence, deviations and limits.
+
 ## Historical milestones
 
 The following milestones describe earlier work. The exploratory ideas below them are not an approved release schedule; each new feature needs an evidence-backed user story before a spec or plan.
