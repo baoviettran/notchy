@@ -12,14 +12,14 @@
 
 ### Tải về
 
-Tải [Notchy 0.2.2](https://github.com/baoviettran/notchy/releases/tag/v0.2.2):
+Tải [Notchy 0.3.0](https://github.com/baoviettran/notchy/releases/tag/v0.3.0):
 
 | Nền tảng | Tệp |
 |---|---|
-| Ubuntu 24.04 x86_64 | [DEB](https://github.com/baoviettran/notchy/releases/download/v0.2.2/Notchy_0.2.2_amd64.deb) |
-| Fedora 44 x86_64 | [RPM](https://github.com/baoviettran/notchy/releases/download/v0.2.2/Notchy-0.2.2-1.x86_64.rpm) |
+| Ubuntu 24.04 x86_64 | [DEB](https://github.com/baoviettran/notchy/releases/download/v0.3.0/Notchy_0.3.0_amd64.deb) |
+| Fedora 44 x86_64 | [RPM](https://github.com/baoviettran/notchy/releases/download/v0.3.0/Notchy-0.3.0-1.x86_64.rpm) |
 
-Package Linux DEB/RPM chưa ký. Kiểm tra bằng SHA256SUMS của release. Windows/macOS và AppImage không nằm trong bản 0.2.2; kết quả này không chứng nhận mọi bản phân phối Linux hay tích hợp desktop trên máy thật.
+Package Linux DEB/RPM chưa ký. Kiểm tra bằng SHA256SUMS của release. Windows/macOS và AppImage không nằm trong bản 0.3.0; kết quả này không chứng nhận mọi bản phân phối Linux hay tích hợp desktop trên máy thật.
 
 ### Build từ mã nguồn
 

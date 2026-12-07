@@ -5,11 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { assertVersionsMatch, artifactNames, checksumLine, sha256File, readDeclaredVersions, assertClean, RELEASE_GATE_ORDER } from './release-dogfood.mjs';
-
-test('requires package, Tauri, and Cargo versions to match', () => {
-	assert.throws(() => assertVersionsMatch({ package: '0.1.4', tauri: '0.1.4', cargo: '0.1.3' }), /version mismatch/);
-});
+import { artifactNames, checksumLine, sha256File, assertClean, RELEASE_GATE_ORDER } from './release-dogfood.mjs';
 
 test('uses deterministic Debian artifact names', () => {
 	assert.deepEqual(artifactNames('0.2.0', 'amd64'), {
@@ -36,10 +32,6 @@ test('checksumLine references the repo-root-relative artifact path', () => {
 		checksumLine('0.2.0', 'amd64', hash),
 		`${hash}  artifacts/0.2.0/notchy_0.2.0_amd64.deb\n`
 	);
-});
-
-test('readDeclaredVersions reports 0.2.2 in every declaration', () => {
-	assert.deepEqual(readDeclaredVersions(), { package: '0.2.2', tauri: '0.2.2', cargo: '0.2.2' });
 });
 
 test('rejects an untracked source file but allows explicit environment outputs', () => {
@@ -79,6 +71,7 @@ test('RELEASE_GATE_ORDER defines the correct gate sequence', () => {
 	assert.deepEqual(RELEASE_GATE_ORDER, [
 		'check:native-db-cutover',
 		'check:db-contracts',
+		'check:rust',
 		'cargo test',
 		'pnpm check',
 		'pnpm test',

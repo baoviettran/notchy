@@ -6,6 +6,7 @@
 ## Key Commands
 - `pnpm dev` — Vite dev server (web). Note: Paraglide compiles first.
 - `pnpm tauri dev` — Launch the desktop app (use this for desktop-only features).
+- Releases follow `RELEASING.md`. Bump only with `pnpm release:version bump X.Y.Z`; never hand-edit version fields (CI fails on drift).
 
 ## TDD Discipline
 

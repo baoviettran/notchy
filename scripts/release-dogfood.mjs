@@ -6,11 +6,11 @@
 // name and a `sha256sum -c`-compatible checksum file.
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { assertSingleVersion, readVersions } from './release-version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEB_BUNDLE_DIR = path.join(ROOT, 'src-tauri', 'target', 'release', 'bundle', 'deb');
@@ -27,6 +27,7 @@ const ALLOWED_UNTRACKED_PREFIXES = [
 export const RELEASE_GATE_ORDER = [
 	'check:native-db-cutover',
 	'check:db-contracts',
+	'check:rust',
 	'cargo test',
 	'pnpm check',
 	'pnpm test',
@@ -36,32 +37,6 @@ export const RELEASE_GATE_ORDER = [
 	'cargo check',
 	'git diff --check',
 ];
-
-export function readDeclaredVersions() {
-	const packageJson = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-	const tauriConf = JSON.parse(readFileSync(path.join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'));
-	const cargoText = readFileSync(path.join(ROOT, 'src-tauri', 'Cargo.toml'), 'utf8');
-	const cargoVersion = cargoText.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
-	return {
-		package: packageJson.version,
-		tauri: tauriConf.version,
-		cargo: cargoVersion,
-	};
-}
-
-export function assertVersionsMatch(versions) {
-	const entries = [
-		['package.json', versions.package],
-		['tauri.conf.json', versions.tauri],
-		['Cargo.toml', versions.cargo],
-	];
-	const first = entries[0][1];
-	const mismatches = entries.filter(([, value]) => value !== first);
-	if (mismatches.length > 0) {
-		const details = entries.map(([name, value]) => `${name} declares ${value}`).join(', ');
-		throw new Error(`version mismatch: ${details}`);
-	}
-}
 
 export function artifactNames(version, arch) {
 	return {
@@ -141,9 +116,7 @@ async function locateDeb(version) {
 }
 
 async function main() {
-	const versions = readDeclaredVersions();
-	assertVersionsMatch(versions);
-	const version = versions.package;
+	const version = assertSingleVersion(await readVersions(ROOT));
 
 	// Enforce clean working tree before any gate
 	const statusResult = spawnSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], { encoding: 'utf8' });
