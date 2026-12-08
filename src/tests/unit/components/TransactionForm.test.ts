@@ -92,6 +92,32 @@ describe('TransactionForm', () => {
 		expect(screen.getByText('Expense')).toBeInTheDocument();
 	});
 
+	it('groups a saved USD amount without changing its cents when editing', async () => {
+		await client().meta.set('currency', 'USD');
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'USD' });
+		const id = await client().transactions.create({ kind: 'expense', date: '2026-10-20', amount: 123456, account_id: accountId });
+		const existing = (await client().transactions.get(id))!;
+		const onsave = vi.fn();
+		render(TransactionForm, { existing, onsave });
+		await screen.findByText('Draft saved.');
+		expect(screen.getByLabelText('Amount')).toHaveValue('1,234.56');
+		await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+		await waitFor(() => expect(onsave).toHaveBeenCalledOnce());
+		expect((await client().transactions.get(id))?.amount).toBe(123456);
+	});
+
+	it('stores the typed decimal without generated separators in the draft', async () => {
+		render(TransactionForm);
+		await screen.findByText('Draft saved.');
+		const amount = screen.getByLabelText('Amount');
+		await fireEvent.input(amount, { target: { value: '1234.50' } });
+		expect(amount).toHaveValue('1,234.50');
+		await waitFor(async () => {
+			const [draft] = await client().drafts.list();
+			expect(draft?.decoding === 'supported' && draft.payload.amount).toBe('1234.50');
+		});
+	});
+
 	it('renders Amount before the Account select', () => {
 		const { container } = render(TransactionForm, { mode: 'full' });
 		const amountInput = container.querySelector('input#input-') ?? screen.getByLabelText('Amount');
