@@ -13,7 +13,7 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { formatCurrency } from '$lib/utils/currency';
 	import Money from '$lib/components/reports/Money.svelte';
-	import { formatDateRelative } from '$lib/utils/date';
+	import { formatDate, formatDateRelative } from '$lib/utils/date';
 	import { parseAmount } from '$lib/utils/number_parse';
 	import { labelFor } from '$lib/utils/tx-kind';
 	import { accountTypeLabel } from '$lib/utils/account-type';
@@ -160,7 +160,7 @@
 					{#each history as h}
 						<div class="p-3 flex items-center justify-between text-sm">
 							<div>
-								<div class="text-ledger">{h.date}</div>
+								<div class="text-ledger">{formatDate(h.date, settings.locale)}</div>
 								<div class="text-xs text-dim">{m.accounts_expected()} {formatCurrency(h.expected_balance, settings.currency, settings.locale)} · {m.accounts_actual()} {formatCurrency(h.actual_balance, settings.currency, settings.locale)}</div>
 							</div>
 							<span class="figures text-xs text-phosphor">

@@ -38,13 +38,22 @@ describe('DraftList', () => {
 			onresume: resume, ondiscard: discard
 		});
 		expect(screen.getByText('1+')).toBeInTheDocument(); // raw text, never normalized
-		expect(screen.getByText('2026-10-26')).toBeInTheDocument();
+		expect(screen.getByText('10/26/2026')).toBeInTheDocument(); // a complete date is localized
 		expect(screen.getByText('Market')).toBeInTheDocument();
 		expect(screen.getByText('Cash')).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
 		expect(resume).toHaveBeenCalledTimes(1);
 		await fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
 		expect(discard).toHaveBeenCalledTimes(1);
+	});
+
+	it('does keep an incomplete draft date exactly as typed', () => {
+		render(DraftList, {
+			records: [record({ payload: { ...payload, date: '2026-10' } })],
+			accounts: [{ id: 'account-1', name: 'Cash' }],
+			onresume: vi.fn(), ondiscard: vi.fn()
+		});
+		expect(screen.getByText('2026-10')).toBeInTheDocument();
 	});
 
 	it('does flag the validity of the stored amount without rewriting it', () => {

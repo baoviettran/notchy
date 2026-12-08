@@ -3,6 +3,7 @@
 	import type { DraftPayloadV1 } from '$lib/drafts/types';
 	import { parseDraftAmount } from '$lib/drafts/amount';
 	import { settings } from '$lib/stores/settings.svelte';
+	import { formatDate } from '$lib/utils/date';
 	import * as m from '$lib/paraglide/messages';
 
 	let { records = [], accounts = [], onresume = undefined, ondiscard = undefined }: {
@@ -56,6 +57,8 @@
 			// Clipboard may be denied: the row itself still shows the exact raw text.
 		}
 	}
+	// A draft's date is unvalidated input; only a complete civil date is localized.
+	const draftDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? formatDate(date, settings.locale) : date;
 </script>
 
 <ul class="divide-y divide-line" data-testid="draft-list">
@@ -88,7 +91,7 @@
 					</div>
 				</div>
 				<div class="mt-1 flex flex-wrap gap-x-3 text-xs text-dim">
-					{#if payload.date}<span>{payload.date}</span>{/if}
+					{#if payload.date}<span>{draftDate(payload.date)}</span>{/if}
 					{#if payload.payee}<span>{payload.payee}</span>{/if}
 					{#if accountName(payload)}<span>{accountName(payload)}</span>{/if}
 				</div>

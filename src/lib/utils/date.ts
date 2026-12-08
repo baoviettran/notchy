@@ -18,6 +18,30 @@ export function formatDate(isoDate: string, locale: Locale): string {
 }
 
 /**
+ * Formats a stored UTC instant (e.g. a backup timestamp) as local date plus
+ * 24-hour time, reusing formatDate's day order so both read the same.
+ * `timeZone` exists for tests; the app always uses the system zone.
+ */
+export function formatDateTime(isoInstant: string, locale: Locale, timeZone?: string): string {
+	const instant = new Date(isoInstant);
+	if (Number.isNaN(instant.getTime())) return isoInstant;
+	const parts = Object.fromEntries(
+		new Intl.DateTimeFormat('en-US', {
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+			hourCycle: 'h23',
+			timeZone
+		})
+			.formatToParts(instant)
+			.map((part) => [part.type, part.value])
+	);
+	return `${formatDate(`${parts.year}-${parts.month}-${parts.day}`, locale)} ${parts.hour}:${parts.minute}`;
+}
+
+/**
  * Formats a `YYYY-MM` month key for display as "August 2026" / "tháng 8 2026".
  * Month keys come from budgets and dashboard state; never render them raw.
  */

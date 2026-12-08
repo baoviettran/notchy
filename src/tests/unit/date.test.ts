@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
-import { formatDate, formatDateRelative, formatMonth, formatMonthShort } from '$lib/utils/date';
+import { formatDate, formatDateRelative, formatDateTime, formatMonth, formatMonthShort } from '$lib/utils/date';
 import { setLanguageTag } from '$lib/paraglide/runtime';
 
 afterEach(() => setLanguageTag('en'));
@@ -28,6 +28,21 @@ describe('formatDate', () => {
 	it('handles end-of-year dates', () => {
 		const result = formatDate('2026-12-31', 'vi');
 		expect(result).toBe('31/12/2026');
+	});
+});
+
+describe('formatDateTime', () => {
+	it('shows a stored UTC instant as local date and 24-hour time', () => {
+		expect(formatDateTime('2026-12-08T03:07:13Z', 'vi', 'Asia/Ho_Chi_Minh')).toBe('08/12/2026 10:07');
+		expect(formatDateTime('2026-12-08T03:07:13.456Z', 'en', 'Asia/Ho_Chi_Minh')).toBe('12/08/2026 10:07');
+	});
+
+	it('moves to the local calendar day when the offset crosses midnight', () => {
+		expect(formatDateTime('2026-12-07T20:30:00Z', 'vi', 'Asia/Ho_Chi_Minh')).toBe('08/12/2026 03:30');
+	});
+
+	it('returns an unparseable value unchanged instead of "Invalid Date"', () => {
+		expect(formatDateTime('not a time', 'en')).toBe('not a time');
 	});
 });
 
