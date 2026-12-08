@@ -105,18 +105,40 @@ test.describe('budgets — extended', () => {
 		await expect(page.getByRole('button', { name: 'Copy from previous' })).toBeVisible();
 	});
 
-	test('invalid (negative) allocation is rejected with a toast', async ({ onboardedPage: page }) => {
+	test('can correct an invalid allocation and save again with Enter', async ({ onboardedPage: page }) => {
 		await page.getByRole('link', { name: 'Budgets', exact: true }).click();
 		const trigger = page.locator('main button.figures').first();
 		await trigger.click();
 		const input = page.locator('main input[placeholder="0"]').first();
-		// A leading "-" is rejected by parseAmount → "Invalid amount" toast
-		// (budgets/+page.svelte:45-47).
 		await input.fill('-500');
 		await input.press('Enter');
-		await expect(page.getByText('Invalid amount')).toBeVisible();
-		// Allocation unchanged: still 0 / 0.
-		await expect(page.locator('main button.figures').first()).toContainText('Not budgeted');
+		await expect(page.getByRole('alert')).toContainText('Invalid amount');
+		await input.fill('500000');
+		await input.press('Enter');
+		await expect(page.getByText('Budget updated.')).toBeVisible();
+		await expect(page.locator('main button.figures').first()).toContainText('500,000');
+	});
+
+	test('undo restores the edited month after navigating to another month', async ({ onboardedPage: page }) => {
+		await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+		await allocateFirstBucket(page, '500000');
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Next month' }).click();
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await page.getByRole('button', { name: 'Previous month' }).click();
+		await expect(page.locator('main button.figures').first()).toHaveText('Not budgeted');
+	});
+
+	test('keeps the inline cancel action in view on a narrow screen', async ({ onboardedPage: page }) => {
+		await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+		await page.setViewportSize({ width: 320, height: 700 });
+		const trigger = page.locator('main button.figures').nth(1);
+		await trigger.click();
+		const cancel = page.getByRole('main').getByRole('button', { name: 'Cancel', exact: true });
+		await cancel.scrollIntoViewIfNeeded();
+		await expect(cancel).toBeInViewport({ ratio: 1 });
+		await page.getByRole('main').getByPlaceholder('0').press('Escape');
+		await expect(trigger).toBeFocused();
 	});
 
 	test('over-assigning beyond the To Budget pool shows the soft warning', async ({ onboardedPage: page }) => {
