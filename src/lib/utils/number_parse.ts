@@ -62,6 +62,12 @@ export function amountToInput(amount: number, currency: string = 'VND'): string 
 	return (amount / scale).toFixed(fractionDigits);
 }
 
+/** Editable text for a stored amount, written with the entry locale's decimal mark. */
+export function amountToLocaleInput(amount: number, currency: string, locale: string): string {
+	const text = amountToInput(amount, currency);
+	return locale === 'vi' ? text.replace('.', ',') : text;
+}
+
 /**
  * Locale-aware separator normalization.
  *

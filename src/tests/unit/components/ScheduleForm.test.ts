@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 
 // The form reads settings for locale/currency-aware amount parsing and shows
 // errors through the toast bus. Neither should reach the DB, so both are mocked.
-vi.mock('$lib/stores/settings.svelte', () => ({
-	settings: { locale: 'en', currency: 'VND' }
-}));
+const mockSettings = vi.hoisted(() => ({ locale: 'en', currency: 'VND' }));
+vi.mock('$lib/stores/settings.svelte', () => ({ settings: mockSettings }));
 vi.mock('$lib/stores/toast.svelte', () => ({
 	toast: { show: vi.fn() }
 }));
@@ -30,6 +29,22 @@ const stored: Schedule = {
 };
 
 describe('ScheduleForm', () => {
+	afterEach(() => Object.assign(mockSettings, { locale: 'en', currency: 'VND' }));
+
+	it.each([
+		['en', '12.34'],
+		['vi', '12,34']
+	])('keeps a stored USD amount in cents when editing in %s', async (locale, shown) => {
+		Object.assign(mockSettings, { locale, currency: 'USD' });
+		const onsubmit = vi.fn();
+		render(ScheduleForm, { props: { accounts: accountList, tags: tagList, schedule: { ...stored, amount: 1234 }, onsubmit } });
+
+		expect(screen.getByLabelText(m.schedules_amount())).toHaveValue(shown);
+		await fireEvent.click(screen.getByRole('button', { name: m.schedules_save() }));
+		await waitFor(() => expect(onsubmit).toHaveBeenCalledTimes(1));
+		expect(onsubmit.mock.calls[0][0].amount).toBe(1234);
+	});
+
 	it('submits an integer amount and an ISO start date', async () => {
 		const onsubmit = vi.fn();
 		render(ScheduleForm, { props: { accounts: accountList, tags: tagList, onsubmit } });
