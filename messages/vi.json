@@ -479,6 +479,7 @@
   "settings_backup_toast_csv_exported": "Đã xuất các tệp CSV.",
   "settings_backup_toast_created": "Đã tạo bản sao lưu.",
   "settings_backup_toast_export_failed": "Xuất thất bại: {error}",
+  "settings_backup_toast_open_folder_failed": "Không mở được thư mục: {error}",
   "settings_backup_toast_exported": "Đã xuất cơ sở dữ liệu.",
   "settings_backup_toast_import_failed": "Nhập thất bại: {error}",
   "settings_backup_toast_import_rejected": "Nhập bị từ chối: {error}",

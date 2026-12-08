@@ -25,6 +25,9 @@
     "dialog:allow-open",
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister",
-    "opener:allow-open-path"
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [{ "path": "$APPDATA/profiles/**" }]
+    }
   ]
 }

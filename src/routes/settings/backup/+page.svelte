@@ -108,7 +108,7 @@
 		try {
 			await openBackupFolder(upgradeBackupDir);
 		} catch (e) {
-			toast.show(m.settings_backup_toast_export_failed({ error: mapError(e) }));
+			toast.show(m.settings_backup_toast_open_folder_failed({ error: mapError(e) }));
 		}
 	}
 
