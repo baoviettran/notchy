@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 	active: true,
 	profileId: 'A',
 	profileName: 'Personal',
+	locale: 'en' as 'en' | 'vi',
 	generation: 'g1',
 	create: vi.fn(),
 	checkBackup: vi.fn(),
@@ -56,7 +57,7 @@ vi.mock('$lib/stores/profiles.svelte', () => ({ profiles: {
 vi.mock('$lib/profiles/windows', () => ({ installProfileWindowListeners: async (options: typeof state.profileListeners) => { state.profileListeners = options; return () => {}; } }));
 vi.mock('@tauri-apps/api/webviewWindow', () => ({ WebviewWindow: { getByLabel: () => ({ show: state.showMain, setFocus: vi.fn() }) } }));
 vi.mock('$lib/stores/settings.svelte', () => ({
-	settings: { load: async () => {}, loadProfileSettings: async () => { state.firstRunComplete = state.persistedFirstRunComplete; }, locale: 'en', currency: 'VND', get firstRunComplete() { return state.firstRunComplete; } }
+	settings: { load: async () => {}, loadProfileSettings: async () => { state.firstRunComplete = state.persistedFirstRunComplete; }, get locale() { return state.locale; }, currency: 'VND', get firstRunComplete() { return state.firstRunComplete; } }
 }));
 vi.mock('@tauri-apps/api/event', () => ({
 	emit: vi.fn(),
@@ -90,6 +91,7 @@ beforeEach(async () => {
 	state.active = true;
 	state.profileId = 'A';
 	state.profileName = 'Personal';
+	state.locale = 'en';
 	state.generation = 'g1';
 	state.focus = null;
 	state.eventHandlers.clear();
@@ -288,6 +290,21 @@ describe('quick add durable drafts', () => {
 			payee, description: '', quickText, parsingLocale: 'en', currency: 'VND'
 		};
 	}
+
+	it('shows the captured amount and date after resuming in a different locale', async () => {
+		const bankId = await accounts().create({ name: 'Bank', type: 'cash', currency: 'VND' });
+		await seed(ulid(), quickPayload(bankId, '1.234k lunch', '1.234k', 'lunch'));
+		state.locale = 'vi';
+		render(QuickAddPage);
+		await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('1.234k lunch'));
+		expect(screen.getByText(/^1\.234\s₫$/)).toBeInTheDocument();
+		expect(screen.getByText('30/10/2026')).toBeInTheDocument();
+		await fireEvent.keyDown(window, { key: 'Enter' });
+		await waitFor(async () => {
+			const ledger = await (state.db as { query: (sql: string) => Promise<{ amount: number; date: string }[]> }).query('SELECT amount, date FROM transactions');
+			expect(ledger).toEqual([{ amount: 1234, date: '2026-10-30' }]);
+		});
+	});
 
 	it('does resume a parked capture on the account it was captured with', async () => {
 		const bankId = await accounts().create({ name: 'Bank', type: 'cash', currency: 'VND' });

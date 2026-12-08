@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/onboarded';
-import { addTransaction } from './helpers/ui';
+import { addTransaction, onboard } from './helpers/ui';
 import { formatCurrencyCompact } from '../../lib/utils/currency';
 
 // Quick Add is a separate window and must wait for a selected, set-up profile.
@@ -8,7 +8,39 @@ test.describe('quick-add', () => {
 		await page.goto('/quick-add');
 		await expect(page.locator('#qa-input')).toBeDisabled();
 		await expect(page.getByText('Choose or finish setting up a profile in the main window.')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Open main window' })).toBeVisible();
+		await page.getByRole('button', { name: 'Open main window' }).click({ timeout: 3000 });
+		await expect(page.getByRole('button', { name: 'Create profile' })).toBeVisible();
+	});
+
+	test('fits a long capture, clears a stale error, and confirms the saved amount in the tape', async ({ page }) => {
+		await onboard(page, { accountName: 'Tài khoản chi tiêu và tiết kiệm của cả gia đình' });
+		await page.evaluate(() => {
+			const link = document.createElement('a');
+			link.href = '/quick-add';
+			document.body.append(link);
+			link.click();
+			link.remove();
+		});
+		const input = page.locator('#qa-input');
+		await expect(input).toBeEnabled();
+		await page.setViewportSize({ width: 360, height: 200 });
+		await input.fill('invalid');
+		await input.press('Enter');
+		await expect(page.getByText('Invalid amount')).toBeVisible();
+		await input.fill('12345678901 ALongUnbrokenPayeeNameThatShouldStillFitOnTheTape');
+		await expect(page.getByText('Invalid amount')).toHaveCount(0);
+		await expect(page.locator('.preview-amount')).toHaveText('₫12,345,678,901');
+		const bounds = await page.evaluate(() => ({
+			width: document.documentElement.scrollWidth,
+			height: document.documentElement.scrollHeight
+		}));
+		expect(bounds).toEqual({ width: 360, height: 200 });
+
+		const save = page.getByRole('button', { name: 'Save', exact: true });
+		await expect(save).toBeInViewport({ ratio: 1 });
+		await save.press('Enter');
+		await expect(input).toHaveValue('');
+		await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toContainText('12,345,678,901');
 	});
 });
 

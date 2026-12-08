@@ -49,6 +49,7 @@ test.describe('quick-add route', () => {
 
 		await input.fill('50k coffee');
 		await page.keyboard.press('Enter');
+		await expect(input).toHaveValue('');
 
 		// The save is async. Navigate client-side to /transactions (the quick-add
 		// route has no sidebar; use the injected-anchor nav to preserve the volatile
@@ -58,7 +59,7 @@ test.describe('quick-add route', () => {
 		// Payee renders verbatim (transactions/+page.svelte:94). VND under en-US
 		// formats with no fraction digits → "−₫50,000" (transactions/+page.svelte:102).
 		await expect(main.getByText('coffee')).toBeVisible({ timeout: 10000 });
-		await expect(main.getByText('−₫50,000')).toBeVisible();
+		await expect(main.locator('[aria-hidden="true"]').filter({ hasText: /^−₫50,000$/ })).toBeVisible();
 	});
 
 	test('saves an income with the + prefix', async ({ onboardedPage: page }) => {
@@ -70,12 +71,13 @@ test.describe('quick-add route', () => {
 		// Leading '+' switches parseQuickInput to income (quick_parse.ts:31-32).
 		await input.fill('+50k salary');
 		await page.keyboard.press('Enter');
+		await expect(input).toHaveValue('');
 
 		await gotoClientSide(page, '/transactions');
 		const main = page.getByRole('main');
 		await expect(main.getByText('salary')).toBeVisible({ timeout: 10000 });
 		// Income has no '-' prefix (transactions/+page.svelte:102).
-		await expect(main.getByText('₫50,000')).toBeVisible();
+		await expect(main.locator('[aria-hidden="true"]').filter({ hasText: /^\+₫50,000$/ })).toBeVisible();
 	});
 
 	test('shows a parsed readback of the entry while typing', async ({ onboardedPage: page }) => {

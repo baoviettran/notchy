@@ -72,7 +72,12 @@
 	setProfileDraftChoice(async () => chooseDraft());
 
 	onMount(async () => {
-		if ($page.url.pathname.startsWith('/quick-add')) return;
+		if ($page.url.pathname.startsWith('/quick-add')) {
+			// Quick Add loads its own session. The browser can still leave it
+			// for the profile picker without waiting for a second bootstrap.
+			bootingProfiles = false;
+			return;
+		}
 		try {
 			if (isTauri()) {
 				unlisten = await attachTransactionSavedListener(listen, async () => {
