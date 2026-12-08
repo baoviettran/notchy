@@ -1,6 +1,6 @@
 # Notchy — Roadmap
 
-## Current source: v0.3.0
+## Current source: v0.3.1
 
 The active product backlog is [product/stories/index.md](product/stories/index.md). [specs/STATUS.md](specs/STATUS.md) is generated from implementation plans and Git history; regenerate it with `pnpm test:roadmap`.
 
