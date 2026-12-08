@@ -81,7 +81,8 @@
 	// precision — the machine prints the whole figure on demand, never hides it.
 	let netExact = $state(false);
 	const netIsLong = $derived(isLongCurrency(netPosition, settings.currency, settings.locale));
-	const netFigure = $derived(formatCurrency(Math.abs(netPosition), settings.currency, settings.locale));
+	const netSign = $derived(netPosition < 0 ? '−' : '');
+	const netFigure = $derived(netSign + formatCurrency(Math.abs(netPosition), settings.currency, settings.locale));
 
 	// The net figure stands alone — a single VFD readout. A ladder of
 	// magnitude ticks only crowded it without encoding anything the number
@@ -124,7 +125,7 @@
 	});
 </script>
 
-<div class="space-y-6">
+<div class="space-y-4 md:space-y-6">
 	{#if isLoading && !initialLoadDone && !storeError}
 		<div class="surface rounded-lg p-5">
 			<Skeleton lines={4} />
@@ -132,16 +133,16 @@
 	{:else if storeError}
 		<ErrorState description={storeError} onRetry={reloadDashboard} />
 	{:else}
-	<header class="flex items-center justify-between">
+	<header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 		<h1 class="page-title">{m.nav_dashboard()}</h1>
 		<span class="plate">{formatMonth(budgets.month, settings.locale)}</span>
 	</header>
 
 	<!-- SIGNATURE: net position as a VFD readout. -->
 	<section class="surface rounded-lg p-5 md:p-6 relative overflow-hidden" data-tour="net">
-		<div class="flex items-center justify-between mb-4">
+		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-4">
 			<h2 class="plate">{m.dashboard_net_position()}</h2>
-			<a href="/accounts" class="plate hover:text-ledger transition-colors hit">{m.dashboard_accounts_link()}</a>
+			<a href="/accounts" class="plate hover:text-ledger transition-colors hit whitespace-nowrap">{m.dashboard_accounts_link()}</a>
 		</div>
 
 		<div class="min-w-0">
@@ -154,21 +155,20 @@
 					onclick={() => (netExact = !netExact)}
 					title={netFigure}
 					aria-label="{m.dashboard_net_position()}: {netFigure}"
+					aria-pressed={netExact}
 					aria-describedby="net-expand-hint"
-					class="text-4xl md:text-5xl leading-none text-left {netPosition < 0 ? 'figures text-debit' : 'figures-glow'} {netIsLong && !netExact
-						? 'truncate block max-w-full cursor-pointer border-b border-dotted border-line/70 hover:bg-line/10 transition-colors'
-						: 'break-all cursor-pointer hover:bg-line/10 transition-colors'}"
+					class="block max-w-full border-b border-dotted border-line/70 cursor-pointer text-left pointer-fine:hover:bg-line/10 transition-colors
+						{netPosition < 0 ? 'figures text-debit' : 'figures-glow'}
+						{netExact ? 'text-2xl sm:text-3xl lg:text-4xl wrap-anywhere' : 'text-4xl md:text-5xl truncate'}"
 				>
-					{netPosition < 0 ? '−' : ''}{!netExact
-						? formatCurrencyCompact(Math.abs(netPosition), settings.currency, settings.locale)
-						: netFigure}
+					{netExact ? netFigure : netSign + formatCurrencyCompact(Math.abs(netPosition), settings.currency, settings.locale)}
 				</button>
-				<p id="net-expand-hint" class="mt-1 text-xs text-dim">{m.dashboard_tap_to_expand()}</p>
+				<p id="net-expand-hint" class="mt-1 text-xs text-dim">{netExact ? m.dashboard_tap_to_collapse() : m.dashboard_tap_to_expand()}</p>
 			{:else}
 				<!-- A short figure has nothing to expand — printing it as a button
 				     would announce a control that does nothing. -->
-				<span class="block text-4xl md:text-5xl leading-none {netPosition < 0 ? 'figures text-debit' : 'figures-glow'}">
-					{netPosition < 0 ? '−' : ''}{netFigure}
+				<span class="block text-4xl md:text-5xl leading-tight wrap-anywhere {netPosition < 0 ? 'figures text-debit' : 'figures-glow'}">
+					{netFigure}
 				</span>
 			{/if}
 			{#if monthFlow !== null}
@@ -185,14 +185,14 @@
 			{/if}
 		</div>
 
-		<div class="mt-5 pt-4 border-t border-line grid grid-cols-2 gap-4 text-sm">
+		<div class="mt-5 pt-4 border-t border-line grid grid-cols-2 gap-4 text-xs min-[360px]:text-sm">
 			<div>
 				<p class="plate mb-1">{m.dashboard_assets()}</p>
-				<p class="figures text-ledger">{formatCurrency(totalAssets, settings.currency, settings.locale)}</p>
+				<p class="figures text-ledger wrap-anywhere">{formatCurrency(totalAssets, settings.currency, settings.locale)}</p>
 			</div>
 			<div>
 				<p class="plate mb-1">{m.dashboard_liabilities()}</p>
-				<p class="figures text-debit">{formatCurrency(totalLiabilities, settings.currency, settings.locale)}</p>
+				<p class="figures text-debit wrap-anywhere">{formatCurrency(totalLiabilities, settings.currency, settings.locale)}</p>
 			</div>
 		</div>
 	</section>
@@ -214,9 +214,11 @@
 			</div>
 			{#if budgets.hasAllocations && totalAllocated > 0}
 				<div class="flex items-baseline gap-3 mb-3">
-					<span class="figures text-2xl leading-none">{formatCurrency(totalSpent, settings.currency, settings.locale)}</span>
-					<span class="text-sm text-dim figures">/ {formatCurrency(totalAllocated, settings.currency, settings.locale)}</span>
-					<span class="ml-auto plate">{budgetPct}%</span>
+					<div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 wrap-anywhere">
+						<span class="figures text-2xl leading-none">{formatCurrency(totalSpent, settings.currency, settings.locale)}</span>
+						<span class="text-sm text-dim figures">/ {formatCurrency(totalAllocated, settings.currency, settings.locale)}</span>
+					</div>
+					<span class="ml-auto shrink-0 plate">{budgetPct}%</span>
 				</div>
 				<Progress value={budgetPct} max={100} label={m.layout_budget()} />
 				<div class="mt-4 space-y-1.5">
@@ -278,16 +280,15 @@
 		{:else}
 			<ul class="divide-y divide-line border-t border-line">
 				{#each recentTxns as tx (tx.id)}
-					<!-- Same contract as every other transaction row in the app:
-					     tapping it opens the record. -->
-					<li class="px-5 py-3">
-						<a href={`/transactions/${tx.id}`} class="flex items-center justify-between gap-3">
-							<div class="min-w-0">
-								<p class="text-sm text-ledger truncate">{tx.payee || labelFor(tx.kind)}</p>
-								<p class="plate mt-0.5">{formatDateRelative(tx.date, settings.locale)}</p>
-							</div>
-							<Money amount={tx.amount} glyph={tx.kind === 'expense' ? '−' : tx.kind === 'income' ? '+' : ''} tone={tx.kind === 'expense' ? 'debit' : tx.kind === 'income' ? 'phosphor' : 'dim'} />
+					{@const glyph = tx.kind === 'expense' ? '−' : tx.kind === 'income' ? '+' : ''}
+					<li class="relative flex items-center justify-between gap-3 px-5 py-3 pointer-fine:hover:bg-line/10 focus-within:bg-line/10 transition-colors">
+						<!-- Stretch the record link to the row. Money's disclosure is a separate control. -->
+						<a href={`/transactions/${tx.id}`} class="min-w-0 after:absolute after:inset-0 focus-visible:shadow-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-phosphor">
+							<p class="text-sm text-ledger truncate">{tx.payee || labelFor(tx.kind)}</p>
+							<p class="plate mt-0.5">{formatDateRelative(tx.date, settings.locale)}</p>
+							<span class="sr-only">{glyph}{formatCurrency(Math.abs(tx.amount), settings.currency, settings.locale)}</span>
 						</a>
+						<Money amount={tx.amount} {glyph} tone={tx.kind === 'expense' ? 'debit' : tx.kind === 'income' ? 'phosphor' : 'dim'} class="relative z-10 max-w-[60%] shrink-0 text-right wrap-anywhere pointer-events-none [&_button]:pointer-events-auto" />
 					</li>
 				{/each}
 			</ul>
@@ -304,8 +305,8 @@
 			<div class="space-y-3">
 				{#each goals.dashboard.slice(0, 3) as g (g.id)}
 					<div>
-						<div class="flex items-center justify-between text-sm mb-1">
-							<span class="text-ledger">{g.name}</span>
+						<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm mb-1">
+							<span class="text-ledger wrap-anywhere">{g.name}</span>
 							<span class="figures text-dim">{g.progress_pct}% · {m.dashboard_goals_left({ amount: goalRemaining(g.target_amount, g.current_amount) })}</span>
 						</div>
 						<Progress value={g.progress_pct} max={100} size="sm" segments={16} label={g.name} />

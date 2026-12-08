@@ -11,7 +11,7 @@
 <div
 	role="status"
 	aria-live="polite"
-	class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-[17.5rem] md:translate-x-0 z-50"
+	class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-[17.5rem] md:translate-x-0 z-30"
 	onpointerenter={() => toast.pause()}
 	onpointerleave={() => toast.resume()}
 	onfocusin={() => toast.pause()}

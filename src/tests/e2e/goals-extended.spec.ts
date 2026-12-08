@@ -50,6 +50,16 @@ async function createGoal(page: import('@playwright/test').Page, name: string, t
 }
 
 test.describe('goals — extended', () => {
+	test('fits exact VND totals and localizes the due date on a narrow screen', async ({ onboardedPage: page }) => {
+		await createGoal(page, 'Quỹ dự phòng cho cả gia đình và sửa chữa nhà', '24987654321', '2027-12-31');
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.getByRole('button', { name: 'Switch to Vietnamese' }).click();
+		const main = page.getByRole('main');
+		await expect(main.getByText('hạn 31/12/2027')).toBeVisible();
+		const total = main.getByRole('definition').filter({ hasText: /^24\.987\.654\.321\s₫$/ });
+		await expect(total).toBeInViewport({ ratio: 1 });
+	});
+
 	test('creating a goal shows 0% progress and an insufficient-data velocity label', async ({ onboardedPage: page }) => {
 		await createGoal(page, 'Emergency Fund', '1m', '2027-12-31');
 		// Newly-created goal: 0% (the linked account has ~0 balance) and

@@ -2,6 +2,31 @@ import { test, expect } from './fixtures/onboarded';
 import { addTransaction } from './helpers/ui';
 
 test.describe('transactions', () => {
+	test('groups Vietnamese amounts while typing and preserves edits next to a separator', async ({ onboardedPage: page }) => {
+		await page.getByRole('button', { name: 'Switch to Vietnamese' }).click();
+		await page.keyboard.press('n');
+		const form = page.getByRole('dialog', { name: 'Thêm giao dịch' });
+		const amount = form.getByLabel('Số tiền');
+		await expect(amount).toBeFocused();
+		await amount.pressSequentially('300000');
+		await expect(amount).toHaveValue('300.000');
+		await amount.press('ControlOrMeta+z');
+		await expect(amount).toHaveValue('30.000');
+		await amount.press('ControlOrMeta+Shift+z');
+		await expect(amount).toHaveValue('300.000');
+		await amount.evaluate((input: HTMLInputElement) => input.setSelectionRange(4, 4));
+		await amount.press('Backspace');
+		await expect(amount).toHaveValue('30.000');
+		await amount.pressSequentially('5');
+		await expect(amount).toHaveValue('305.000');
+		await amount.press('End');
+		await amount.pressSequentially('+50k');
+		await expect(amount).toHaveValue('305000+50k');
+		await form.getByRole('button', { name: 'Lưu', exact: true }).click();
+		await expect(form).toBeHidden();
+		await expect(page.getByRole('status').filter({ hasText: '355.000' })).toBeVisible();
+	});
+
 	test('add expense, income, transfer', async ({ onboardedPage: page }) => {
 		// Transfer needs a second account. Create one via the Accounts page.
 		// exact: the Sidebar link must be distinguished from the Dashboard's
@@ -39,8 +64,8 @@ test.describe('transactions', () => {
 		const main = page.getByRole('main');
 		// Expense is prefixed with "-" (transactions/+page.svelte:102); VND formats
 		// with no fraction digits under en-US locale (currency.ts:4) → "−₫50,000".
-		await expect(main.getByText('−₫50,000')).toBeVisible();
-		await expect(main.getByText('₫1,200')).toBeVisible();
+		await expect(main.locator('[aria-hidden="true"]').filter({ hasText: /^−₫50,000$/ })).toBeVisible();
+		await expect(main.locator('[aria-hidden="true"]').filter({ hasText: /^\+₫1,200$/ })).toBeVisible();
 	});
 
 	test('edit a transaction changes the amount in the list', async ({ onboardedPage: page }) => {
@@ -66,7 +91,8 @@ test.describe('transactions', () => {
 	test('delete a transaction removes it from the list', async ({ onboardedPage: page }) => {
 		await addTransaction(page, { kind: 'expense', amount: '50k' });
 		await page.getByRole('link', { name: 'Transactions', exact: true }).click();
-		await expect(page.getByRole('main').getByText('−₫50,000')).toBeVisible();
+		const expense = page.getByRole('main').getByRole('link', { name: /^Expense/ });
+		await expect(expense).toBeVisible();
 		// Delete now lives inside a ContextMenu. The row's last button is the
 		// ContextMenu trigger (⋮); open it, then click the Delete menuitem.
 		const txRow = page.getByRole('main').locator('.group', { hasText: '−₫50,000' });
@@ -74,7 +100,7 @@ test.describe('transactions', () => {
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 		// Deletion is guarded by a ConfirmDialog; confirm it.
 		await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-		await expect(page.getByRole('main').getByText('−₫50,000')).toHaveCount(0);
+		await expect(expense).toHaveCount(0);
 	});
 
 	test('kind can be switched in edit mode', async ({ onboardedPage: page }) => {

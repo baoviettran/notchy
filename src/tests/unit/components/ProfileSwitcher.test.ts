@@ -21,4 +21,9 @@ describe('ProfileSwitcher', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Work/ }));
 		expect(onopen).toHaveBeenCalledWith(b.id);
 	});
+	it('compact keeps the full profile name in the accessible name behind its initial', () => {
+		render(ProfileSwitcher, { snapshot: { ...snapshot, profiles: [{ ...a, name: 'đời sống' }, b] }, compact: true });
+		const trigger = screen.getByRole('button', { name: /current profile.*đời sống/i });
+		expect(trigger).toHaveTextContent('Đ');
+	});
 });

@@ -98,6 +98,7 @@ test.describe('durable drafts', () => {
 		await page.getByRole('button', { name: 'Continue →' }).click();
 		await page.getByLabel('Name').fill('Work Cash');
 		await page.getByRole('button', { name: 'Finish setup' }).click();
+		await expect(page).toHaveURL(/\/$/);
 
 		await clientNav(page, '/drafts');
 		await expect(page.locator('[data-testid="draft-list"]')).toHaveCount(0);
