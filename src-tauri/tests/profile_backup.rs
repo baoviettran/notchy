@@ -165,3 +165,20 @@ async fn reset_of_an_inactive_older_profile_defaults_automatic_backup_to_enabled
     assert!(coordinator.automatic_backup_status(&session).await.unwrap().enabled);
     assert_eq!(coordinator.backups(&profile.id).await.unwrap().len(), 1);
 }
+
+async fn last_backup_at(coordinator: &ProfileCoordinator, session: &notchy_lib::profiles::types::ProfileSession) -> Option<String> {
+    coordinator.with_session(session, |state| notchy_lib::database::domains::get_meta(state.connection()?, "last_backup_at")).await.unwrap()
+}
+
+#[tokio::test]
+async fn backing_up_the_active_profile_records_last_backup_at() {
+    let (_paths, coordinator) = fixture();
+    let profile = coordinator.create("Active", &context()).await.unwrap();
+    let session = coordinator.activate(&profile.id).await.unwrap();
+    assert_eq!(last_backup_at(&coordinator, &session).await, None);
+    coordinator.backup(&profile.id).await.unwrap();
+    let first = last_backup_at(&coordinator, &session).await.expect("profile_backup must record last_backup_at");
+    coordinator.backup_for_session(&session).await.unwrap();
+    let second = last_backup_at(&coordinator, &session).await.expect("backup_create must record last_backup_at");
+    assert!(second >= first, "{second} < {first}");
+}

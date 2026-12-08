@@ -5,6 +5,13 @@ All notable changes to Notchy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-12-08
+
+### Fixed
+- Settings → Backup "Last routine backup" stayed at "No backup yet" after **Create backup now**. Since profiles landed, the manual backup path stopped recording `last_backup_at`; backing up the active profile records it again
+- Drafts: **Resume** on a quick draft failed on desktop because the main window was not allowed to show or focus the quick-add window
+- Backup times ("Last routine backup", automatic "Last success") showed a raw UTC ISO string; they now show local date and time. Reconciliation history and draft dates use the locale date format
+
 ## [0.3.1] - 2026-12-08
 
 ### Fixed

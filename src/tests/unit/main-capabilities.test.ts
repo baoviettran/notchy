@@ -13,4 +13,9 @@ describe('main window capability', () => {
 		);
 		expect(openPath?.allow).toEqual([{ path: '$APPDATA/profiles/**' }]);
 	});
+
+	it('lets the main window show and focus the quick-add tape to resume a quick draft', () => {
+		expect(capability.permissions).toContain('core:window:allow-show');
+		expect(capability.permissions).toContain('core:window:allow-set-focus');
+	});
 });

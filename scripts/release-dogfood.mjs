@@ -104,9 +104,10 @@ async function locateDeb(version) {
 		}
 		throw error;
 	}
-	const debs = entries.filter((name) => name.endsWith('.deb'));
+	// The bundle dir keeps earlier builds; only this version's package counts.
+	const debs = entries.filter((name) => name.endsWith('.deb') && name.includes(`_${version}_`));
 	if (debs.length !== 1) {
-		throw new Error(`expected exactly one .deb under ${DEB_BUNDLE_DIR}, found ${debs.length}: ${debs.join(', ') || 'none'}`);
+		throw new Error(`expected exactly one ${version} .deb under ${DEB_BUNDLE_DIR}, found ${debs.length}: ${debs.join(', ') || 'none'}`);
 	}
 	const filename = debs[0];
 	const archMatch = filename.match(/_([^_]+)\.deb$/);

@@ -3,6 +3,17 @@ import { test, expect, rawQuery, rawExecute, writeVirtualFs, readVirtualFs, flus
 import { onboard, addTransaction } from './helpers/ui';
 import type { Page } from '@playwright/test';
 
+// Independent oracle for the en display: browser and Node share the system zone.
+const pad = (n: number) => String(n).padStart(2, '0');
+function localDateTime(iso: string): string {
+	const d = new Date(iso);
+	return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function civilDate(ymd: string): string {
+	const [y, m, d] = ymd.split('-');
+	return `${m}/${d}/${y}`;
+}
+
 const invoke = <T>(page: Page, command: string, args: Record<string, unknown> = {}): Promise<T> =>
 	page.evaluate(async ({ command, args }) => {
 		const ipc = (window as any).__TAURI_INTERNALS__;
@@ -90,8 +101,8 @@ test('shows enabled automatic backups and waits after a same-day second write', 
 	await page.reload();
 	await expect(page.getByRole('checkbox', { name: 'Enable automatic backups' })).toBeChecked();
 	const before = await invoke<{ backedUpRevision: number; lastSuccessAt: string; nextEligibleDate: string }>(page, 'backup_automatic_status');
-	await expect(page.getByText(before.lastSuccessAt, { exact: true })).toBeVisible();
-	await expect(page.getByText(before.nextEligibleDate, { exact: true })).toBeVisible();
+	await expect(page.getByText(localDateTime(before.lastSuccessAt), { exact: true })).toBeVisible();
+	await expect(page.getByText(civilDate(before.nextEligibleDate), { exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
 	await addTransaction(page, { kind: 'expense', amount: '1234', payee: 'After automatic copy' });
 	const after = await invoke<{ contentRevision: number; backedUpRevision: number; lastSuccessAt: string }>(page, 'backup_automatic_check');
@@ -105,7 +116,7 @@ test('keeps a failed backup visible with the previous success and a keyboard ret
 	await rawExecute(page, "UPDATE automatic_backup_state SET warning='backup_automatic_failed', last_success_at='2026-10-25T10:00:00Z', last_success_date='2026-10-25', enabled=0");
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('link', { name: 'Backup & Data' }).click();
-	await expect(page.getByText('2026-10-25T10:00:00Z', { exact: true })).toBeVisible();
+	await expect(page.getByText(localDateTime('2026-10-25T10:00:00Z'), { exact: true })).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: 'The automatic backup could not finish' })).toBeVisible();
 	const retry = page.getByRole('button', { name: 'Retry backup check' });
 	const checksBefore = await page.evaluate(() => (window as any).__notchyMock.automaticCheckInvocations());
@@ -114,6 +125,6 @@ test('keeps a failed backup visible with the previous success and a keyboard ret
 	await expect.poll(() => page.evaluate(() => (window as any).__notchyMock.automaticCheckInvocations())).toBe(checksBefore + 1);
 	await expect(retry).toBeEnabled();
 	await expect(page.getByRole('status').filter({ hasText: 'The automatic backup could not finish' })).toBeVisible();
-	await expect(page.getByText('2026-10-25T10:00:00Z', { exact: true })).toBeVisible();
+	await expect(page.getByText(localDateTime('2026-10-25T10:00:00Z'), { exact: true })).toBeVisible();
 });
 });
