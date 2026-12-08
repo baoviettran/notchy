@@ -85,23 +85,37 @@ impl ProfileCoordinator {
         else { Err(DbError::new(ErrorCode::ProfileSessionExpired)) }
     }
 
-    fn backup_locked(&self, id: &str) -> DbResult<BackupToken> {
+    async fn backup_locked(&self, id: &str) -> DbResult<BackupToken> {
         let snapshot = self.labeled_snapshot(id)?;
         let destination = self.paths.profile_dir(id)?.join("backups");
         let result = publish_backup(&snapshot, &destination, BackupFailurePoint::None);
         let _ = fs::remove_file(snapshot);
-        result
+        let token = result?;
+        self.record_last_backup(id).await?;
+        Ok(token)
+    }
+
+    /// Settings → Backup reads `last_backup_at` from the active profile. An
+    /// inactive profile's database is left byte-for-byte untouched instead:
+    /// no executor owns it, and backing it up must not mutate it.
+    async fn record_last_backup(&self, id: &str) -> DbResult<()> {
+        let manager = {
+            let state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.active.as_ref().filter(|active| active.session.profile_id == id).map(|active| std::sync::Arc::clone(&active.manager))
+        };
+        let Some(manager) = manager else { return Ok(()) };
+        manager.data_job(|state| crate::database::domains::set_meta(state.connection()?, "last_backup_at", &now_iso_utc())).await
     }
 
     pub async fn backup(&self, id: &str) -> DbResult<BackupToken> {
         let _permit = self.transition.write().await;
-        self.backup_locked(id)
+        self.backup_locked(id).await
     }
 
     pub async fn backup_for_session(&self, session: &ProfileSession) -> DbResult<BackupToken> {
         let _permit = self.transition.write().await;
         self.check_current_session(session)?;
-        self.backup_locked(&session.profile_id)
+        self.backup_locked(&session.profile_id).await
     }
 
     pub async fn export_backup(&self, id: &str, destination: &Path) -> DbResult<PathBuf> {
