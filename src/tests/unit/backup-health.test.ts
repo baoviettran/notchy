@@ -27,8 +27,7 @@ describe('getBackupHealth', () => {
 			databasePath: '/data/notchy.db',
 			lastRoutineBackupAt: null,
 			lastUpgradeBackupPath: null,
-			lastUpgradeFromSchema: null,
-			warning: null
+			lastUpgradeFromSchema: null
 		});
 	});
 
@@ -40,7 +39,6 @@ describe('getBackupHealth', () => {
 		const upgradePath = '/data/backups/upgrades/notchy-pre-upgrade-v4-to-v5-0.1.3-2026-08-01T00-00-00-000Z.sqlite';
 		await db.execute(`INSERT OR REPLACE INTO app_meta (key, value) VALUES ('last_upgrade_backup_path', ?)`, [upgradePath]);
 		await db.execute(`INSERT OR REPLACE INTO app_meta (key, value) VALUES ('last_migrated_from_schema', '4')`);
-		await db.execute(`INSERT OR REPLACE INTO app_meta (key, value) VALUES ('backup_warning', 'Disk full')`);
 
 		const health = await getBackupHealth(metaOf(db), OPTS);
 
@@ -48,7 +46,6 @@ describe('getBackupHealth', () => {
 		expect(health.lastRoutineBackupAt).toBe('2026-08-01T00:00:00.000Z');
 		expect(health.lastUpgradeBackupPath).toBe(upgradePath);
 		expect(health.lastUpgradeFromSchema).toBe(4);
-		expect(health.warning).toBe('Disk full');
 	});
 
 	it('falls back to 0 when schema_version is non-numeric', async () => {

@@ -48,6 +48,7 @@ const META: Record<string, string> = {
 	last_backup_at: '2026-08-01T00:00:00.000Z',
 	last_upgrade_backup_path: '/data/backups/notchy-pre-upgrade-v4-to-v5.sqlite',
 	last_migrated_from_schema: '4',
+	// Written only by the removed pre-profile JS auto-backup; may linger in old databases.
 	backup_warning: 'Disk full'
 };
 
@@ -72,7 +73,8 @@ describe('<BackupPage>', () => {
 		expect(screen.getByText('0.1.4')).toBeInTheDocument();
 		expect(screen.getByText('6')).toBeInTheDocument();
 		expect(metaGet).toHaveBeenCalledWith('schema_version');
-		expect(metaGet).toHaveBeenCalledWith('backup_warning');
+		expect(metaGet).not.toHaveBeenCalledWith('backup_warning');
+		expect(screen.queryByText('Disk full')).not.toBeInTheDocument();
 	});
 
 	it('creates a backup for the active profile', async () => {
