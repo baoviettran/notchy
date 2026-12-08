@@ -63,12 +63,13 @@ The tag triggers `.github/workflows/release.yml`. It re-runs the CI gates on the
 
 ## 6. Verify and publish
 
+The workflow also uploads `SHA256SUMS`, hashed from the uploaded assets.
+
 ```bash
 gh run watch                                  # wait for the Release workflow
-mkdir -p artifacts/vX.Y.Z && cd artifacts/vX.Y.Z
-gh release download vX.Y.Z --pattern '*.deb' --pattern '*.rpm'
-sha256sum *.deb *.rpm > SHA256SUMS
-gh release upload vX.Y.Z SHA256SUMS
+mkdir -p artifacts/X.Y.Z/release && cd artifacts/X.Y.Z/release
+gh release download vX.Y.Z --pattern '*.deb' --pattern '*.rpm' --pattern SHA256SUMS
+sha256sum -c SHA256SUMS                       # the packages you test are the ones published
 ```
 
 1. Install the downloaded packages. Tick the Acceptance checklist in the release note.
