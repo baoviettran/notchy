@@ -107,6 +107,7 @@ describe('<BackupPage>', () => {
 it('does show a localized retryable warning and keep the last verified success', async () => {
 	await renderWithHealth();
 	expect(await screen.findByText(formatDateTime('2026-10-27T08:00:00Z', 'en'))).toBeInTheDocument();
+	expect(screen.getByText('10/28/2026')).toBeInTheDocument();
 	expect(screen.getByText(m.backup_automatic_failed())).toBeInTheDocument();
 	expect(screen.getByText('/data/profiles/profile-A/backups')).toBeInTheDocument();
 	await fireEvent.click(screen.getByRole('button', { name: m.settings_backup_auto_retry() }));

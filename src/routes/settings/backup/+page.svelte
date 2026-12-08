@@ -13,7 +13,7 @@
 	import { profiles } from '$lib/stores/profiles.svelte';
 	import { profileDialog } from '$lib/components/profiles/controller.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import { formatDateTime, todayIso } from '$lib/utils/date';
+	import { formatDate, formatDateTime, todayIso } from '$lib/utils/date';
 	import { settings } from '$lib/stores/settings.svelte';
 
 	let busy = $state(false);
@@ -229,7 +229,7 @@
 			</label>
 			<dl class="space-y-2 text-sm" aria-live="polite">
 				<div><dt class="text-dim">{label(() => m.settings_backup_auto_last_success())}</dt><dd class="text-ledger">{automatic.lastSuccessAt ? formatDateTime(automatic.lastSuccessAt, settings.locale) : label(() => m.settings_backup_health_no_backup())}</dd></div>
-				<div><dt class="text-dim">{label(() => m.settings_backup_auto_eligibility())}</dt><dd class="text-ledger">{!automatic.enabled ? label(() => m.settings_backup_auto_paused()) : automatic.nextEligibleDate ?? label(() => m.settings_backup_auto_first_check())}</dd></div>
+				<div><dt class="text-dim">{label(() => m.settings_backup_auto_eligibility())}</dt><dd class="text-ledger">{!automatic.enabled ? label(() => m.settings_backup_auto_paused()) : automatic.nextEligibleDate ? formatDate(automatic.nextEligibleDate, settings.locale) : label(() => m.settings_backup_auto_first_check())}</dd></div>
 				{#if isTauri()}<div><dt class="text-dim">{label(() => m.settings_backup_auto_location())}</dt><dd><code class="font-mono text-xs text-ledger break-all">{routineBackupDir}</code></dd></div>{/if}
 			</dl>
 		{:else if !automaticError}
