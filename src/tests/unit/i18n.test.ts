@@ -251,7 +251,6 @@ describe('wave 7 backup-health messages', () => {
 		expect(m.settings_backup_health_last_backup()).toBe('Last routine backup');
 		expect(m.settings_backup_health_last_upgrade_backup()).toBe('Last pre-upgrade backup');
 		expect(m.settings_backup_health_upgrade_source_schema()).toBe('Source schema');
-		expect(m.settings_backup_health_warning()).toBe('Backup warning');
 		setLanguageTag('vi');
 		expect(m.settings_backup_health_version()).toBe('Phiên bản ứng dụng');
 		expect(m.settings_backup_health_schema()).toBe('Phiên bản lược đồ');
@@ -259,7 +258,6 @@ describe('wave 7 backup-health messages', () => {
 		expect(m.settings_backup_health_last_backup()).toBe('Lần sao lưu định kỳ gần nhất');
 		expect(m.settings_backup_health_last_upgrade_backup()).toBe('Bản sao lưu trước nâng cấp gần nhất');
 		expect(m.settings_backup_health_upgrade_source_schema()).toBe('Lược đồ nguồn');
-		expect(m.settings_backup_health_warning()).toBe('Cảnh báo sao lưu');
 		setLanguageTag('en');
 	});
 });

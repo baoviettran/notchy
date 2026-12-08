@@ -70,6 +70,17 @@ jobs:
           prerelease: false
           args: --target ${{ matrix.target }} --bundles deb,rpm
 
+      # Hashes the assets as uploaded, so SHA256SUMS describes exactly what users download.
+      - name: Publish SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/sums" && cd "$RUNNER_TEMP/sums"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --pattern '*.rpm'
+          sha256sum *.deb *.rpm > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+
       # Uncomment below and configure GitHub Secrets for signed builds:
       # APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
       # APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID (macOS)

@@ -7,7 +7,6 @@ export interface BackupHealth {
 	lastRoutineBackupAt: string | null;
 	lastUpgradeBackupPath: string | null;
 	lastUpgradeFromSchema: number | null;
-	warning: string | null;
 }
 
 export interface BackupHealthOptions {
@@ -20,19 +19,18 @@ export interface BackupHealthOptions {
  * Database + backup health for the Settings → Backup card. Reads ONLY these
  * app_meta keys through the domain port — never financial tables:
  * `schema_version`, `last_backup_at`, `last_upgrade_backup_path`,
- * `last_migrated_from_schema`, `backup_warning`.
+ * `last_migrated_from_schema`.
  */
 export async function getBackupHealth(
 	meta: MetaOps,
 	options: BackupHealthOptions
 ): Promise<BackupHealth> {
-	const [schemaVersion, lastRoutineBackupAt, lastUpgradeBackupPath, lastMigratedFromSchema, warning] =
+	const [schemaVersion, lastRoutineBackupAt, lastUpgradeBackupPath, lastMigratedFromSchema] =
 		await Promise.all([
 			meta.get('schema_version'),
 			meta.get('last_backup_at'),
 			meta.get('last_upgrade_backup_path'),
-			meta.get('last_migrated_from_schema'),
-			meta.get('backup_warning')
+			meta.get('last_migrated_from_schema')
 		]);
 
 	return {
@@ -41,8 +39,7 @@ export async function getBackupHealth(
 		databasePath: options.databasePath,
 		lastRoutineBackupAt,
 		lastUpgradeBackupPath,
-		lastUpgradeFromSchema: lastMigratedFromSchema === null ? null : Number(lastMigratedFromSchema),
-		warning
+		lastUpgradeFromSchema: lastMigratedFromSchema === null ? null : Number(lastMigratedFromSchema)
 	};
 }
 

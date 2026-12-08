@@ -6,7 +6,7 @@ import { test as base } from '@playwright/test';
 import { FORECAST_RECEIPTS_TABLE, FORECAST_SCHEMA, FORECAST_TABLES } from '../../../lib/db/browser/migrations/009_spending_forecast';
 
 export interface TauriMockOptions {
-	/** Rows written into the live DB's app_meta immediately after load (before runAutoBackup reads them). */
+	/** Rows written into the live DB's app_meta immediately after load (before the app boots). */
 	seedMeta?: Record<string, string>;
 	/** If true, the live DB flushes to IndexedDB and rehydrates on load (reload-survival). */
 	persist?: boolean;
@@ -285,7 +285,7 @@ async function loadDb(path, SQL_JS) {
 		]);
 	}
 
-	// Pre-init seed hook: write seedMeta into the live DB before runAutoBackup.
+	// Pre-init seed hook: write seedMeta into the live DB before the app boots.
 	// Ensure app_meta exists first (fresh DB has no tables yet).
 	if (isLivePath(path) && opts.seedMeta) {
 		db.run("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");

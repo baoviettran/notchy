@@ -472,7 +472,6 @@
   "settings_backup_health_schema": "Schema version",
   "settings_backup_health_upgrade_source_schema": "Source schema",
   "settings_backup_health_version": "App version",
-  "settings_backup_health_warning": "Backup warning",
   "settings_backup_import": "Import",
   "settings_backup_import_button": "Import database",
   "settings_backup_import_desc": "Replace your database with an imported file. This cannot be undone.",

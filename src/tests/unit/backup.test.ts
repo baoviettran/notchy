@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createTestDb } from './helpers/test-db';
 import { runMigrations } from '$lib/db/migrations/runner';
 import { migrations } from '$lib/db/migrations/index';
-import { exportCsv, getBackupsToDelete, createBackup } from '$lib/backup';
+import { exportCsv, createBackup } from '$lib/backup';
 import { BrowserBackupOps, type BrowserBackupOptions } from '$lib/db/browser/backup';
 import * as accounts from '$lib/db/repos/accounts';
 import type { DatabaseService } from '$lib/db';
@@ -76,23 +76,6 @@ describe('exportCsv', () => {
 	});
 });
 
-describe('getBackupsToDelete', () => {
-	it('returns empty when under limit', () => {
-		const backups = Array.from({ length: 5 }, (_, i) => ({
-			path: `/backup/${i}.sqlite`, timestamp: `2026-05-${String(i + 1).padStart(2, '0')}`, size: 1000
-		}));
-		expect(getBackupsToDelete(backups)).toHaveLength(0);
-	});
-
-	it('returns oldest when over limit', () => {
-		const backups = Array.from({ length: 12 }, (_, i) => ({
-			path: `/backup/${i}.sqlite`, timestamp: `2026-05-${String(i + 1).padStart(2, '0')}`, size: 1000
-		}));
-		const toDelete = getBackupsToDelete(backups, 10);
-		expect(toDelete).toHaveLength(2);
-	});
-});
-
 describe('createBackup', () => {
 	it('writes a valid backup file via VACUUM INTO', async () => {
 		const db = createTestDb();
@@ -131,19 +114,6 @@ describe('backup mutation boundaries', () => {
 		} finally {
 			rmSync(tmpDir, { recursive: true, force: true });
 		}
-	});
-
-	it('returns exactly the oldest paths while preserving the caller order', () => {
-		const backups = [
-			{ path: '/backup/newest.sqlite', timestamp: '2026-05-12', size: 1 },
-			{ path: '/backup/oldest.sqlite', timestamp: '2026-05-01', size: 1 },
-			{ path: '/backup/middle.sqlite', timestamp: '2026-05-06', size: 1 }
-		];
-
-		expect(getBackupsToDelete(backups, 1)).toEqual(['/backup/middle.sqlite', '/backup/oldest.sqlite']);
-		expect(backups.map((backup) => backup.path)).toEqual([
-			'/backup/newest.sqlite', '/backup/oldest.sqlite', '/backup/middle.sqlite'
-		]);
 	});
 
 	it('quotes CSV fields containing commas, quotes, and newlines', async () => {

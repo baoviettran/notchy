@@ -190,12 +190,6 @@
 						<dd class="text-ledger">{m.common_none()}</dd>
 					{/if}
 				</div>
-				{#if health.warning}
-					<div>
-						<dt class="text-dim">{m.settings_backup_health_warning()}</dt>
-						<dd class="text-debit break-all">{health.warning}</dd>
-					</div>
-				{/if}
 			</dl>
 		{:else}
 			<Skeleton lines={4} />
