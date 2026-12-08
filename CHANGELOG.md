@@ -5,7 +5,7 @@ All notable changes to Notchy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.2] - 2026-12-08
 
 ### Fixed
 - Settings → Backup "Last routine backup" stayed at "No backup yet" after **Create backup now**. Since profiles landed, the manual backup path stopped recording `last_backup_at`; backing up the active profile records it again
