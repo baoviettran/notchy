@@ -479,6 +479,7 @@
   "settings_backup_toast_csv_exported": "CSV files exported.",
   "settings_backup_toast_created": "Backup created.",
   "settings_backup_toast_export_failed": "Export failed: {error}",
+  "settings_backup_toast_open_folder_failed": "Could not open the folder: {error}",
   "settings_backup_toast_exported": "Database exported.",
   "settings_backup_toast_import_failed": "Import failed: {error}",
   "settings_backup_toast_import_rejected": "Import rejected: {error}",
