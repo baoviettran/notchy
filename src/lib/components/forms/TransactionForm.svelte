@@ -18,6 +18,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import type { Transaction, TransactionKind } from '$lib/db/repos/transactions';
 	import * as m from '$lib/paraglide/messages';
+	import { label } from '$lib/utils/i18n.svelte';
 	import { mapError } from '$lib/utils/errors';
 	import { profileDraft, isDraftsFrozen, type createEditorDraft } from '$lib/profiles/drafts.svelte';
 	import { ulid } from '$lib/utils/id';
@@ -487,7 +488,8 @@
 				}
 				session.lastUsedAccountId = accountId;
 				session.lastEnteredDate = date;
-				toast.show(m.forms_saved({ kind, amount: formatCurrency(parsedAmount, settings.currency, settings.locale) }));
+				const kindLabel = kinds.find((o) => o.value === kind)?.label ?? kind;
+				toast.show(m.forms_saved({ kind: kindLabel, amount: formatCurrency(parsedAmount, settings.currency, settings.locale) }));
 				await resetFresh();
 			}
 			editorDraft?.saved();
@@ -727,7 +729,7 @@
 			</p>
 			{#if draftCount !== null && draftCount > 0}
 				<!-- svelte-ignore a11y_no_redundant_roles? n/a -->
-				<a href="/drafts" onclick={onclose} class="text-xs text-dim hover:text-phosphor transition-colors">{L.draftsView} ({m.drafts_count({ count: draftCount })})</a>
+				<a href="/drafts" onclick={onclose} class="text-xs text-dim hover:text-phosphor transition-colors">{L.draftsView} ({label(() => m.drafts_count({ count: draftCount! }))})</a>
 			{/if}
 		</div>
 	{/if}

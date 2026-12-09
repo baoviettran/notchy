@@ -5,6 +5,7 @@
 	import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import { goto } from '$app/navigation';
 	import * as m from '$lib/paraglide/messages';
+	import { label } from '$lib/utils/i18n.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { getDb, isTauri } from '$lib/db';
 	import { profiles } from '$lib/stores/profiles.svelte';
@@ -158,6 +159,7 @@
 	// (and, on a database_update_required rejection, stack against the error).
 	// In web mode there is no tray window — show a softer hint instead.
 	const noAccountHint = $derived.by(() => {
+		void settings.locale;
 		if (!ready || activeAccount) return null;
 		return isTauri() ? m.quick_add_no_account_hint() : m.quick_add_no_account_hint_web();
 	});
@@ -475,7 +477,7 @@
 	<header class="top">
 		<span class="mark" class:animate-flash={justSaved} aria-hidden="true">▮</span>
 		<span class="profile-name" title={profileName}>{profileName}</span>
-		<span class="esc" role="img" aria-label={m.quick_add_escape_key_label()}>ESC</span>
+		<span class="esc" role="img" aria-label={label(() => m.quick_add_escape_key_label())}>ESC</span>
 	</header>
 
 	<input
@@ -485,8 +487,8 @@
 		autocomplete="off"
 		autocapitalize="off"
 		spellcheck="false"
-		placeholder={m.quick_add_placeholder()}
-		aria-label={m.quick_add_entry()}
+		placeholder={label(() => m.quick_add_placeholder())}
+		aria-label={label(() => m.quick_add_entry())}
 		aria-invalid={invalidAmount || undefined}
 		aria-describedby={error && ready && !pendingChoice && !pendingHandoff ? 'qa-error' : undefined}
 		bind:value
@@ -505,27 +507,27 @@
 			tabindex="-1"
 			onkeydown={(event) => promptFocus.trap(event, promptPanel)}
 		>
-			<p id="qa-prompt">{pendingHandoff ? m.drafts_handoff_desc() : m.quick_add_unsaved_draft()}</p>
+			<p id="qa-prompt">{label(() => (pendingHandoff ? m.drafts_handoff_desc() : m.quick_add_unsaved_draft()))}</p>
 			<div class="actions">
 				{#if pendingHandoff}
-					<button type="button" class="action" onclick={() => answerHandoff('stay')}>{m.drafts_handoff_stay()}</button>
-					<button type="button" class="action" onclick={() => answerHandoff('retry')}>{m.drafts_handoff_retry()}</button>
-					<button type="button" class="action danger" onclick={() => answerHandoff('discard')}>{m.drafts_handoff_discard()}</button>
+					<button type="button" class="action" onclick={() => answerHandoff('stay')}>{label(() => m.drafts_handoff_stay())}</button>
+					<button type="button" class="action" onclick={() => answerHandoff('retry')}>{label(() => m.drafts_handoff_retry())}</button>
+					<button type="button" class="action danger" onclick={() => answerHandoff('discard')}>{label(() => m.drafts_handoff_discard())}</button>
 				{:else}
-					<button type="button" class="action" onclick={() => answerChoice('stay')}>{m.quick_add_stay()}</button>
-					<button type="button" class="action danger" onclick={() => answerChoice('discard')}>{m.quick_add_discard()}</button>
+					<button type="button" class="action" onclick={() => answerChoice('stay')}>{label(() => m.quick_add_stay())}</button>
+					<button type="button" class="action danger" onclick={() => answerChoice('discard')}>{label(() => m.quick_add_discard())}</button>
 				{/if}
 			</div>
 		</div>
 	{:else if noProfile || noAccountHint || (!ready && error)}
 		<div class="recovery">
-			<p role="status">{noProfile ? m.quick_add_open_main_hint() : noAccountHint ?? error}</p>
+			<p role="status">{noProfile ? label(() => m.quick_add_open_main_hint()) : noAccountHint ?? error}</p>
 			<div class="actions">
-				<button type="button" class="action" onclick={openMain}>{m.quick_add_open_main()}</button>
+				<button type="button" class="action" onclick={openMain}>{label(() => m.quick_add_open_main())}</button>
 			</div>
 		</div>
 	{:else if !ready}
-		<p class="recovery" role="status">{m.common_loading()}</p>
+		<p class="recovery" role="status">{label(() => m.common_loading())}</p>
 	{:else}
 		{#if error}
 			<p id="qa-error" class="error" role="alert">{error}</p>
@@ -541,11 +543,11 @@
 					{/if}
 				{:else if savedAmount}
 					<div class="preview-line">
-						<span class="saved-label">{m.quick_add_saved()}</span>
+						<span class="saved-label">{label(() => m.quick_add_saved())}</span>
 						<span class="preview-amount figures">{savedAmount}</span>
 					</div>
 				{:else}
-					{m.quick_add_payee_hint()}
+					{label(() => m.quick_add_payee_hint())}
 				{/if}
 			</div>
 		{/if}
@@ -557,7 +559,7 @@
 					onclick={cycleAccount}
 					disabled={allAccounts.length < 2 || inputDisabled}
 					class="account-switch"
-					aria-label={`${m.quick_add_switch_account()}: ${accountName}`}
+					aria-label={`${label(() => m.quick_add_switch_account())}: ${accountName}`}
 					title={accountName}
 				>
 					<span class="account-name">{accountName}</span>
@@ -568,7 +570,7 @@
 						</svg>
 					{/if}
 				</button>
-				<span class="date-label">{captureDate === today() ? m.quick_add_today() : formatDate(captureDate, settings.locale)}</span>
+				<span class="date-label">{captureDate === today() ? label(() => m.quick_add_today()) : formatDate(captureDate, settings.locale)}</span>
 			</div>
 			<button
 				type="button"
@@ -577,7 +579,7 @@
 				aria-keyshortcuts="Enter"
 				disabled={inputDisabled || submitting || !preview}
 			>
-				<span class:animate-flash={justSaved}>{submitting && !savedAmount ? m.forms_saving() : m.quick_add_save()}</span>
+				<span class:animate-flash={justSaved}>{submitting && !savedAmount ? label(() => m.forms_saving()) : label(() => m.quick_add_save())}</span>
 				<kbd aria-hidden="true">Enter</kbd>
 			</button>
 		</footer>

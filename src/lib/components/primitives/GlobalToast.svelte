@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { toast } from '$lib/stores/toast.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { label } from '$lib/utils/i18n.svelte';
 </script>
 
 <!-- Persistent status region: the wrapper is always mounted so screen readers
@@ -30,7 +31,7 @@
 					class="font-semibold text-phosphor hover:text-phosphor-bright uppercase text-xs shrink-0"
 				>{toast.current.action}</button>
 			{/if}
-			<button onclick={() => toast.dismiss()} aria-label={m.common_close()} class="min-w-8 min-h-8 inline-flex items-center justify-center text-dim hover:text-ledger ml-2 text-xs">✕</button>
+			<button onclick={() => toast.dismiss()} aria-label={label(() => m.common_close())} class="min-w-8 min-h-8 inline-flex items-center justify-center text-dim hover:text-ledger ml-2 text-xs">✕</button>
 		</div>
 	{/if}
 </div>

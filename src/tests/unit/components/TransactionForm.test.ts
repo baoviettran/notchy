@@ -45,6 +45,8 @@ vi.mock('$lib/stores/rules.svelte', () => ({
 import TransactionForm from '$lib/components/forms/TransactionForm.svelte';
 import { accounts } from '$lib/stores/accounts.svelte';
 import { categories } from '$lib/stores/categories.svelte';
+import { toast } from '$lib/stores/toast.svelte';
+import { setLanguageTag } from '$lib/paraglide/runtime';
 import { hasDirtyDrafts, resolveDrafts } from '$lib/profiles/drafts.svelte';
 import { ulid } from '$lib/utils/id';
 import type { BrowserDatabaseClient } from '$lib/db/browser/client';
@@ -625,5 +627,23 @@ describe('durable drafts on the capture form', () => {
 			await new Promise((r) => setTimeout(r, 50));
 			expect(screen.queryByLabelText('Forecast link')).toBeNull();
 		});
+	});
+
+	it('localizes the transaction kind in the saved toast', async () => {
+		const accountId = await client().accounts.create({ name: 'Cash', type: 'cash', currency: 'VND' });
+		accounts.items = [{ id: accountId, name: 'Cash', balance: 0 }] as unknown as AccountWithBalance[];
+		setLanguageTag('vi');
+		settingsState.locale = 'vi';
+		try {
+			render(TransactionForm, { mode: 'full' });
+			await fireEvent.input(screen.getByLabelText('Số tiền'), { target: { value: '50k' } });
+			await fireEvent.change(screen.getByLabelText('Tài khoản'), { target: { value: accountId } });
+			await fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+			await waitFor(() => expect(toast.show).toHaveBeenCalled());
+			expect(vi.mocked(toast.show).mock.calls[0][0]).toMatch(/^Đã lưu · Chi tiêu · /);
+		} finally {
+			setLanguageTag('en');
+			settingsState.locale = 'en';
+		}
 	});
 });

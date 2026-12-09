@@ -4,8 +4,10 @@ import { onboard, expectOnDashboard, addTransaction, startOnboarding } from './h
 test('onboarding → dashboard → add transaction', async ({ page }) => {
 	await onboard(page);
 	await addTransaction(page, { kind: 'expense', amount: '50k' });
-	await expect(page.getByText(/Saved · expense ·/)).toBeVisible();
+	await expect(page.getByText(/Saved · Expense ·/)).toBeVisible();
 	await page.getByRole('link', { name: 'Transactions' }).click();
+	// The dashboard's recent rows carry the same figure, so wait to leave it.
+	await expect(page).toHaveURL(/\/transactions$/);
 	await expect(page.getByRole('main').getByText('−₫50,000')).toBeVisible();
 });
 
