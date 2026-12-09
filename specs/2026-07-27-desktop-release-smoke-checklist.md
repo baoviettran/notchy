@@ -78,6 +78,12 @@ Store evidence outside version control, using paths that identify the release bu
 | --- | --- | --- | --- | --- | --- | --- |
 | Switch between available locales | Selected locale remains active after navigation and restart |  |  |  |  |  |
 
+## Shell scrolling
+
+| Case | Expected persisted data | OS | Package version | Result (pass/fail) | Evidence path | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| With data on the dashboard, scroll the Overview and Transactions pages to the end and keep scrolling with the mouse wheel | No data change; the top bar and sidebar stay in place and no blank band appears below the window content |  |  |  |  |  |
+
 ## Upgrade (0.1.3 → 0.1.4)
 
 The released `v0.1.3` caps at schema 4, so this upgrade runs the protected migration path (verified pre-upgrade backup → migration 4 → 5 → post-migration verification), not the earlier no-migration assumption. Sample data (checking + savings accounts, expense, income, transfer, budget, locale `vi`, quick-add default) was entered at 0.1.3; the 0.1.4 package was installed over it.
