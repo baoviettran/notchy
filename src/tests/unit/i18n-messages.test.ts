@@ -11,6 +11,7 @@ const placeholders = (s: string) => (s.match(/\{[a-zA-Z_]+\}/g) ?? []).sort();
 
 // Keys confirmed unreferenced across src/, src/tests/, e2e/, scripts/ on 2026-08-18.
 const DEAD_KEYS = [
+	'budgets_no_allocations',
 	'dashboard_quick_entry',
 	'import_tx_preview_heading',
 	'layout_menu',
@@ -52,6 +53,38 @@ describe('i18n messages', () => {
 		const offenders = Object.keys(en)
 			.filter((k) => k.startsWith('errors_') && (en[k].endsWith('.') || vi[k]?.endsWith('.')))
 			.map((k) => `${k}`);
+		expect(offenders).toEqual([]);
+	});
+
+	it('avoid stray English UI terms in vi (profile, reset, Quick-Add, Quick Add)', () => {
+		const stray = /\b(profile|reset|quick[- ]add)\b/i;
+		const offenders = Object.entries(vi)
+			.filter(([k, v]) => k !== '$schema' && stray.test(v))
+			.map(([k, v]) => `${k}: ${v}`);
+		expect(offenders).toEqual([]);
+	});
+
+	it('use consistent modern Vietnamese tone placement (xóa, hủy, tùy)', () => {
+		const oldOrtho = /(xoá|huỷ|tuỳ)/i;
+		const offenders = Object.entries(vi)
+			.filter(([k, v]) => k !== '$schema' && oldOrtho.test(v))
+			.map(([k, v]) => `${k}: ${v}`);
+		expect(offenders).toEqual([]);
+	});
+
+	it('avoid accounting jargon and the serial comma in vi', () => {
+		const jargon = /(sổ cái|bút toán|lược đồ|, và )/i;
+		const offenders = Object.entries(vi)
+			.filter(([k, v]) => k !== '$schema' && jargon.test(v))
+			.map(([k, v]) => `${k}: ${v}`);
+		expect(offenders).toEqual([]);
+	});
+
+	it('use US English spelling consistently in en', () => {
+		const ukSpelling = /\b(uncategorise|categorise|colour|favour|recognise|optimise|centre)\b/i;
+		const offenders = Object.entries(en)
+			.filter(([k, v]) => k !== '$schema' && ukSpelling.test(v))
+			.map(([k, v]) => `${k}: ${v}`);
 		expect(offenders).toEqual([]);
 	});
 });

@@ -261,9 +261,9 @@ test.describe('accounts — extended', () => {
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 
 		// m.accounts_delete_active_schedules_one — the active schedule counts.
-		await expect(page.getByText(/1 schedule still uses this account/)).toBeVisible();
+		await expect(page.getByText(/1 scheduled transaction still uses this account/)).toBeVisible();
 		// The completed one is excluded, so the plural/two form must NOT render.
-		await expect(page.getByText(/2 schedules still use this account/)).toHaveCount(0);
+		await expect(page.getByText(/2 scheduled transactions still use this account/)).toHaveCount(0);
 	});
 
 	test('warns when a transfer schedule targets the account being deleted', async ({ onboardedPage: page }) => {
@@ -298,7 +298,7 @@ test.describe('accounts — extended', () => {
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 
 		// The transfer counts as 1, matched through its transfer_account_id.
-		await expect(page.getByText(/1 schedule still uses this account/)).toBeVisible();
+		await expect(page.getByText(/1 scheduled transaction still uses this account/)).toBeVisible();
 	});
 
 	test('shows no warning for an account with only completed schedules', async ({ onboardedPage: page }) => {

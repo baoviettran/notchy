@@ -12,14 +12,14 @@ A local-first personal finance application. Your data stays on your device — n
 
 ### Download
 
-Download [Notchy 0.3.2](https://github.com/baoviettran/notchy/releases/tag/v0.3.2):
+Download [Notchy 0.3.3](https://github.com/baoviettran/notchy/releases/tag/v0.3.3):
 
 | Platform | File |
 |---|---|
-| Ubuntu 24.04 x86_64 | [DEB](https://github.com/baoviettran/notchy/releases/download/v0.3.2/Notchy_0.3.2_amd64.deb) |
-| Fedora 44 x86_64 | [RPM](https://github.com/baoviettran/notchy/releases/download/v0.3.2/Notchy-0.3.2-1.x86_64.rpm) |
+| Ubuntu 24.04 x86_64 | [DEB](https://github.com/baoviettran/notchy/releases/download/v0.3.3/Notchy_0.3.3_amd64.deb) |
+| Fedora 44 x86_64 | [RPM](https://github.com/baoviettran/notchy/releases/download/v0.3.3/Notchy-0.3.3-1.x86_64.rpm) |
 
-Unsigned Linux DEB/RPM packages. Verify downloads using the release SHA256SUMS. Windows/macOS and AppImage are excluded from 0.3.2; other Linux distributions and host desktop integrations are not certified by these tests.
+Unsigned Linux DEB/RPM packages. Verify downloads using the release SHA256SUMS. Windows/macOS and AppImage are excluded from 0.3.3; other Linux distributions and host desktop integrations are not certified by these tests.
 
 ### Build from Source
 

@@ -70,7 +70,7 @@ test.describe('classification rule management', () => {
 		await page.getByRole('dialog').getByLabel('Tag', { exact: true }).selectOption('tag_gift');
 		await page.getByRole('button', { name: 'Switch to Vietnamese', exact: true }).dispatchEvent('click');
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.getByLabel('Nội dung người nhận', { exact: true })).toHaveValue('Draft cafe');
+		await expect(dialog.getByLabel('Tên người nhận', { exact: true })).toHaveValue('Draft cafe');
 		await expect(dialog.getByLabel('Nhãn', { exact: true })).toHaveValue('tag_gift');
 		await expect(dialog.getByRole('button', { name: 'Đóng', exact: true })).toBeVisible();
 		await page.screenshot({ path: 'artifacts/0.2.1/rules-ui/vietnamese-editor.png', fullPage: true });

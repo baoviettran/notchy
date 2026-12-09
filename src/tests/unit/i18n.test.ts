@@ -140,7 +140,7 @@ describe('form messages', () => {
 
 	it('renders validation messages in vi', () => {
 		setLanguageTag('vi');
-		expect(m.validation_name_required()).toBe('Tên là bắt buộc');
+		expect(m.validation_name_required()).toBe('Vui lòng nhập tên');
 		setLanguageTag('en');
 	});
 });
@@ -164,7 +164,7 @@ describe('wave 3 messages', () => {
 	it('renders budgets + reports + goals vi strings', () => {
 		setLanguageTag('vi');
 		expect(m.budgets_title()).toBe('Ngân sách');
-		expect(m.reports_net_cash_flow()).toBe('Dòng tiền thuần');
+		expect(m.reports_net_cash_flow()).toBe('Dòng tiền ròng');
 		expect(m.goals_empty_state()).toBe('Tạo mục tiêu đầu tiên');
 		setLanguageTag('en');
 	});
@@ -184,7 +184,7 @@ describe('wave 5 messages', () => {
 	it('renders settings + categories + layout vi strings', () => {
 		setLanguageTag('vi');
 		expect(m.settings_title()).toBe('Cài đặt');
-		expect(m.categories_title()).toBe('Nhãn');
+		expect(m.categories_title()).toBe('Danh mục');
 		expect(m.layout_warming_up()).toBe('Đang khởi động');
 		setLanguageTag('en');
 	});
@@ -235,7 +235,7 @@ describe('wave 7 backup-health messages', () => {
 		expect(m.settings_backup_health_no_backup()).toBe('No backup yet');
 		expect(m.settings_backup_toast_created()).toBe('Backup created.');
 		setLanguageTag('vi');
-		expect(m.settings_backup_health()).toBe('Sức khỏe cơ sở dữ liệu');
+		expect(m.settings_backup_health()).toBe('Tình trạng dữ liệu');
 		expect(m.settings_backup_health_create_now()).toBe('Tạo bản sao lưu ngay');
 		expect(m.settings_backup_health_open_folder()).toBe('Mở thư mục sao lưu');
 		expect(m.settings_backup_health_no_backup()).toBe('Chưa có bản sao lưu');
@@ -253,11 +253,11 @@ describe('wave 7 backup-health messages', () => {
 		expect(m.settings_backup_health_upgrade_source_schema()).toBe('Source schema');
 		setLanguageTag('vi');
 		expect(m.settings_backup_health_version()).toBe('Phiên bản ứng dụng');
-		expect(m.settings_backup_health_schema()).toBe('Phiên bản lược đồ');
+		expect(m.settings_backup_health_schema()).toBe('Phiên bản cấu trúc dữ liệu');
 		expect(m.settings_backup_health_database_path()).toBe('Đường dẫn cơ sở dữ liệu');
 		expect(m.settings_backup_health_last_backup()).toBe('Lần sao lưu định kỳ gần nhất');
 		expect(m.settings_backup_health_last_upgrade_backup()).toBe('Bản sao lưu trước nâng cấp gần nhất');
-		expect(m.settings_backup_health_upgrade_source_schema()).toBe('Lược đồ nguồn');
+		expect(m.settings_backup_health_upgrade_source_schema()).toBe('Phiên bản cấu trúc nguồn');
 		setLanguageTag('en');
 	});
 });
@@ -286,7 +286,7 @@ describe('backend error mapping', () => {
 		expect(mapError(new AppError('backup_corrupt'))).toBe('Database file is corrupt');
 		expect(mapError(new AppError('backup_missing_schema_version'))).toBe('Not a Notchy database (missing schema version)');
 		expect(mapError(new AppError('backup_schema_too_old'))).toBe('Backup schema is too old to import');
-		expect(mapError(new AppError('backup_missing_table'))).toBe('Missing required table');
+		expect(mapError(new AppError('backup_missing_table'))).toBe('Backup file is missing required data tables');
 		setLanguageTag('vi');
 		expect(mapError(new AppError('backup_schema_newer'))).toBe('Bản sao lưu được tạo bởi phiên bản Notchy mới hơn. Hãy cập nhật ứng dụng trước');
 		setLanguageTag('en');

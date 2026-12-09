@@ -42,8 +42,8 @@ test.describe('settings — extended', () => {
 		await page.getByRole('link', { name: 'Settings', exact: true }).click();
 		const main = page.getByRole('main');
 		// settings_theme_light = "light", settings_theme_dark = "dark".
-		const lightBtn = main.getByRole('radio', { name: 'light', exact: true });
-		const darkBtn = main.getByRole('radio', { name: 'dark', exact: true });
+		const lightBtn = main.getByRole('radio', { name: 'Light', exact: true });
+		const darkBtn = main.getByRole('radio', { name: 'Dark', exact: true });
 		// Clicking Light marks it active (border-phosphor class, line 90).
 		await lightBtn.click();
 		await expect(lightBtn).toHaveClass(/border-phosphor/);
@@ -172,7 +172,7 @@ async function changeQuickSelect(page: import('@playwright/test').Page, optionLa
 		const delModal = page.getByRole('dialog');
 		// The action Select defaults to "Uncategorise (mark as deleted)".
 		const actionSelect = delModal.locator('select').first();
-		await actionSelect.selectOption({ label: 'Uncategorise transactions' });
+		await actionSelect.selectOption({ label: 'Uncategorize transactions' });
 		// The confirm button label inside the delete modal.
 		await delModal.getByRole('button', { name: 'Delete', exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeHidden();

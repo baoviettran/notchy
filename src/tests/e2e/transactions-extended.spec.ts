@@ -49,8 +49,8 @@ test.describe('transactions — extended', () => {
 		const main = page.getByRole('main');
 		// Both render as positive (no "-"): ₫20,000 and ₫10,000. Use exact text to
 		// avoid matching the expense's −₫50,000.
-		await expect(main.getByText('₫20,000', { exact: true })).toBeVisible();
-		await expect(main.getByText('₫10,000', { exact: true })).toBeVisible();
+		await expect(main.locator('[aria-hidden="true"]').filter({ hasText: /^₫20,000$/ })).toBeVisible();
+		await expect(main.locator('[aria-hidden="true"]').filter({ hasText: /^₫10,000$/ })).toBeVisible();
 	});
 
 	test('search filters the list by payee', async ({ onboardedPage: page }) => {
@@ -157,7 +157,7 @@ test.describe('transactions — extended', () => {
 		// parseAmount (en/VNĐ) expands "tr" → million. 2tr = 2,000,000.
 		await addTransaction(page, { kind: 'expense', amount: '2tr' });
 		await page.getByRole('link', { name: 'Transactions', exact: true }).click();
-		await expect(page.getByRole('main').getByText('−₫2,000,000')).toBeVisible();
+		await expect(page.getByRole('main').locator('[aria-hidden="true"]').filter({ hasText: /^−₫2,000,000$/ })).toBeVisible();
 	});
 
 	test('self-transfer is rejected with source/destination error', async ({ onboardedPage: page }) => {

@@ -20,10 +20,10 @@ test.describe('onboarding — regression (dbcb436 single-click advance)', () => 
 
 		// Choose Vietnamese — the locale switch that triggers the remount.
 		await page.getByRole('radio', { name: /Tiếng Việt/ }).click();
-		// Exactly ONE click on Continue. The UI is still English until this
-		// click sets the locale, so the button reads "Continue →". Pre-fix,
-		// the remount drops back to the language step.
-		await page.getByRole('button', { name: 'Continue →' }).click();
+		// Exactly ONE click on Continue. Choosing the language already switched
+		// the UI, so the button reads "Tiếp tục →". Pre-fix, the remount drops
+		// back to the language step.
+		await page.getByRole('button', { name: 'Tiếp tục →' }).click();
 
 		// The VN code plate renders only on the currency step — its presence
 		// proves a single click moved us off the language step.

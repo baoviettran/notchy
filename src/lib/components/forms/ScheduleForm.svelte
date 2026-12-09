@@ -5,7 +5,7 @@
 	import DatePicker from '$lib/components/primitives/DatePicker.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { toUpdateFields } from '$lib/stores/schedules.svelte';
-	import { parseAmount } from '$lib/utils/number_parse';
+	import { amountToLocaleInput, parseAmount } from '$lib/utils/number_parse';
 	import { todayIso } from '$lib/utils/date';
 	import { mapError } from '$lib/utils/errors';
 	import type { Schedule, ScheduleKind, ScheduleFrequency, ScheduleUpdate } from '$lib/db/client';
@@ -50,7 +50,7 @@
 
 	let name = $state(schedule?.name ?? '');
 	let kind = $state<ScheduleKind>(schedule?.kind ?? 'expense');
-	let amount = $state(schedule ? String(schedule.amount) : '');
+	let amount = $state(schedule ? amountToLocaleInput(schedule.amount, settings.currency, settings.locale) : '');
 	let accountId = $state(schedule?.account_id ?? accounts[0]?.id ?? '');
 	let transferAccountId = $state(schedule?.transfer_account_id ?? '');
 	let tagId = $state(schedule?.tag_id ?? '');

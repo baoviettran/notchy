@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { amountToInput, parseAmount } from '$lib/utils/number_parse';
+import { amountToInput, amountToLocaleInput, parseAmount } from '$lib/utils/number_parse';
 
 describe('parseAmount', () => {
 	describe('basic numbers', () => {
@@ -156,5 +156,21 @@ describe('amountToInput', () => {
 		expect(amountToInput(5_000, 'USD')).toBe('50');
 		expect(amountToInput(300_050, 'USD')).toBe('3000.50');
 		expect(amountToInput(0, 'USD')).toBe('0');
+	});
+});
+
+describe('amountToLocaleInput', () => {
+	it('writes the decimal mark of the entry locale', () => {
+		expect(amountToLocaleInput(1234, 'USD', 'en')).toBe('12.34');
+		expect(amountToLocaleInput(1234, 'USD', 'vi')).toBe('12,34');
+		expect(amountToLocaleInput(9_000_000, 'VND', 'vi')).toBe('9000000');
+	});
+
+	it('reads back to the same stored amount in its own locale', () => {
+		for (const [amount, currency] of [[300_050, 'USD'], [7, 'USD'], [9_000_000, 'VND']] as const) {
+			for (const locale of ['en', 'vi'] as const) {
+				expect(parseAmount(amountToLocaleInput(amount, currency, locale), locale, currency)).toBe(amount);
+			}
+		}
 	});
 });

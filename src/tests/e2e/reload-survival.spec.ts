@@ -12,9 +12,9 @@ test.use({ tauriMockOptions: { persist: true } });
 test('a transaction survives a full page reload (IndexedDB persist)', async ({ tauriMockPage: page }) => {
 	await onboard(page, { accountName: 'Survivor' });
 	await addTransaction(page, { kind: 'expense', amount: '50k' });
-	// Add-mode toast: m.forms_saved({ kind, amount }) = "Saved · expense · ₫50,000"
-	// (TransactionForm.svelte:121). Confirms the INSERT committed before we flush.
-	await expect(page.getByText(/Saved · expense ·/)).toBeVisible();
+	// Add-mode toast: m.forms_saved({ kind, amount }) = "Saved · Expense · ₫50,000"
+	// (TransactionForm.svelte). Confirms the INSERT committed before we flush.
+	await expect(page.getByText(/Saved · Expense ·/)).toBeVisible();
 
 	// Force the live sql.js DB to export its bytes into IndexedDB under the live
 	// connection key. Without this, reload would rehydrate a stale (empty) DB —

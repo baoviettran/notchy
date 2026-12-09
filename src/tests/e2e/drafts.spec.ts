@@ -98,6 +98,7 @@ test.describe('durable drafts', () => {
 		await page.getByRole('button', { name: 'Continue →' }).click();
 		await page.getByLabel('Name').fill('Work Cash');
 		await page.getByRole('button', { name: 'Finish setup' }).click();
+		await expect(page).toHaveURL(/\/$/);
 
 		await clientNav(page, '/drafts');
 		await expect(page.locator('[data-testid="draft-list"]')).toHaveCount(0);
@@ -182,7 +183,7 @@ test.describe('durable drafts', () => {
 		await form.getByRole('button', { name: 'Lưu', exact: true }).click();
 		const gate = page.getByRole('alertdialog', { name: 'Kiểm tra định dạng số tiền' });
 		await expect(gate).toBeVisible();
-		await gate.getByRole('button', { name: 'Giữ cách hiểu ban đầu' }).click();
+		await gate.getByRole('button', { name: 'Giữ giá trị ban đầu' }).click();
 		await expect(form).toHaveCount(0);
 
 		// The stored interpretation decided the ledger amount (12,500 VND).

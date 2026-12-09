@@ -5,6 +5,21 @@ All notable changes to Notchy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-09
+
+### Changed
+- The amount field groups thousands as you type (`1234567` shows as `1,234,567`, or `1.234.567` in Vietnamese). The caret, Backspace/Delete at a separator, undo/redo and IME input behave as expected; shortcuts such as `50k` and expressions are left as typed
+- Clearer wording in English and Vietnamese: Vietnamese drops accounting jargon (bút toán, lược đồ, sổ cái, đối tác) and uses consistent spelling (xóa, hủy, tùy); English uses US spelling, capitalised theme options and clearer import, schedule and forecast labels
+- Layout and accessibility polish: the top bar stays on one row on phones, the bottom navigation marks the current page and its More sheet is a modal dialog, dashboard recent rows open the transaction from the whole row, and goal due dates follow the locale
+
+### Fixed
+- Editing a USD transaction or schedule filled the stored integer instead of dollars and cents, so 12.34 was saved as 1234
+- Budgets: undo after changing month wrote the allocation into the new month; the inline editor also accepted a second save while the first was running
+- Quick Add: pressing Enter on a prompt button saved the entry instead of answering the prompt
+- Onboarding: picking a language did not switch the screen until Continue, and **Skip for now** dropped the choice
+- The "Saved" toast showed the raw kind (`expense`) instead of the translated name; the shortcut dialog, toast close button and Quick Add window now follow a language change without reopening
+- App icons had opaque white corners outside the rounded tile
+
 ## [0.3.2] - 2026-12-08
 
 ### Fixed

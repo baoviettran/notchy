@@ -98,8 +98,24 @@ describe('ForecastCard', () => {
 		expect(container.querySelector('[data-mark="actual"]')!.getAttribute('d')).toBe(before);
 	});
 
-	it('offers the chart as a table for screen readers', () => {
+	it('shows the daily chart values when the disclosure is opened', async () => {
 		render(ForecastCard, { evaluation: evaluation(result('median 700k D=10')) });
-		expect(screen.getByRole('table')).toBeTruthy();
+		const control = screen.getByRole('button', { name: 'Daily spending' });
+		expect(control).toHaveAttribute('aria-expanded', 'false');
+		await fireEvent.click(control);
+		expect(control).toHaveAttribute('aria-expanded', 'true');
+		expect(screen.getAllByRole('table')).toHaveLength(1);
+		expect(screen.getByRole('table')).not.toHaveClass('sr-only');
+		expect(screen.getByRole('columnheader', { name: 'Spent so far' })).toBeVisible();
+	});
+
+	it('keeps the chart values readable by screen readers while the disclosure is closed', async () => {
+		render(ForecastCard, { evaluation: evaluation(result('median 700k D=10')) });
+		const control = screen.getByRole('button', { name: 'Daily spending' });
+		await fireEvent.click(control);
+		await fireEvent.click(control);
+		expect(screen.getAllByRole('table')).toHaveLength(1);
+		expect(screen.getByRole('table')).toHaveClass('sr-only');
+		expect(screen.getByRole('columnheader', { name: 'Spent so far' })).toBeInTheDocument();
 	});
 });

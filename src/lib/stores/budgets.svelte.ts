@@ -42,9 +42,9 @@ class BudgetsStore {
 		}
 	}
 
-	async setAllocation(typeId: string, allocated: number): Promise<void> {
+	async setAllocation(typeId: string, allocated: number, month = this.month): Promise<void> {
 		const db = getDb();
-		await db.budgets.setAllocation(typeId, this.month, allocated);
+		await db.budgets.setAllocation(typeId, month, allocated);
 		await this.load();
 	}
 

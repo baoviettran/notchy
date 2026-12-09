@@ -1,6 +1,13 @@
 <script lang="ts">
-	let { label = '', value = $bindable(''), type = 'text', placeholder = '', error = '', disabled = false, id = '', maxlength = undefined, autofocus = false }: {
-		label?: string; value?: string; type?: string; placeholder?: string; error?: string; disabled?: boolean; id?: string; maxlength?: number; autofocus?: boolean;
+	import type { HTMLInputAttributes } from 'svelte/elements';
+
+	type InputEvents = Pick<HTMLInputAttributes, 'onbeforeinput' | 'oninput' | 'oncompositionend' | 'onkeydown'>;
+	let {
+		label = '', value = $bindable(''), type = 'text', placeholder = '', error = '', disabled = false,
+		id = '', maxlength = undefined, autofocus = false, inputClass = '', onbeforeinput, oninput, oncompositionend, onkeydown
+	}: InputEvents & {
+		label?: string; value?: string; type?: string; placeholder?: string; error?: string; disabled?: boolean;
+		id?: string; maxlength?: number; autofocus?: boolean; inputClass?: string;
 	} = $props();
 
 	// Auto-assign a stable id when none is provided so <label for> associates.
@@ -23,7 +30,8 @@
 	<input
 		bind:this={inputEl}
 		id={inputId} {type} {placeholder} {disabled} {maxlength} bind:value
-		class="w-full px-3 py-2 text-base rounded-md border transition-colors
+		{onbeforeinput} {oninput} {oncompositionend} {onkeydown}
+		class="w-full px-3 py-2 rounded-md border transition-colors {inputClass || 'text-base'}
 			{error ? 'border-debit focus-visible:border-debit' : 'border-line focus-visible:border-phosphor'}
 			focus-visible:outline-none
 			bg-ink text-ledger placeholder:text-dim

@@ -48,7 +48,7 @@ async function loadFile(container: HTMLElement) {
 	await chooseFile(container);
 	await fireEvent.click(screen.getByRole('button', { name: 'Load file' }));
 	// The real ImportStore parses + classifies and lands on the mapping phase.
-	await waitFor(() => expect(screen.getByText('Sign convention')).toBeInTheDocument());
+	await waitFor(() => expect(screen.getByText('Amount sign format')).toBeInTheDocument());
 }
 
 describe('ImportTransactionsModal', () => {
@@ -117,7 +117,7 @@ describe('ImportTransactionsModal', () => {
 		await loadFile(container);
 		expect(hasDirtyDrafts()).toBe(true);
 		expect(await resolveDrafts('stay')).toBe(false);
-		expect(screen.getByText('Sign convention')).toBeInTheDocument();
+		expect(screen.getByText('Amount sign format')).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: 'Continue to preview' }));
 		expect(await resolveDrafts('stay')).toBe(false);
 		expect(screen.getByText('Coffee')).toBeInTheDocument();
@@ -126,9 +126,9 @@ describe('ImportTransactionsModal', () => {
 		const { container } = render(ImportTransactionsModal, { open: true });
 		await loadFile(container);
 		// The default CSV uses a single signed Amount column.
-		await fireEvent.change(screen.getByLabelText('Sign convention'), { target: { value: 'debit_credit_separate' } });
-		expect(screen.getByLabelText(/^Debit column$/)).toBeInTheDocument();
-		expect(screen.getByLabelText(/^Credit column$/)).toBeInTheDocument();
+		await fireEvent.change(screen.getByLabelText('Amount sign format'), { target: { value: 'debit_credit_separate' } });
+		expect(screen.getByLabelText(/^Debit \(money out\) column$/)).toBeInTheDocument();
+		expect(screen.getByLabelText(/^Credit \(money in\) column$/)).toBeInTheDocument();
 		expect(screen.queryByLabelText(/^Amount column$/)).not.toBeInTheDocument();
 	});
 
@@ -183,7 +183,7 @@ describe('ImportTransactionsModal', () => {
 		await fireEvent.change(screen.getByLabelText('Select account'), { target: { value: 'acc-1' } });
 		await chooseFile(container, new File([mixed], 'tx.csv', { type: 'text/csv' }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Load file' }));
-		await waitFor(() => expect(screen.getByText('Sign convention')).toBeInTheDocument());
+		await waitFor(() => expect(screen.getByText('Amount sign format')).toBeInTheDocument());
 		await fireEvent.click(screen.getByRole('button', { name: 'Continue to preview' }));
 
 		expect(screen.getByText('Duplicate')).toBeInTheDocument();

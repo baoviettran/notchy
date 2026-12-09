@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '$lib/components/primitives/Button.svelte';
 	import Input from '$lib/components/primitives/Input.svelte';
+	import AmountInput from './AmountInput.svelte';
 	import Select from '$lib/components/primitives/Select.svelte';
 	import DatePicker from '$lib/components/primitives/DatePicker.svelte';
 	import Autocomplete from '$lib/components/primitives/Autocomplete.svelte';
@@ -12,10 +13,12 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { rules } from '$lib/stores/rules.svelte';
 	import { formatCurrency } from '$lib/utils/currency';
+	import { amountToLocaleInput } from '$lib/utils/number_parse';
 	import { todayIso } from '$lib/utils/date';
 	import { onMount, onDestroy } from 'svelte';
 	import type { Transaction, TransactionKind } from '$lib/db/repos/transactions';
 	import * as m from '$lib/paraglide/messages';
+	import { label } from '$lib/utils/i18n.svelte';
 	import { mapError } from '$lib/utils/errors';
 	import { profileDraft, isDraftsFrozen, type createEditorDraft } from '$lib/profiles/drafts.svelte';
 	import { ulid } from '$lib/utils/id';
@@ -61,6 +64,9 @@
 			date: m.common_date(),
 			description: m.common_description(),
 			optional: m.common_optional(),
+			forecastLink: m.forms_forecast_link(),
+			forecastAllocated: m.forms_forecast_allocated(),
+			forecastExceptional: m.forms_forecast_exceptional(),
 			cancel: m.common_cancel(),
 			saving: m.forms_saving(),
 			saveChanges: m.forms_save_changes(),
@@ -99,8 +105,10 @@
 		];
 	});
 
+	const openingFormat = { parsingLocale: settings.locale, currency: settings.currency };
+	const openingAmount = existing ? amountToLocaleInput(existing.amount, openingFormat.currency, openingFormat.parsingLocale) : '';
 	let kind = $state<TransactionKind>(existing?.kind ?? 'expense');
-	let amount = $state(existing ? String(existing.amount) : '');
+	let amount = $state(openingAmount);
 	let tagId = $state(existing?.tag_id ?? '');
 	let accountId = $state(existing?.account_id ?? '');
 	let payee = $state(existing?.payee ?? '');
@@ -153,7 +161,7 @@
 	});
 	// Locale/currency captured with the amount text; a mid-edit switch never
 	// moves this silently.
-	let draftCaptured = $state<{ parsingLocale: string; currency: string }>({ parsingLocale: settings.locale, currency: settings.currency });
+	let draftCaptured = $state<{ parsingLocale: string; currency: string }>({ ...openingFormat });
 	let reinterpret = $state(false);
 	let editConflict = $state<'changed' | 'deleted' | null>(null);
 	let freshBaseline = $state<DraftBaseline | null>(null);
@@ -417,10 +425,10 @@
 	function buildEditPayload(tx: Transaction, baseline: DraftBaseline | null): DraftPayloadV1 {
 		return {
 			version: 1, surface: 'full', mode: 'edit', transactionId: tx.id, baseTransaction: baseline,
-			kind: tx.kind, amount: String(tx.amount), date: tx.date, accountId: tx.account_id,
+			kind: tx.kind, amount: openingAmount, date: tx.date, accountId: tx.account_id,
 			transferAccountId: tx.transfer_account_id ?? '', refundOfId: tx.refund_of_id ?? '',
 			tagId: tx.tag_id ?? '', payee: tx.payee ?? '', description: tx.description ?? '',
-			quickText: '', parsingLocale: settings.locale, currency: settings.currency
+			quickText: '', ...openingFormat
 		};
 	}
 
@@ -480,7 +488,8 @@
 				}
 				session.lastUsedAccountId = accountId;
 				session.lastEnteredDate = date;
-				toast.show(m.forms_saved({ kind, amount: formatCurrency(parsedAmount, settings.currency, settings.locale) }));
+				const kindLabel = kinds.find((o) => o.value === kind)?.label ?? kind;
+				toast.show(m.forms_saved({ kind: kindLabel, amount: formatCurrency(parsedAmount, settings.currency, settings.locale) }));
 				await resetFresh();
 			}
 			editorDraft?.saved();
@@ -625,7 +634,15 @@
 	{/if}
 
 		<!-- AMOUNT: primary input, autofocus -->
-	<Input label={L.amount} bind:value={amount} placeholder={L.amountPlaceholder} error={amountError} autofocus />
+	<AmountInput
+		label={L.amount}
+		bind:value={amount}
+		locale={amount ? draftCaptured.parsingLocale : settings.locale}
+		entryLocale={settings.locale}
+		placeholder={L.amountPlaceholder}
+		error={amountError}
+		autofocus
+	/>
 	{#if capturedAmountInvalid && !amountError}
 		<p class="text-xs text-debit -mt-2" aria-live="polite">{L.invalidAmount}</p>
 	{/if}
@@ -671,33 +688,35 @@
 	{/if}
 
 	{#if linkable && forecastLinkOptions.length > 1}
-		<Select label={m.forms_forecast_link()} bind:value={forecastLink} options={forecastLinkOptions} />
+		<Select label={L.forecastLink} bind:value={forecastLink} options={forecastLinkOptions} />
 		{#if forecastLink.startsWith('reserve:')}
-			<Input label={m.forms_forecast_allocated()} bind:value={allocatedAmount} placeholder={amount} />
+			<AmountInput label={L.forecastAllocated} bind:value={allocatedAmount} locale={draftCaptured.parsingLocale} placeholder={amount} />
 		{/if}
 	{/if}
 	{#if linkable && kind === 'expense'}
-		<label class="flex items-center gap-2 text-sm text-dim">
-			<input type="checkbox" bind:checked={exceptionalLink} />
-			{m.forms_forecast_exceptional()}
+		<label class="flex items-start gap-2 text-sm text-dim pointer-coarse:min-h-11 pointer-coarse:items-center">
+			<input type="checkbox" bind:checked={exceptionalLink} class="mt-0.5 size-4 shrink-0 accent-phosphor pointer-coarse:mt-0" />
+			<span>{L.forecastExceptional}</span>
 		</label>
 	{/if}
 
 	<!-- PAYEE + DATE/DESCRIPTION (full mode only) -->
 	{#if mode === 'full'}
 		<Autocomplete label={L.payee} bind:value={payee} options={payeeOptions} allowFreeText={true} placeholder={L.whoPaid} />
-		<div class="grid grid-cols-2 gap-3">
+		<div class="grid min-[360px]:grid-cols-2 gap-3">
 			<DatePicker label={L.date} bind:value={date} />
 			<Input label={L.description} bind:value={description} placeholder={L.optional} maxlength={1024} />
 		</div>
 	{/if}
 
-	<div class="flex justify-end gap-2 pt-2">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3">
 		{#if editor}
-			<button type="button" onclick={() => void discardDraftExplicit()} class="px-3 py-2 text-sm text-dim hover:text-debit transition-colors">{L.discardDraft}</button>
+			<button type="button" onclick={() => void discardDraftExplicit()} class="min-h-9 pointer-coarse:min-h-11 rounded-md px-1.5 text-sm text-dim hover:text-debit transition-colors">{L.discardDraft}</button>
 		{/if}
-		<Button variant="ghost" onclick={onclose}>{L.cancel}</Button>
-		<Button type="submit" disabled={saving || !amount}>{saving ? L.saving : (isEdit ? L.saveChanges : L.save)}</Button>
+		<div class="ml-auto flex items-center gap-1 sm:gap-2">
+			<Button variant="ghost" size="sm" onclick={onclose}>{L.cancel}</Button>
+			<Button type="submit" size="sm" disabled={saving || !amount}>{saving ? L.saving : (isEdit ? L.saveChanges : L.save)}</Button>
+		</div>
 	</div>
 
 	{#if editor}
@@ -710,7 +729,7 @@
 			</p>
 			{#if draftCount !== null && draftCount > 0}
 				<!-- svelte-ignore a11y_no_redundant_roles? n/a -->
-				<a href="/drafts" onclick={onclose} class="text-xs text-dim hover:text-phosphor transition-colors">{L.draftsView} ({m.drafts_count({ count: draftCount })})</a>
+				<a href="/drafts" onclick={onclose} class="text-xs text-dim hover:text-phosphor transition-colors">{L.draftsView} ({label(() => m.drafts_count({ count: draftCount! }))})</a>
 			{/if}
 		</div>
 	{/if}

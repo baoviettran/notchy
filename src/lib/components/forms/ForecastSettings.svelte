@@ -482,11 +482,12 @@
 		<h2 id="forecast-accounts-title" class="plate">{m.forecast_setup_accounts()}</h2>
 		<div class="space-y-2">
 			{#each spendingAccounts as account (account.id)}
-				<label class="flex items-center gap-2 text-sm text-ledger">
+				<label class="flex items-center gap-2 text-sm text-ledger pointer-coarse:min-h-11 wrap-anywhere">
 					<input
 						type="checkbox"
 						checked={selectedAccountIds.includes(account.id)}
 						onchange={(e) => toggleAccount(account.id, e.currentTarget.checked)}
+						class="size-4 shrink-0 accent-phosphor"
 					/>
 					{account.name}
 				</label>
@@ -497,23 +498,23 @@
 	</section>
 
 	<section class="surface rounded-lg p-4 space-y-3" aria-labelledby="forecast-income-title">
-		<div class="flex items-center justify-between gap-3">
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 			<h2 id="forecast-income-title" class="plate">{m.forecast_setup_income()}</h2>
 			<Button size="sm" variant="secondary" onclick={openAddSource}>{m.forecast_setup_add_income()}</Button>
 		</div>
 
 		<ul class="space-y-2">
 			{#each sources as source (source.id)}
-				<li class="flex flex-wrap items-center justify-between gap-3 text-sm">
+				<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-2 text-sm wrap-anywhere">
 					<div class="min-w-0">
 						<p class="text-ledger font-medium">{source.name}</p>
 						<p class="text-dim">
-							{money(source.amount)} · {m.forecast_setup_next_payment({ date: date(nextExpected.get(source.id) ?? source.anchorDate) })}
+							<span class="figures">{money(source.amount)}</span> · {m.forecast_setup_next_payment({ date: date(nextExpected.get(source.id) ?? source.anchorDate) })}
 						</p>
 					</div>
 					<button
 						type="button"
-						class="text-dim hover:text-ledger text-sm"
+						class="min-h-8 pointer-coarse:min-h-11 text-ledger hover:text-phosphor text-sm"
 						aria-label={m.forecast_setup_edit_source({ name: source.name })}
 						onclick={() => openEditSource(source)}
 					>{m.common_edit()}</button>
@@ -610,14 +611,14 @@
 	{/if}
 
 	<section class="surface rounded-lg p-4 space-y-3" aria-labelledby="forecast-bills-title">
-		<div class="flex items-center justify-between gap-3">
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 			<h2 id="forecast-bills-title" class="plate">{m.forecast_setup_bills()}</h2>
 			<Button size="sm" variant="secondary" onclick={openAddBill}>{m.forecast_setup_add_bill()}</Button>
 		</div>
 
 		<ul class="space-y-2">
 			{#each openObligations as obligation (obligation.id)}
-				<li class="flex flex-wrap items-center justify-between gap-3 text-sm">
+				<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-2 text-sm wrap-anywhere">
 					<div class="min-w-0">
 						<p class="text-ledger font-medium">{obligation.name}</p>
 						<p class="text-dim">{m.forecast_setup_remaining({ amount: money(obligation.remainingAmount) })}</p>
@@ -655,14 +656,14 @@
 	</section>
 
 	<section class="surface rounded-lg p-4 space-y-3" aria-labelledby="forecast-reserves-title">
-		<div class="flex items-center justify-between gap-3">
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 			<h2 id="forecast-reserves-title" class="plate">{m.forecast_setup_reserves()}</h2>
 			<Button size="sm" variant="secondary" onclick={openAddReserve}>{m.forecast_setup_add_reserve()}</Button>
 		</div>
 
 		<ul class="space-y-3">
 			{#each reserves as reserve (reserve.id)}
-				<li class="space-y-2 text-sm">
+				<li class="space-y-2 border-t border-line pt-2 text-sm wrap-anywhere">
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<div class="min-w-0">
 							<p class="text-ledger font-medium">{reserve.name}</p>
@@ -670,13 +671,13 @@
 						</div>
 					</div>
 					<div class="flex flex-wrap items-end gap-2">
-						<div class="space-y-1.5">
+						<div class="min-w-0 basis-full space-y-1.5 sm:basis-60">
 							<label for="forecast-hold-bill-{reserve.id}" class="plate block">{m.forecast_setup_bill_form()}</label>
 							<select
 								id="forecast-hold-bill-{reserve.id}"
 								value={holdObligationId[reserve.id] ?? ''}
 								onchange={(e) => (holdObligationId = { ...holdObligationId, [reserve.id]: e.currentTarget.value })}
-								class="px-3 py-2 text-base rounded-md border border-line bg-ink text-ledger focus-visible:outline-none focus-visible:border-phosphor"
+								class="w-full px-3 py-2 text-base rounded-md border border-line bg-ink text-ledger focus-visible:outline-none focus-visible:border-phosphor"
 							>
 								<option value="">{m.common_none()}</option>
 								{#each openObligations as obligation (obligation.id)}

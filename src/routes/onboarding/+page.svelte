@@ -2,6 +2,9 @@
 	// Survives the {#key settings.locale} remount that setLocale triggers on
 	// step 1 — without this, choosing a language bounces the user back here.
 	let persistedStep = 1;
+	// The same remount follows a language pick; without this, focus would land
+	// on the first radio instead of the one just chosen.
+	let refocusLanguage = false;
 </script>
 
 <script lang="ts">
@@ -41,9 +44,10 @@
 		step; // track step changes
 		// After DOM update, focus the first focusable element in the new step.
 		queueMicrotask(() => {
-			const el = stepContent?.querySelector<HTMLElement>(
-				'button, input, [role="radio"], a'
-			);
+			const chosen = refocusLanguage ? '[role="radio"][aria-checked="true"]' : null;
+			refocusLanguage = false;
+			const el = (chosen && stepContent?.querySelector<HTMLElement>(chosen)) ||
+				stepContent?.querySelector<HTMLElement>('button, input, [role="radio"], a');
 			el?.focus();
 		});
 	});
@@ -75,6 +79,19 @@
 		{ value: 'THB', code: 'THB', plate: 'TH', desc: () => m.onboarding_currency_desc_thb() }
 	];
 
+	async function chooseLocale(value: Locale) {
+		locale = value;
+		if (value === settings.locale || isDraftsFrozen()) return;
+		refocusLanguage = true;
+		try {
+			await settings.setLocale(value);
+		} catch {
+			// Continue retries the write; until then show the language still in effect.
+			refocusLanguage = false;
+			locale = settings.locale;
+		}
+	}
+
 	function goStep1() { persistedStep = step = 1; }
 	function goStep2() { persistedStep = step = 2; }
 
@@ -84,6 +101,8 @@
 			// Persist the next step BEFORE setLocale — changing locale triggers
 			// a {#key settings.locale} remount that destroys this component
 			// mid-execution. persistedStep (module-level) survives the remount.
+			// The pick normally applied the locale already; this also stores a
+			// detected locale the user accepted without clicking.
 			persistedStep = 2;
 			await settings.setLocale(locale);
 			step = 2;
@@ -178,12 +197,12 @@
 				<h2 class="plate">{m.onboarding_choose_language()}</h2>
 				<p class="text-sm text-dim">{m.onboarding_step_1_desc()}</p>
 				<div role="radiogroup" aria-label={m.onboarding_choose_language()} class="space-y-3">
-					<button onclick={() => locale = 'en'} role="radio" aria-checked={locale === 'en'}
+					<button onclick={() => chooseLocale('en')} role="radio" aria-checked={locale === 'en'}
 						class="w-full p-4 rounded-md border text-left transition-colors {langButtonClass('en')}">
 						<div class="font-medium text-ledger">{m.lang_english()}{#if locale === 'en'}<span class="figures text-phosphor ml-2" aria-hidden="true">✓</span>{/if}</div>
 						<div class="text-sm text-dim">{m.onboarding_lang_desc_english()}</div>
 					</button>
-					<button onclick={() => locale = 'vi'} role="radio" aria-checked={locale === 'vi'}
+					<button onclick={() => chooseLocale('vi')} role="radio" aria-checked={locale === 'vi'}
 						class="w-full p-4 rounded-md border text-left transition-colors {langButtonClass('vi')}">
 						<div class="font-medium text-ledger">{m.lang_vietnamese()}{#if locale === 'vi'}<span class="figures text-phosphor ml-2" aria-hidden="true">✓</span>{/if}</div>
 						<div class="text-sm text-dim">{m.onboarding_lang_desc_vietnamese()}</div>

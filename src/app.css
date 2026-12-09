@@ -241,6 +241,11 @@
 	.animate-flash {
 		animation: flash 250ms ease-out;
 	}
+	/* Long Vietnamese names and full-precision figures wrap instead of
+	   widening flex rows. Same name as Tailwind 4's built-in utility. */
+	.wrap-anywhere {
+		overflow-wrap: anywhere;
+	}
 }
 
 @keyframes slide-up {

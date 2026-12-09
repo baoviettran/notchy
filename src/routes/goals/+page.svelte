@@ -13,6 +13,7 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { formatCurrency } from '$lib/utils/currency';
+	import { formatDate } from '$lib/utils/date';
 	import Money from '$lib/components/reports/Money.svelte';
 	import { mapError } from '$lib/utils/errors';
 	import type { GoalWithProgress, GoalType } from '$lib/db/repos/goals';
@@ -117,7 +118,7 @@
 </script>
 
 <div class="space-y-6">
-	<div class="flex flex-wrap items-center justify-between gap-y-2">
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 		<h1 class="page-title">{m.goals_title()}</h1>
 		<Button size="sm" onclick={openCreate}>{m.goals_add()}</Button>
 	</div>
@@ -132,21 +133,21 @@
 	{#if goals.active.length > 0}
 	<!-- Summary surface — the tape's total line. -->
 	<div class="surface rounded-lg p-4">
-		<div class="grid grid-cols-3 gap-4 text-center">
-			<div>
-				<p class="plate">{m.goals_active()}</p>
-				<p class="figures text-lg text-ledger">{goals.active.length}</p>
+		<dl class="grid gap-2 lg:grid-cols-3 lg:gap-4 lg:text-center">
+			<div class="flex flex-wrap items-baseline justify-between gap-x-3 lg:block">
+				<dt class="plate">{m.goals_active()}</dt>
+				<dd class="figures text-lg text-ledger">{goals.active.length}</dd>
 			</div>
-			<div>
-				<p class="plate">{m.goals_summary_saved()}</p>
-				<p class="figures text-lg text-ledger">{formatCurrency(totalSaved, settings.currency, settings.locale)}</p>
+			<div class="flex flex-wrap items-baseline justify-between gap-x-3 lg:block">
+				<dt class="plate">{m.goals_summary_saved()}</dt>
+				<dd class="figures text-lg text-ledger wrap-anywhere">{formatCurrency(totalSaved, settings.currency, settings.locale)}</dd>
 			</div>
-			<div>
-				<p class="plate">{m.goals_summary_target()}</p>
-				<p class="figures-glow text-lg text-ledger">{formatCurrency(totalTarget, settings.currency, settings.locale)}</p>
+			<div class="flex flex-wrap items-baseline justify-between gap-x-3 lg:block">
+				<dt class="plate">{m.goals_summary_target()}</dt>
+				<dd class="figures-glow text-lg text-ledger wrap-anywhere">{formatCurrency(totalTarget, settings.currency, settings.locale)}</dd>
 			</div>
-		</div>
-		<div class="mt-2 pt-2 border-t border-line flex justify-between text-xs text-dim">
+		</dl>
+		<div class="mt-3 pt-3 border-t border-line flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-dim">
 			<span>{m.goals_summary_on_track({ count: onTrackCount, total: goals.active.length })}</span>
 			<span>{m.goals_summary_progress({ pct: totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0 })}</span>
 		</div>
@@ -168,22 +169,22 @@
 				{#each goals.active as g}
 					{@const vs = velocityStatus[g.velocity_status] ?? { icon: '', color: 'text-dim' }}
 					<div class="goal-item p-4 space-y-2">
-						<div class="flex items-center justify-between">
-							<span class="text-sm font-medium text-ledger text-left truncate max-w-[60%]">{g.name}</span>
-							<div class="flex items-center gap-2">
-								<span class="text-xs {vs.color}">{vs.icon} {goalStatusLabel(g.velocity_status)}</span>
-								<ContextMenu label={m.common_actions_for({ name: g.name })}>
-									<button onclick={() => openEdit(g)} role="menuitem" class="w-full text-left px-3 py-2 text-sm text-ledger hover:bg-line/40">{m.common_edit()}</button>
-									<button onclick={() => confirmComplete = g} role="menuitem" class="w-full text-left px-3 py-2 text-sm text-phosphor hover:bg-line/40">{m.goals_mark_complete()}</button>
-									<button onclick={() => confirmDelete = g} role="menuitem" class="w-full text-left px-3 py-2 text-sm text-debit hover:bg-line/40">{m.goals_delete()}</button>
-								</ContextMenu>
-							</div>
+						<div class="flex items-start justify-between gap-3">
+							<h3 class="text-sm font-medium text-ledger wrap-anywhere">{g.name}</h3>
+							<ContextMenu label={m.common_actions_for({ name: g.name })}>
+								<button onclick={() => openEdit(g)} role="menuitem" class="w-full text-left px-3 py-2 text-sm text-ledger hover:bg-line/40">{m.common_edit()}</button>
+								<button onclick={() => confirmComplete = g} role="menuitem" class="w-full text-left px-3 py-2 text-sm text-phosphor hover:bg-line/40">{m.goals_mark_complete()}</button>
+								<button onclick={() => confirmDelete = g} role="menuitem" class="w-full text-left px-3 py-2 text-sm text-debit hover:bg-line/40">{m.goals_delete()}</button>
+							</ContextMenu>
 						</div>
-						<div class="text-xs text-dim">{goalTypeLabel(g.type)}</div>
+						<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-dim">
+							<span>{goalTypeLabel(g.type)}</span>
+							<span class={vs.color}><span aria-hidden="true">{vs.icon}</span> {goalStatusLabel(g.velocity_status)}</span>
+						</div>
 						<Progress value={g.progress_pct} max={100} size="sm" label={g.name} />
-						<div class="flex justify-between text-xs text-dim">
-							<span class="figures"><Money amount={g.current_amount} tone="dim" size="text-xs" /> / <Money amount={g.target_amount} tone="dim" size="text-xs" /></span>
-							<span class="figures">{g.progress_pct}%</span> · {m.goals_due_date({ date: g.target_date })}
+						<div class="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-dim wrap-anywhere">
+							<span><Money amount={g.current_amount} tone="dim" size="text-xs" /> / <Money amount={g.target_amount} tone="dim" size="text-xs" /></span>
+							<span class="flex flex-wrap gap-x-2"><span class="figures">{g.progress_pct}%</span><span>{m.goals_due_date({ date: formatDate(g.target_date, settings.locale) })}</span></span>
 						</div>
 						{#if g.velocity_status === 'overdue'}
 							<div class="flex gap-2 pt-2 border-t border-line">
@@ -202,12 +203,12 @@
 			<h2 class="plate mb-2">{m.goals_completed()}</h2>
 			<div class="surface rounded-lg divide-y divide-line">
 				{#each goals.completed as g}
-					<div class="px-4 py-3 flex items-center justify-between text-sm">
-						<div>
+					<div class="px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm wrap-anywhere">
+						<div class="min-w-0">
 							<span class="text-dim">{g.name}</span>
 							<span class="text-xs text-dim ml-2">{goalTypeLabel(g.type)}</span>
 						</div>
-						<div class="flex items-center gap-3">
+						<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 							<span class="figures text-xs text-dim"><Money amount={g.target_amount} tone="dim" size="text-xs" /></span>
 							<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-phosphor/40 bg-phosphor/10 figures text-xs text-phosphor">✓ {m.goals_complete()}</span>
 						</div>
@@ -222,8 +223,8 @@
 			<h2 class="plate mb-2">{m.goals_abandoned_section()}</h2>
 			<div class="surface rounded-lg divide-y divide-line">
 				{#each goals.abandoned as g}
-					<div class="px-4 py-3 flex items-center justify-between text-sm">
-						<div>
+					<div class="px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm wrap-anywhere">
+						<div class="min-w-0">
 							<span class="text-dim">{g.name}</span>
 							<span class="text-xs text-dim ml-2">{goalTypeLabel(g.type)}</span>
 						</div>

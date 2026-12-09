@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Switch from '$lib/components/primitives/Switch.svelte';
 	import { scaleLinear } from 'd3-scale';
 	import { line } from 'd3-shape';
 	import * as m from '$lib/paraglide/messages';
@@ -33,6 +34,7 @@
 
 	let showDrafts = $state(false);
 	let showDeductions = $state(false);
+	let showDailySpending = $state(false);
 	const scenario = $derived(evaluation.draftScenario);
 
 	let chartWidth = $state(360);
@@ -82,30 +84,30 @@
 </script>
 
 <section class="surface rounded-lg p-5 md:p-6" aria-labelledby="forecast-title">
-	<div class="flex items-center justify-between mb-3 gap-3">
+	<div class="flex flex-wrap items-baseline justify-between mb-3 gap-x-3 gap-y-1">
 		<h2 id="forecast-title" class="plate">{m.forecast_title()}</h2>
-		<a href={setupHref} class="plate hover:text-ledger transition-colors hit">{m.forecast_settings_link()}</a>
+		<a href={setupHref} class="plate text-ledger hover:text-phosphor transition-colors hit whitespace-nowrap">{m.forecast_settings_link()}</a>
 	</div>
 
 	{#if paused}
 		<p class="text-sm text-dim" data-testid="forecast-paused">{pausedMessage}</p>
 	{:else if timeline && geometry}
-		<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 mb-2">
-			<div>
+		<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-2 wrap-anywhere">
+			<div class="min-w-0">
 				<p class="text-xs text-dim">{m.forecast_available()}</p>
 				<p class="figures text-2xl {shortfall !== null ? 'text-debit' : ''}" data-testid="forecast-available">
 					{money(official.available ?? 0)}
 				</p>
 			</div>
 			{#if official.predictedRemainder !== null}
-				<div class="text-right">
+				<div class="min-w-0">
 					<p class="text-xs text-dim">{m.forecast_remainder()}</p>
 					<p class="figures text-lg" data-testid="forecast-remainder">{money(official.predictedRemainder)}</p>
 				</div>
 			{/if}
 		</div>
-		<p class="text-xs text-dim mb-1">{m.forecast_available_hint({ date: date(context.horizon ?? context.asOf) })}</p>
 		<p class="text-sm" data-testid="forecast-countdown">{m.forecast_countdown({ days: context.days, date: date(context.horizon ?? context.asOf) })}</p>
+		<p class="mt-1 max-w-prose text-xs text-dim">{m.forecast_available_hint({ date: date(context.horizon ?? context.asOf) })}</p>
 
 		<div class="mt-3 relative" bind:clientWidth={chartWidth}>
 			<svg
@@ -151,21 +153,51 @@
 			{/if}
 		</div>
 
-		<ul class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-dim" aria-hidden="true">
-			<li><span class="key key-actual"></span>{m.forecast_legend_actual()}</li>
-			{#if geometry.projected}<li><span class="key key-projected"></span>{m.forecast_legend_projected()}</li>{/if}
-			<li><span class="key key-reference"></span>{m.forecast_legend_reference()}</li>
-		</ul>
-
-		<table class="sr-only">
-			<caption>{m.forecast_chart_label({ date: date(timeline.intervalStart) })}</caption>
-			<thead><tr><th scope="col">{m.forecast_table_date()}</th><th scope="col">{m.forecast_table_cumulative()}</th></tr></thead>
-			<tbody>
-				{#each timeline.dailyCumulative as point (point.date)}
-					<tr><td>{date(point.date)}</td><td>{money(point.cumulative)}</td></tr>
-				{/each}
-			</tbody>
-		</table>
+		<div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-4">
+			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
+				<li><span class="key key-actual" aria-hidden="true"></span>{m.forecast_legend_actual()}</li>
+				{#if geometry.projected}<li><span class="key key-projected" aria-hidden="true"></span>{m.forecast_legend_projected()}</li>{/if}
+				<li><span class="key key-reference" aria-hidden="true"></span>{m.forecast_legend_reference()}</li>
+			</ul>
+			<button
+				type="button"
+				class="min-h-8 pointer-coarse:min-h-11 text-sm text-ledger hover:text-phosphor"
+				aria-expanded={showDailySpending}
+				aria-controls={showDailySpending ? 'forecast-daily-spending' : undefined}
+				onclick={() => (showDailySpending = !showDailySpending)}
+			>
+				<span aria-hidden="true" class="inline-block text-[0.7em] {showDailySpending ? 'rotate-90' : ''}">▶</span>
+				{m.forecast_table_toggle()}
+			</button>
+		</div>
+		{#snippet dailyTable(tableClass: string)}
+			<table class={tableClass}>
+				<caption class="sr-only">{m.forecast_chart_label({ date: date(timeline.intervalStart) })}</caption>
+				<thead class="sticky top-0 bg-tape">
+					<tr class="border-b border-line text-dim">
+						<th scope="col" class="px-2 py-2 text-left font-medium">{m.forecast_table_date()}</th>
+						<th scope="col" class="px-2 py-2 text-right font-medium">{m.forecast_table_cumulative()}</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-line/40">
+					{#each timeline.dailyCumulative as point (point.date)}
+						<tr class="figures">
+							<th scope="row" class="px-2 py-1.5 text-left font-normal">{date(point.date)}</th>
+							<td class="px-2 py-1.5 text-right wrap-anywhere">{money(point.cumulative)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/snippet}
+		{#if showDailySpending}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (The scrollable table needs a keyboard focus stop.) -->
+			<div id="forecast-daily-spending" class="mt-2 max-h-64 overflow-auto rounded-md border border-line focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-phosphor" role="region" aria-label={m.forecast_table_toggle()} tabindex="0">
+				{@render dailyTable('w-full text-sm')}
+			</div>
+		{:else}
+			<!-- Closed: the chart's values stay available to screen readers. -->
+			{@render dailyTable('sr-only')}
+		{/if}
 
 		<div class="mt-3 space-y-1 text-sm">
 			{#if pace !== null}
@@ -192,7 +224,7 @@
 			{/each}
 		</div>
 
-		<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
+		<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim wrap-anywhere">
 			<span>{m.forecast_reserves({ amount: money(official.protectedReserves) })}</span>
 			<span>{m.forecast_buffer({ amount: money(official.buffer) })}</span>
 			<span>{m.forecast_accounts({ names: accountList })}</span>
@@ -201,17 +233,18 @@
 
 		<button
 			type="button"
-			class="mt-3 plate hit"
-			aria-expanded={showDeductions}
-			aria-controls="forecast-deductions"
+			class="mt-2 min-h-8 pointer-coarse:min-h-11 text-sm text-ledger enabled:hover:text-phosphor disabled:opacity-40 disabled:cursor-default"
+			aria-expanded={official.obligations.length > 0 ? showDeductions : undefined}
+			aria-controls={showDeductions && official.obligations.length > 0 ? 'forecast-deductions' : undefined}
+			disabled={official.obligations.length === 0}
 			onclick={() => (showDeductions = !showDeductions)}
 		>
 			{m.forecast_deductions()} ({official.obligations.length})
 		</button>
-		{#if showDeductions}
+		{#if showDeductions && official.obligations.length > 0}
 			<ul id="forecast-deductions" class="mt-2 space-y-1 text-sm">
 				{#each official.obligations as deduction (deduction.id)}
-					<li class="flex justify-between gap-3" data-testid="forecast-deduction">
+					<li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 wrap-anywhere" data-testid="forecast-deduction">
 						<span>{deductionLabel[deduction.kind]()} · {date(deduction.date)}</span>
 						<span class="figures">{money(deduction.amount)}</span>
 					</li>
@@ -222,15 +255,7 @@
 
 	{#if !paused && scenario}
 		<div class="mt-4 border-t border-line pt-3">
-			<button
-				type="button"
-				role="switch"
-				aria-checked={showDrafts}
-				class="plate hit"
-				onclick={() => (showDrafts = !showDrafts)}
-			>
-				{m.forecast_drafts_toggle()}
-			</button>
+			<Switch bind:checked={showDrafts} label={m.forecast_drafts_toggle()} />
 			{#if showDrafts}
 				<p class="text-sm mt-1" data-testid="forecast-draft-available">{m.forecast_draft_available({ amount: money(scenario.available ?? 0) })}</p>
 				{#if scenario.predictedRemainder !== null}
