@@ -361,7 +361,7 @@ describe('quick add escape hint', () => {
 		setLanguageTag('vi');
 		try {
 			render(QuickAddPage);
-			expect(screen.getByRole('img', { name: 'Phím Escape' })).toBeInTheDocument();
+			expect(screen.getByRole('img', { name: 'Phím Esc' })).toBeInTheDocument();
 		} finally {
 			setLanguageTag('en');
 		}

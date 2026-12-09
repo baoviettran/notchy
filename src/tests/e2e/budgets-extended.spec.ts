@@ -91,8 +91,8 @@ test.describe('budgets — extended', () => {
 		await page.getByRole('button', { name: 'Next month' }).click();
 		// budgets/+page.svelte:69 budgets_no_budget_for_month = "No budget set for this month."
 		await expect(page.getByText('No budget set for this month.')).toBeVisible();
-		// No previous-month allocations exist, so "Copy from previous" is hidden.
-		await expect(page.getByRole('button', { name: 'Copy from previous' })).toHaveCount(0);
+		// No previous-month allocations exist, so "Copy from last month" is hidden.
+		await expect(page.getByRole('button', { name: 'Copy from last month' })).toHaveCount(0);
 	});
 
 	test('Copy from previous appears only when previous month has allocations', async ({ onboardedPage: page }) => {
@@ -102,7 +102,7 @@ test.describe('budgets — extended', () => {
 		// Navigate to next month: empty, but previous month (current) has allocations.
 		await page.getByRole('button', { name: 'Next month' }).click();
 		await expect(page.getByText('No budget set for this month.')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Copy from previous' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Copy from last month' })).toBeVisible();
 	});
 
 	test('can correct an invalid allocation and save again with Enter', async ({ onboardedPage: page }) => {

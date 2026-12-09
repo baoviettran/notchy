@@ -183,7 +183,7 @@ test.describe('durable drafts', () => {
 		await form.getByRole('button', { name: 'Lưu', exact: true }).click();
 		const gate = page.getByRole('alertdialog', { name: 'Kiểm tra định dạng số tiền' });
 		await expect(gate).toBeVisible();
-		await gate.getByRole('button', { name: 'Giữ cách hiểu ban đầu' }).click();
+		await gate.getByRole('button', { name: 'Giữ giá trị ban đầu' }).click();
 		await expect(form).toHaveCount(0);
 
 		// The stored interpretation decided the ledger amount (12,500 VND).

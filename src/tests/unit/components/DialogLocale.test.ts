@@ -23,7 +23,7 @@ describe('dialog labels outside the locale key', () => {
 	it('updates confirmation buttons when the locale changes', async () => {
 		render(ConfirmDialog, { open: true, title: 'Delete?' });
 		await switchToVietnamese();
-		expect(screen.getByRole('button', { name: 'Huỷ' })).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: 'Xoá' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Hủy' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Xóa' })).toBeInTheDocument();
 	});
 });

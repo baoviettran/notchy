@@ -126,7 +126,7 @@ test.describe('spending forecast', () => {
 		await bill.getByLabel('Amount').fill('1000000');
 		await bill.getByLabel('Due date').fill('2026-10-20');
 		// Exceptional: a one-off that must not offset the essentials prediction.
-		await bill.getByLabel('Treatment').selectOption('exceptional');
+		await bill.getByLabel('Spending type').selectOption('exceptional');
 		await bill.getByRole('button', { name: 'Save' }).click();
 		await expect(bill).toBeHidden();
 

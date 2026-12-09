@@ -57,7 +57,7 @@ test('can inspect a long recent amount and then open its transaction', async ({ 
 	const payee = 'Lương và phụ cấp tháng mười hai';
 	await addTransaction(page, { kind: 'income', amount: '12345678900', payee });
 	await page.getByRole('button', { name: 'Switch to Vietnamese' }).tap();
-	const net = page.getByRole('button', { name: /^Tài sản thuần:/ });
+	const net = page.getByRole('button', { name: /^Tài sản ròng:/ });
 	await net.tap();
 	await expect(net).toHaveAttribute('aria-pressed', 'true');
 	await expect(net).toContainText('12.345.678.900');
