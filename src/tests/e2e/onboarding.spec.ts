@@ -11,6 +11,24 @@ test('onboarding → dashboard → add transaction', async ({ page }) => {
 	await expect(page.getByRole('main').getByText('−₫50,000')).toBeVisible();
 });
 
+test('choosing a language switches the onboarding to it at once', async ({ page }) => {
+	await startOnboarding(page);
+	await page.getByRole('radio', { name: /^Tiếng Việt/ }).click();
+	await expect(page.getByRole('heading', { name: 'Chọn ngôn ngữ' })).toBeVisible();
+	await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+	// The switch remounts the page; focus must stay on the choice just made.
+	await expect(page.getByRole('radio', { name: /^Tiếng Việt/ })).toBeFocused();
+	await expect(page.getByRole('radio', { name: /^Tiếng Việt/ })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('skipping onboarding keeps the language chosen on step 1', async ({ page }) => {
+	await startOnboarding(page);
+	await page.getByRole('radio', { name: /^Tiếng Việt/ }).click();
+	await page.getByRole('button', { name: 'Bỏ qua' }).click();
+	await expect(page.getByRole('heading', { name: 'Tổng quan' })).toBeVisible();
+	await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+});
+
 test('Finish setup is disabled until an account name is entered', async ({ page }) => {
 	await startOnboarding(page);
 	await page.getByRole('radio', { name: /^English/ }).click();
